@@ -1,10 +1,14 @@
 """从论文数据页下载 LARRY 三个实验的小文件。加 --full 同时下载培养实验的表达矩阵。"""
 
 import argparse
-import hashlib
-from http.client import HTTPException
+import sys
 from pathlib import Path
-from urllib.request import urlopen
+
+if not __package__:
+    # 按脚本路径运行时也能找到 benches 下的共用模块。
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from benches.downloads import download
 
 BASE_URL = "https://kleintools.hms.harvard.edu/paper_websites/state_fate2020/"
 METADATA = "stateFate_inVitro_metadata.txt.gz"
@@ -30,40 +34,12 @@ SHA256 = {
 }
 
 
-def fingerprint(path: Path) -> str:
-    """分块读取原始压缩文件，供下载前复查和移植数据对齐前核验。"""
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
-def download(path: Path, expected: str) -> None:
-    """先核对本地文件。下载时逐块计算指纹，只有完整且校验通过的文件才换成正式文件名。"""
-    if path.is_file() and fingerprint(path) == expected:
-        print(f"已校验，跳过 {path.name}")
-        return
-    print(f"正在下载 {path.name}", flush=True)
-    partial = path.with_suffix(path.suffix + ".part")
-    digest = hashlib.sha256()
-    try:
-        with urlopen(BASE_URL + path.name, timeout=60) as response, partial.open("wb") as output:
-            while block := response.read(1024 * 1024):
-                output.write(block)
-                digest.update(block)
-        if digest.hexdigest() != expected:
-            raise ValueError(f"{path.name} 的 SHA-256 不符，文件可能不完整，请重新下载。")
-        partial.replace(path)
-    except (OSError, HTTPException) as exc:
-        raise OSError(f"{path.name} 下载中断，请检查网络和磁盘空间后重新运行。{exc}") from exc
-    finally:
-        partial.unlink(missing_ok=True)
-
-
 def fetch(folder: Path, full: bool = False) -> None:
     """按需下载到原始数据目录。重新运行只会重下缺失或校验失败的文件。"""
     folder.mkdir(parents=True, exist_ok=True)
     for name, expected in SHA256.items():
         if full or name != EXPRESSION:
-            download(folder / name, expected)
+            download(BASE_URL + name, folder / name, expected)
 
 
 def main() -> None:

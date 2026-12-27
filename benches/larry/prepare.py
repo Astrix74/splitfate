@@ -4,12 +4,13 @@ import csv
 import gzip
 import io
 import os
+import sys
 from collections import Counter
-from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     # macOS 的 Accelerate 不受 threadpoolctl 控制。加载 NumPy 前固定线程数，避免并行求和改变末位。
     os.environ["VECLIB_MAXIMUM_THREADS"] = "1"
 
@@ -17,23 +18,16 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.io import mmread  # type: ignore[import-untyped]
 from scipy.sparse import csc_array  # type: ignore[import-untyped]
-from sklearn.decomposition import PCA  # type: ignore[import-untyped]
-from sklearn.utils.sparsefuncs import mean_variance_axis  # type: ignore[import-untyped]
 from threadpoolctl import threadpool_limits  # type: ignore[import-untyped]
 
-if TYPE_CHECKING or __package__:
-    from . import fetch
-else:
-    # 直接运行脚本时，解释器从脚本目录查找同级的下载模块。
-    import fetch
+from benches.downloads import fingerprint
+from benches.expression import normalize, project, select_genes
+from benches.larry import fetch
 
 # 细胞编号、筛选掩码和浮点坐标共用数组类型，各自的行序与谱系表一致。
 type Array = NDArray[Any]
 # 每行保留原表的英文列名，直到写谱系表时才换成配置里引用的名字。
 type Row = dict[str, str]
-
-GENE_COUNT = 2_000
-COMPONENTS = 50
 
 
 def read_metadata(path: Path) -> list[Row]:
@@ -97,7 +91,7 @@ def write_coordinates(data: Path, ids: Array, rows: list[Row]) -> None:
 def prepare_transplant(raw: Path, data: Path) -> None:
     """公开的移植文件行序不同。只对已核验的这对文件重排说明表，克隆矩阵的列序保持不变。"""
     for name in (fetch.VIVO_METADATA, fetch.VIVO_CLONES):
-        if fetch.fingerprint(raw / name) != fetch.SHA256[name]:
+        if fingerprint(raw / name) != fetch.SHA256[name]:
             raise ValueError(f"{name} 的 SHA-256 不符，不能修正移植数据的行序，请重新下载。")
 
     # 第 2 天这五个文库的 222 行在说明表中从 18823 开始（从 0 数），在克隆矩阵中排在最后。
@@ -140,78 +134,7 @@ def read_expression(raw: Path, n_cells: int) -> csc_array:
     else:
         matrix = counts.tocsc()
     del counts
-    matrix = matrix.astype(np.float64, copy=False)
-    totals = matrix.sum(axis=1)
-    scale = np.divide(10_000, totals, out=np.zeros_like(totals), where=totals > 0)
-    # 逐块取各细胞的缩放倍数，避免为 1.77 亿个非零项同时分配一份临时数组。
-    block = 1_000_000
-    for start in range(0, matrix.nnz, block):
-        section = slice(start, start + block)
-        values = matrix.data[section]
-        values *= scale[matrix.indices[section]]
-        np.log1p(values, out=values)
-    return matrix
-
-
-def variable_genes(means: Array, variances: Array) -> Array:
-    """只在平均表达相近的基因中比较方差。按平均表达的分位数分 20 箱，稳健标准分并列时取较早的列。"""
-    candidates = np.flatnonzero((means >= 0.02) & (means <= 4) & (variances > 0))
-    if len(candidates) < GENE_COUNT:
-        raise ValueError(f"无克隆标签的细胞中，满足表达范围且有变异的基因不足 {GENE_COUNT} 个。")
-    levels = means[candidates]
-    edges = np.quantile(levels, np.arange(1, 20) / 20)
-    bins = np.searchsorted(edges, levels)
-    scores = np.empty(len(candidates))
-    for bucket in np.unique(bins):
-        mask = bins == bucket
-        values = variances[candidates[mask]]
-        deviations = values - np.median(values)
-        # 各箱共用的比例因子不影响排序。用机器精度兜底，处理小箱里绝对偏差的中位数为零的情况。
-        mad = np.median(np.abs(deviations))
-        scores[mask] = deviations / max(mad, np.finfo(float).eps)
-    return candidates[np.argsort(-scores, kind="stable")[:GENE_COUNT]]
-
-
-@dataclass(frozen=True)
-class SelectedGenes:
-    """一套坐标选中的基因。保留所有细胞的表达量，均值和标准差只来自用于建坐标的无条码细胞。"""
-
-    expression: csc_array
-    reference: Array
-    mean: Array
-    std: Array
-
-    def standardized(self, rows: Array) -> Array:
-        """选完基因才展开稠密矩阵，所有细胞都用参考批的尺度，并在标准化后截断极端值。"""
-        values: Array = self.expression[rows].toarray()
-        values -= self.mean
-        values /= self.std
-        np.clip(values, -8, 8, out=values)
-        return values
-
-
-def select_genes(matrix: csc_array, reference: Array) -> SelectedGenes:
-    """给参考细胞以外的行零权重，省去为每套坐标复制一次大矩阵。只保留高变基因对应的列。"""
-    means, variances = mean_variance_axis(matrix, axis=0, weights=reference.astype(float))
-    genes = variable_genes(means, variances)
-    return SelectedGenes(matrix[:, genes], reference, means[genes], np.sqrt(variances[genes]))
-
-
-def project(genes: SelectedGenes, observed: Array) -> Array:
-    """只用选基因时的那批无条码细胞拟合主成分，再投影全部细胞。"""
-    pca = PCA(n_components=COMPONENTS, svd_solver="covariance_eigh")
-    features = np.empty((genes.expression.shape[0], COMPONENTS))
-    with threadpool_limits(limits=1):
-        pca.fit(genes.standardized(genes.reference))
-        # 保留原观测表那一批的矩阵形状和运算次序，避免乘法的末位舍入改变历史得分。
-        if observed.any():
-            features[observed] = pca.transform(genes.standardized(observed))
-        # 其余细胞分块投影，避免一次展开全部细胞的 2,000 列表达量。
-        other = np.flatnonzero(~observed)
-        for start in range(0, len(other), 8192):
-            indices = other[start : start + 8192]
-            features[indices] = pca.transform(genes.standardized(indices))
-    return features
+    return normalize(matrix)
 
 
 def prepare_culture(raw: Path, data: Path) -> None:
@@ -261,6 +184,7 @@ def prepare(folder: Path) -> None:
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     try:
         prepare(Path(__file__).parent)
     except (OSError, ValueError, KeyError) as exc:

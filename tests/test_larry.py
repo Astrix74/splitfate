@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 from scipy.sparse import csc_array  # type: ignore[import-untyped]
 
+from benches import downloads, expression
 from benches.larry import fetch, prepare
 from benches.larry.prepare import Array
 
@@ -34,7 +35,9 @@ def test_fetch_default_and_full(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     assert set(fetch.SHA256) == set(names)
     monkeypatch.setattr(fetch, "SHA256", {n: hashlib.sha256(n.encode()).hexdigest() for n in names})
     raw = tmp_path / "raw"
-    with patch.object(fetch, "urlopen", side_effect=[io.BytesIO(n.encode()) for n in names]) as get:
+    with patch.object(
+        downloads, "urlopen", side_effect=[io.BytesIO(n.encode()) for n in names]
+    ) as get:
         fetch.fetch(raw)
         assert {file.name for file in raw.iterdir()} == set(names[:-1])
         fetch.fetch(raw, full=True)
@@ -49,14 +52,14 @@ def test_hash_mismatch_never_replaces_destination(tmp_path: Path) -> None:
     path.write_bytes(b"old")
     expected = hashlib.sha256(b"correct").hexdigest()
     with (
-        patch.object(fetch, "urlopen", return_value=io.BytesIO(b"wrong")),
+        patch.object(downloads, "urlopen", return_value=io.BytesIO(b"wrong")),
         pytest.raises(ValueError, match=r"clone_matrix.*SHA-256.*重新下载"),
     ):
-        fetch.download(path, expected)
+        downloads.download(fetch.BASE_URL + path.name, path, expected)
     assert path.read_bytes() == b"old"
     assert list(tmp_path.iterdir()) == [path]
-    with patch.object(fetch, "urlopen", return_value=io.BytesIO(b"correct")):
-        fetch.download(path, expected)
+    with patch.object(downloads, "urlopen", return_value=io.BytesIO(b"correct")):
+        downloads.download(fetch.BASE_URL + path.name, path, expected)
     assert path.read_bytes() == b"correct"
 
 
@@ -64,14 +67,14 @@ def test_download_interrupted_then_restarted(tmp_path: Path) -> None:
     """第一块到达后断网，不能留下正式文件。下次运行从头下载并校验全部块。"""
     path = tmp_path / fetch.EXPRESSION
     expected = hashlib.sha256(b"first-second").hexdigest()
-    with patch.object(fetch, "urlopen") as get:
+    with patch.object(downloads, "urlopen") as get:
         response = get.return_value.__enter__.return_value
         response.read.side_effect = [b"first-", URLError("offline")]
         with pytest.raises(OSError, match=r"normed_counts.*网络.*重新运行"):
-            fetch.download(path, expected)
+            downloads.download(fetch.BASE_URL + path.name, path, expected)
         assert not list(tmp_path.iterdir())
         response.read.side_effect = [b"first-", b"second", b""]
-        fetch.download(path, expected)
+        downloads.download(fetch.BASE_URL + path.name, path, expected)
     assert path.read_bytes() == b"first-second"
 
 
@@ -267,37 +270,37 @@ def test_normalization(raw: Path, by_column: bool) -> None:
 
 def test_gene_selection(monkeypatch: pytest.MonkeyPatch) -> None:
     """低表达箱的小方差离群值应排在高表达箱的普通大方差之前，范围外的极大值不能入选。"""
-    monkeypatch.setattr(prepare, "GENE_COUNT", 3)
+    monkeypatch.setattr(expression, "GENE_COUNT", 3)
     means = np.r_[0.019, np.repeat(np.linspace(0.02, 4, 20), 5), 4.001]
     variances = np.r_[1e6, [1, 2, 3, 4, 10], np.ones(90), [100, 200, 300, 400, 600], 1e6]
-    np.testing.assert_array_equal(prepare.variable_genes(means, variances), [5, 100, 4])
+    np.testing.assert_array_equal(expression.variable_genes(means, variances), [5, 100, 4])
 
 
 def test_only_untagged_cells_fit_the_features(monkeypatch: pytest.MonkeyPatch) -> None:
     """前两列在参考行完全相同，首个方向应为正对角线。带标签细胞独有的第三列不能入选。"""
-    monkeypatch.setattr(prepare, "GENE_COUNT", 2)
-    monkeypatch.setattr(prepare, "COMPONENTS", 1)
+    monkeypatch.setattr(expression, "GENE_COUNT", 2)
+    monkeypatch.setattr(expression, "COMPONENTS", 1)
     values = np.array(
         [[1, 1, 0]] * 3 + [[1.2, 1.2, 0], [1.1, 1.1, 7], [2, 2, 1], [0, 0, 2], [8, 0, 8]]
     )
     reference = np.arange(len(values)) < 4
     observed = np.isin(np.arange(len(values)), [4, 5, 6])
-    actual = prepare.project(prepare.select_genes(csc_array(values), reference), observed)
+    actual = expression.project(expression.select_genes(csc_array(values), reference), observed)
     # 参考均值为 1.05，方差为 0.0075。后两行分别在正负 8 处被截断。
     expected = np.sqrt(2) * np.array([1 / np.sqrt(3), 8, -8])
     np.testing.assert_allclose(actual[observed, 0], expected)
     values[5:] = [1.4, 0.1, 99]
-    other = prepare.project(prepare.select_genes(csc_array(values), reference), observed)
+    other = expression.project(expression.select_genes(csc_array(values), reference), observed)
     np.testing.assert_array_equal(actual[4], other[4])
 
 
 def test_clip_before_fitting_pca(monkeypatch: pytest.MonkeyPatch) -> None:
     """一个参考细胞的标准分为 10。截断后参考均值变为 −2/101，投影时应减去这个新均值。"""
-    monkeypatch.setattr(prepare, "GENE_COUNT", 1)
-    monkeypatch.setattr(prepare, "COMPONENTS", 1)
+    monkeypatch.setattr(expression, "GENE_COUNT", 1)
+    monkeypatch.setattr(expression, "COMPONENTS", 1)
     matrix = csc_array([[1.0]] * 100 + [[2.0], [1.0]])
     reference = np.arange(102) < 101
-    actual = prepare.project(prepare.select_genes(matrix, reference), ~reference)
+    actual = expression.project(expression.select_genes(matrix, reference), ~reference)
     np.testing.assert_allclose(actual[~reference], [[-0.1 + 2 / 101]])
 
 
@@ -327,8 +330,8 @@ def test_culture_questions() -> None:
 
 def test_both_coordinate_systems(raw: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """带条码的晚期细胞不能改变其他细胞的坐标。无条码的晚期细胞只能影响正式坐标系。"""
-    monkeypatch.setattr(prepare, "GENE_COUNT", 3)
-    monkeypatch.setattr(prepare, "COMPONENTS", 2)
+    monkeypatch.setattr(expression, "GENE_COUNT", 3)
+    monkeypatch.setattr(expression, "COMPONENTS", 2)
     values = (
         [[3, 1, 0, 0], [0, 2, 1, 0], [1, 0, 2, 0], [0, 0, 1, 1]]
         + np.eye(4, dtype=int).tolist()
