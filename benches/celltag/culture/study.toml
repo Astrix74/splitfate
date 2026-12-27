@@ -1,0 +1,31 @@
+# 两份培养来自同一次加条码。各自的四个测序文库在判卷时合成一个分支。
+name = "CellTag-multi，小鼠血细胞培养"
+same_start = "同一克隆的细胞有共同祖先。第 2.5 天测过的细胞已被取走，继续培养的是它们的姐妹。"
+cells = "data/cells.csv.gz"
+features = "data/features.npz"
+library = "library"
+batch = "batch"
+source = "Jindal 等，Nature Biotechnology（2024），doi:10.1038/s41587-023-01931-4，GSE216606，doi:10.6084/m9.figshare.26367055.v1"
+license = "克隆表和 GEO 记录未注明数据许可证。Figshare 的 DOI 登记为 CC BY 4.0，条目 API 的许可字段为空。"
+
+[[questions]]
+key = "fate"
+name = "第 5 天的成熟类型"
+question = "从第 2.5 天的基因表达，能预测第 5 天两份培养中各类成熟血细胞的比例吗？"
+shared = "两份培养在第 2.5 天分开，分开前共享培养环境和条码批次。"
+start_days = [2.5]
+fate_days = [5]
+branch = "culture"
+keep = ["Mono", "Neutro", "Baso/Eos/Mast", "Ery/Meg", "Lym", "pDC", "Ccr7_DC"]
+strata = ["start_cells", "mature_min2"]
+
+[[questions]]
+key = "including_immature"
+name = "第 5 天的成熟与未成熟类型"
+question = "把 MPP、MPP/GMP 和 MEP 也算作结局，能预测到多少？"
+shared = "两份培养在第 2.5 天分开，分开前共享培养环境和条码批次。"
+start_days = [2.5]
+fate_days = [5]
+branch = "culture"
+keep = ["Mono", "Neutro", "Baso/Eos/Mast", "Ery/Meg", "Lym", "pDC", "Ccr7_DC", "MPP", "MPP/GMP", "MEP"]
+strata = ["known_min2"]

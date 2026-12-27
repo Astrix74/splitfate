@@ -42,7 +42,7 @@ uv run splitfate check benches/quickstart/study.toml
 uv run splitfate run benches/quickstart/study.toml --no-learning-curve --html --out out/clones
 ```
 
-这里用的是随源码提供的 [120 个模拟克隆](benches/quickstart/README.md)，无需下载 LARRY 数据。`check` 检查数据，`run` 打分。终端会直接显示成绩，也可以离线打开 `out/clones/report-fate.html`。
+这里用的是随源码提供的 [120 个模拟克隆](benches/quickstart/README.md)，无需下载两套真实数据。`check` 检查数据，`run` 打分。终端会直接显示成绩，也可以离线打开 `out/clones/report-fate.html`。
 
 ## LARRY 的三个实验发现了什么
 
@@ -52,9 +52,13 @@ uv run splitfate run benches/quickstart/study.toml --no-learning-curve --html --
 
 **[换一组细胞因子](benches/larry/results/cytokines.json)会怎样？** 细胞因子是影响细胞生长和分化的信号。第 6 天，扣除碰巧相同的部分，G-CSF 与 M-CSF 两种条件下的命运一致程度为 62.1 分，M-CSF 与全套因子之间为 25.6 分。前一对更相似，但两次比较用的克隆不完全相同，不能把差别全归给细胞因子。
 
-**[已发表的方法](benches/larry/results/methods.json)离上限有多远？** CellRank、CoSpar 和最优传输都从细胞状态推断命运。在分孔培养的同一批克隆上，它们直接使用时得 19 到 23 分，明显高于随机游走的 10.7 分。用训练克隆的结局修正概率后，它们得 33 到 35 分，与修正后的随机游走看不出差别，仍低于逻辑回归。受内存限制，三种方法和这里的随机游走用的是同一批抽取的 9,000 个细胞。这只是一套数据里的一道题，用的是默认参数，不能据此给方法排名次。
+**[已发表的方法](benches/larry/results/methods.json)离上限有多远？** CellRank、CoSpar 和最优传输都从细胞状态推断命运。在分孔培养的同一批克隆上，它们直接使用时得 19 到 23 分，明显高于随机游走的 10.7 分。用训练克隆的结局修正概率后，它们得 33 到 35 分，与修正后的随机游走看不出差别，仍低于逻辑回归。受内存限制，三种方法和这里的随机游走用的是同一批抽取的 9,000 个细胞。这三种方法只在 LARRY 分孔培养上按默认参数做了比较，不能据此给方法排名次。
 
 [实验详情和复算步骤](benches/larry/README.md)还包括成熟进度、各方法之间的分差，以及公开移植数据的错行修正。
+
+## 换一个实验室，早期表达还能预测命运吗？
+
+我们用 [CellTag-multi](benches/celltag/README.md) 实验第 2.5 天的基因表达预测第 5 天两份培养中成熟血细胞的类型比例。在[有早期观测和两份结局的 382 个克隆](benches/celltag/results/culture.json)上，起点上限为 **48.2 分**，误差范围 [40.5, 55.4]，逻辑回归得 **29.4 分**，随机森林得 **28.2 分**。两种方法都能预测一部分命运。两项实验的采样时间、条码技术和筛选条件不同，不能据此说上限较低的实验里方法更差，或细胞命运更随机。
 
 ## 换成自己的数据
 
@@ -151,7 +155,7 @@ show(result)
 ## 怎样读成绩单
 
 - **看得分。** 每个克隆都猜总体比例，长期平均得 0 分。数值题的参照是总体平均值。负分表示比参照差，完全猜中得 100 分。
-- **看方法用了什么。** 随机森林（`forest`）综合多棵决策树的预测。随机游走（`walk`）沿相似细胞间的连线走，看会到达哪种成熟细胞。`walk_fit` 用训练克隆的结局修正这些概率。LARRY 用各天的无条码细胞建立坐标，因此早期模型也间接用到了晚期表达。
+- **看方法用了什么。** 随机森林（`forest`）综合多棵决策树的预测。随机游走（`walk`）沿相似细胞间的连线走，看会到达哪种成熟细胞。`walk_fit` 用训练克隆的结局修正这些概率。LARRY 和 CellTag-multi 都用各天的无条码细胞建立坐标，因此早期模型也间接用到了晚期表达。
 - **看误差范围。** 程序以克隆为单位反复抽样，每次用同一批克隆比较所有方法。95% 误差范围只反映抽样波动，不含重新训练的波动。比较方法时看分差的范围，跨过零就还分不出高低。
 
 ## 不能说明什么
@@ -187,4 +191,4 @@ show(result)
 
 ## 怎样引用
 
-请按 [CITATION.cff](CITATION.cff) 引用软件，注明实际使用的提交哈希。使用 LARRY 时请同时引用[原论文](https://doi.org/10.1126/science.aaw3381)。代码采用 [Apache-2.0](LICENSE) 许可证。[参与贡献](CONTRIBUTING.md)
+请按 [CITATION.cff](CITATION.cff) 引用软件，注明实际使用的提交哈希。使用真实数据时请同时引用相应论文和数据来源，见 [LARRY 原论文](https://doi.org/10.1126/science.aaw3381)和 [CellTag-multi 数据说明](benches/celltag/README.md#数据来源与许可)。代码采用 [Apache-2.0](LICENSE) 许可证。[参与贡献](CONTRIBUTING.md)
