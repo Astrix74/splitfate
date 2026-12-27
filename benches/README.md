@@ -4,6 +4,7 @@
 
 - [入门样例](quickstart/README.md)用 120 个模拟克隆演示谱系表和两张通用表两种输入。
 - [LARRY](larry/README.md)给出分孔培养、移植和改变细胞因子的真实结果、数据说明及复算步骤。
+- [CellTag-multi](celltag/README.md)用另一个实验室的小鼠血细胞，检验第 2.5 天的表达能预测多少第 5 天的命运，并与 LARRY 分孔培养对照。
 
 ## 从谱系表开始
 

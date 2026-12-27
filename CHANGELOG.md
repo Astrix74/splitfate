@@ -10,4 +10,5 @@
 - 接受 Python 模型、逐克隆预测表和逐细胞命运表。内置线性模型、随机森林和随机游走。逐细胞概率同时报告原始和校准后的成绩。
 - 提供中英文终端成绩单、JSON 汇总、逐组 CSV 和可选的离线网页。支持逐类查看上限、按早期细胞数分层和比较不同训练量。
 - 收录 [LARRY 三个实验](benches/larry/README.md)的汇总与复算步骤，以及 [CellRank、CoSpar 和最优传输](methods/README.md)的独立脚本和培养实验主问题的比较结果。
+- 加入 [CellTag-multi 小鼠血细胞培养](benches/celltag/README.md)。提供文库对应关系、两种结局筛法、每份至少两个细胞的对照，以及与 LARRY 的比较和复算步骤。
 - 提供[模拟克隆样例](benches/quickstart/README.md)和三种离线演示。模拟克隆与小世界可核对标准答案，混沌系统用更多次重复核对估计值。

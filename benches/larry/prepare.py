@@ -184,7 +184,6 @@ def prepare(folder: Path) -> None:
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     try:
         prepare(Path(__file__).parent)
     except (OSError, ValueError, KeyError) as exc:

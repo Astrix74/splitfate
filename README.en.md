@@ -42,7 +42,7 @@ uv run splitfate check benches/quickstart/study.toml --lang en
 uv run splitfate run benches/quickstart/study.toml --lang en --no-learning-curve --html --out out/clones-en
 ```
 
-The [120 simulated clones](benches/quickstart/README.md) come with the source. You can check the data and score the models without downloading LARRY. Read the results in the terminal or open `out/clones-en/report-fate.html` offline. Study questions and labels keep their original language.
+The [120 simulated clones](benches/quickstart/README.md) come with the source. You can check the data and score the models without downloading either experiment. Read the results in the terminal or open `out/clones-en/report-fate.html` offline. Study questions and labels keep their original language.
 
 ## What the three LARRY experiments tell us
 
@@ -52,9 +52,13 @@ The [120 simulated clones](benches/quickstart/README.md) come with the source. Y
 
 **[Cytokines](benches/larry/results/cytokines.json) · What happens when the signals that guide cell growth and development change?** On day 6, agreement beyond chance was 62.1 points between G-CSF and M-CSF and 25.6 between M-CSF and the full cocktail. Fates were more alike in the first comparison, but the two comparisons involved different sets of clones. We can’t attribute the entire difference to the signals.
 
-**[Published methods](benches/larry/results/methods.json) · How close do they get to the ceiling?** CellRank, CoSpar and optimal transport infer fate from cell states. On the split-well clones above, they scored 19 to 23 points out of the box, clearly ahead of the random walk at 10.7. After calibration on training clones they reached 33 to 35, indistinguishable from the calibrated walk and still below logistic regression. To fit in memory, the three methods and this walk all used the same sample of 9,000 cells. It’s one question on one data set with default settings, so don’t read it as a ranking of methods.
+**[Published methods](benches/larry/results/methods.json) · How close do they get to the ceiling?** CellRank, CoSpar and optimal transport infer fate from cell states. On the split-well clones above, they scored 19 to 23 points out of the box, clearly ahead of the random walk at 10.7. After calibration on training clones they reached 33 to 35, indistinguishable from the calibrated walk and still below logistic regression. To fit in memory, the three methods and this walk all used the same sample of 9,000 cells. We tested these three methods with default settings only on the LARRY split-well question. That comparison can’t establish a general ranking.
 
 The [study guide](benches/larry/README.md) covers maturation, score differences between methods, a correction to the row order in the public transplant files and instructions for reproducing the results.
+
+## Does early expression predict fate in another lab?
+
+We used day 2.5 gene expression from [CellTag-multi](benches/celltag/README.md) to predict the mix of mature blood cell types in two cultures on day 5. Across [382 clones with early measurements and outcomes in both cultures](benches/celltag/results/culture.json), the ceiling was **48.2 points** with an interval of [40.5, 55.4]. Logistic regression scored **29.4** and the random forest **28.2**. Both captured some of the signal. The studies used different sampling times, barcodes and selection criteria, so a lower ceiling alone doesn’t imply weaker models or more random cell fates.
 
 ## Bring your own data
 
@@ -151,7 +155,7 @@ Your model needs `fit(X, Y, weight)` and `predict(X)`. Each row represents one e
 ## Read the scorecard
 
 - **Start with the scale.** Always predicting the overall mix earns zero on average. For numeric outcomes the reference is the population mean. A negative score is worse than that reference. A perfect forecast earns 100.
-- **Look at the inputs.** A random forest (`forest`) combines many decision trees. A random walk (`walk`) follows links between similar cells until it reaches a mature type. `walk_fit` calibrates these probabilities on training clones. Even the early models in LARRY indirectly used late expression because the coordinates were fitted on unbarcoded cells from all days.
+- **Look at the inputs.** A random forest (`forest`) combines many decision trees. A random walk (`walk`) follows links between similar cells until it reaches a mature type. `walk_fit` calibrates these probabilities on training clones. In both LARRY and CellTag-multi, even the early models indirectly used late expression because the coordinates were fitted on unbarcoded cells from all days.
 - **Check the interval for the difference.** Each resample draws whole clones and scores every method on the same draw. The 95% intervals reflect sampling variability and exclude variation from retraining. If the interval for a difference crosses zero, the comparison can’t separate the methods.
 
 ## Limits
@@ -187,4 +191,4 @@ For cell types, the ceiling accounts for chance agreement as in Fleiss’ kappa,
 
 ## Citation
 
-Use [CITATION.cff](CITATION.cff) and include the commit you ran. If you use LARRY, also cite the [original study](https://doi.org/10.1126/science.aaw3381). The code is licensed under [Apache-2.0](LICENSE). See [how to contribute](CONTRIBUTING.md).
+Use [CITATION.cff](CITATION.cff) and include the commit you ran. For LARRY, also cite the [original study](https://doi.org/10.1126/science.aaw3381). For CellTag-multi, cite the [paper and data sources](benches/celltag/README.md#数据来源与许可). The code is licensed under [Apache-2.0](LICENSE). See [how to contribute](CONTRIBUTING.md).
