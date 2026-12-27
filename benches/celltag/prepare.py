@@ -173,10 +173,13 @@ def read_expression(raw: Path, n_genes: int) -> Iterator[csc_array]:
                 yield expression.normalize(counts[:, :n_genes].tocsc())
 
 
-def coordinates(raw: Path, cells: list[Cell], n_genes: int) -> Array:
-    """第一遍只在无条码细胞中逐库累积均值和方差，第二遍仅合并选中的基因，最后拟合和投影。"""
+def coordinates(raw: Path, cells: list[Cell], n_genes: int, *, early_only: bool = False) -> Array:
+    """用同一批无编号细胞选基因、定尺度和拟合主成分。对照只用早期，晚期仍投影供体检。"""
     reference = np.array([not cell.clone for cell in cells])
-    observed = np.array([not cell.culture and bool(cell.clone) for cell in cells])
+    early = np.array([not cell.culture for cell in cells])
+    observed = early & ~reference
+    if early_only:
+        reference &= early
     mean = np.zeros(n_genes)
     variance = np.zeros_like(mean)
     samples = np.zeros_like(mean)
@@ -190,6 +193,9 @@ def coordinates(raw: Path, cells: list[Cell], n_genes: int) -> Array:
             )
         start = end
         del matrix
+        # 只建早期坐标时，第一遍读完早期文库就能完成筛选。
+        if not reference[end:].any():
+            break
     chosen = expression.variable_genes(mean, variance)
     blocks = [matrix[:, chosen] for matrix in read_expression(raw, n_genes)]
     selected = expression.SelectedGenes(
@@ -211,7 +217,6 @@ def prepare(folder: Path) -> None:
     """在指定工作目录生成可独立读入的研究，谱系表和特征文件使用同一批细胞编号。"""
     raw = folder / "raw"
     cells, n_genes = read_cells(raw)
-    values = coordinates(raw, cells, n_genes)
     questions = {q["key"]: q for q in tomllib.loads(STUDY.read_text(encoding="utf-8"))["questions"]}
     mature = min2(cells, questions["fate"]["keep"])
     known = min2(cells, questions["including_immature"]["keep"])
@@ -250,9 +255,13 @@ def prepare(folder: Path) -> None:
                     "2+" if cell.culture and cell.clone in known else "",
                 ]
             )
-    np.savez_compressed(
-        data / "features.npz", cell=np.asarray([c.name for c in cells]), values=values
-    )
+    ids = np.asarray([c.name for c in cells])
+    # 两次分开读入和投影，避免同时保留两套所选基因的表达矩阵。
+    for filename, early_only in (("features.npz", False), ("features_early.npz", True)):
+        print(f"正在生成 {filename}", flush=True)
+        values = coordinates(raw, cells, n_genes, early_only=early_only)
+        np.savez_compressed(data / filename, cell=ids, values=values)
+        del values
     study = data.parent / "study.toml"
     if study.resolve() != STUDY.resolve():
         shutil.copyfile(STUDY, study)

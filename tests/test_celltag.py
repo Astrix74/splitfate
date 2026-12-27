@@ -173,6 +173,9 @@ def test_study(raw: Path) -> None:
     study = load_study(raw.parent / "culture/study.toml")
     cells = study.cells
     assert len(cells.cell) == 54 and cells.features.shape == (54, 2)
+    with np.load(raw.parent / "culture/data/features_early.npz") as early:
+        np.testing.assert_array_equal(early["cell"], cells.cell)
+        assert early["values"].shape == cells.features.shape
     assert set(cells.columns) == {"library", "culture", "batch", "mature_min2", "known_min2"}
     assert set(cells.columns[study.batch]) == {"LSK"}
     assert set(cells.columns[study.library]) == set(prepare.LIBRARIES)
@@ -227,25 +230,43 @@ def test_wrong_library(raw: Path) -> None:
 
 
 @pytest.mark.parametrize(("library", "row"), [("d2_5", 0), ("d5_1", 6)])
-def test_no_leakage(raw: Path, library: str, row: int) -> None:
+@pytest.mark.parametrize("early_only", [False, True])
+def test_no_leakage(raw: Path, library: str, row: int, early_only: bool) -> None:
     """带条码细胞的表达只能改变自身投影，外源转录本和结局汇总不参与建坐标。"""
     cells, genes = prepare.read_cells(raw)
     assert genes == 4
-    before = prepare.coordinates(raw, cells, genes)
+    before = prepare.coordinates(raw, cells, genes, early_only=early_only)
     first = next(prepare.read_expression(raw, genes))
     np.testing.assert_allclose(first.toarray()[0], np.log1p(np.array([1, 3, 0, 2]) * 10000 / 6))
     with h5py.File(raw / fetch.MATRICES[library], "r+") as data:
         data["matrix/data"][0] = 8000
-    changed = prepare.coordinates(raw, cells, genes)
+    changed = prepare.coordinates(raw, cells, genes, early_only=early_only)
     np.testing.assert_array_equal(np.delete(before, row, axis=0), np.delete(changed, row, axis=0))
     assert not np.allclose(before[row], changed[row])
     with h5py.File(raw / fetch.MATRICES["d2_5"], "r+") as data:
         data["matrix/data"][3] = 9000
-    np.testing.assert_array_equal(changed, prepare.coordinates(raw, cells, genes))
+    np.testing.assert_array_equal(
+        changed, prepare.coordinates(raw, cells, genes, early_only=early_only)
+    )
     path = raw / fetch.CLONES
     clones = prepare.read_clones(path)
     path.write_text(path.read_text().replace("excluded,1,100", "Mono,89,500"))
     assert prepare.read_clones(path) == clones
+
+
+def test_early_coordinates(raw: Path) -> None:
+    """只改晚期无编号细胞的表达。它应影响正式坐标，但不能改变早期对照中任何早期细胞的特征。"""
+    cells, genes = prepare.read_cells(raw)
+    both = prepare.coordinates(raw, cells, genes)
+    early = prepare.coordinates(raw, cells, genes, early_only=True)
+    with h5py.File(raw / fetch.MATRICES["d5_1"], "r+") as data:
+        # 每库第三个细胞没有克隆编号，原先只表达第一个基因，改为只表达第二个。
+        table = data["matrix"]
+        table["indices"][table["indptr"][2]] = 1
+    changed = prepare.coordinates(raw, cells, genes)
+    changed_early = prepare.coordinates(raw, cells, genes, early_only=True)
+    assert not np.allclose(both[:6], changed[:6])
+    np.testing.assert_array_equal(early[:6], changed_early[:6])
 
 
 def test_gene_order(raw: Path) -> None:

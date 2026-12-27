@@ -1,5 +1,8 @@
 cff-version: 1.2.0
-message: "Cite splitfate with the commit you used. For the LARRY experiments, also cite Weinreb et al. (2020), doi:10.1126/science.aaw3381."
+message: >-
+  Cite splitfate with the commit you used. For the LARRY experiments, also cite
+  Weinreb et al. (2020), doi:10.1126/science.aaw3381. For CellTag-multi, also
+  cite Jindal et al. (2024), doi:10.1038/s41587-023-01931-4.
 title: splitfate
 type: software
 authors:
