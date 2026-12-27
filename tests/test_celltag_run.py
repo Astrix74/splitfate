@@ -2,13 +2,17 @@
 
 import json
 import re
+from dataclasses import asdict, replace
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
+import numpy as np
 import pytest
 
 from benches.celltag import run
+from splitfate import Cells, Question, Study, TimeResult, run_study
 
 ROOT = Path(__file__).resolve().parents[1]
 FOLDER = ROOT / "benches/celltag"
@@ -23,6 +27,110 @@ def shown(value: dict[str, float]) -> str:
     """从未舍入的估计值和区间端点换算成绩单分数。"""
     point, low, high = (100 * value[k] for k in ("estimate", "low", "high"))
     return f"{point:.1f} [{low:.1f}, {high:.1f}]"
+
+
+@pytest.fixture(scope="module")
+def study() -> Study:
+    """无编号早期细胞共十五个，彼此最近。另放一个只有晚期记录的成对克隆，不能混入分差。"""
+    rows = [("", 2.5, "", "", float(i)) for i in range(15)]
+    rows.extend([("", 5, "Mono", "A", 100.0), ("", 5, "Lym", "B", 102.0)])
+    for i, kinds in enumerate(("MM", "ML", "LM", "LL", "MM", "LL", "ML")):
+        clone = f"clone-{i}"
+        if i < 6:
+            rows.append((clone, 2.5, "", "", i + 0.5))
+        for well, kind in zip("AB", kinds, strict=True):
+            rows.append((clone, 5, "Mono" if kind == "M" else "Lym", well, i + 0.1))
+    # 第二个克隆在 A 中多出一个单核细胞，两个分支仍然必须等权。
+    rows.append(("clone-1", 5, "Mono", "A", 105.0))
+    clones, days, labels, cultures, values = map(np.asarray, zip(*rows, strict=True))
+    cells = Cells(
+        np.array([f"cell-{i}" for i in range(len(rows))]),
+        clones,
+        days,
+        labels,
+        {"culture": cultures},
+        values[:, None],
+    )
+    question = Question("fate", "命运", "类型比例", "共同培养", (5,), "culture", (2.5,))
+    return Study("小样本", "共同祖先", cells, (question,), folds=2, repeats=1)
+
+
+@pytest.fixture(scope="module")
+def original(study: Study) -> TimeResult:
+    """同一份主问题留出预测供各对照共用。"""
+    return run.fate(run_study(study, learning_curve=False))
+
+
+def test_day_shift(study: Study) -> None:
+    """距离和两天均值都排除带编号细胞，移位则覆盖所有晚期行且不改原坐标。"""
+    cells = study.cells
+    before = cells.features.copy()
+    shifted, mixing = run.day_shift(study)
+    assert mixing == {
+        "early_untagged": 15,
+        "late_untagged": 2,
+        "late_fraction": 2 / 17,
+        "neighbors": 15,
+        "late_neighbor_fraction": 1 / 15,
+    }
+    np.testing.assert_array_equal(cells.features, before)
+    np.testing.assert_array_equal(shifted, before - 94 * (cells.day == 5)[:, None])
+
+
+def test_early_models(study: Study, original: TimeResult, tmp_path: Path) -> None:
+    """同一套坐标换行序，两种模型的配对差及区间都应为零。重复编号必须拒绝。"""
+    path = tmp_path / "early.npz"
+    cells = study.cells
+    np.savez(path, cell=cells.cell[::-1], values=cells.features[::-1])
+    extra = run.early_models(study, original, path)
+    assert extra["input"] == {
+        "name": path.name,
+        "sha256": sha256(path.read_bytes()).hexdigest(),
+        "rows": len(cells.cell),
+    }
+    for model in ("logistic", "forest"):
+        assert extra[model]["score"] == asdict(original.entries[model].score)
+        assert extra[model]["all_days_minus_early"] == pytest.approx(
+            {"estimate": 0, "low": 0, "high": 0, "se": 0}, abs=1e-12
+        )
+    ids = cells.cell.copy()
+    ids[0] = ids[1]
+    np.savez(path, cell=ids, values=cells.features)
+    with pytest.raises(ValueError, match="细胞编号"):
+        run.early_models(study, original, path)
+
+
+def test_walk_diagnostic(study: Study, original: TimeResult) -> None:
+    """逐组取两份培养的均值。原始和校准游走的分差分别与相应的正式成绩比较。"""
+    extra = run.walk_diagnostic(study, original)
+    assert extra["mono_observed"] == pytest.approx(0.5)
+    for model in ("walk", "walk_fit"):
+        entry = extra[model]
+        base = original.entries[model].score.estimate
+        assert entry["shifted_minus_original"]["estimate"] == pytest.approx(
+            entry["score"]["estimate"] - base
+        )
+        assert 0 <= entry["mono_shifted"] <= 1
+        column = original.classes.index("Mono")
+        assert entry["mono_original"] == pytest.approx(
+            np.mean([row.forecasts[model][column] for row in original.groups])
+        )
+
+
+def test_paired(study: Study, original: TimeResult) -> None:
+    """成对比较按克隆编号对齐，与行序无关。调换两份答卷应同时反转符号和区间端点。"""
+    reversed_groups = tuple(
+        replace(row, forecasts={"forest": row.forecasts["logistic"]})
+        for row in reversed(original.groups)
+    )
+    candidate = replace(original, groups=reversed_groups)
+    gap = run.paired(study, candidate, original, "forest")
+    assert gap == pytest.approx(asdict(original.entries["forest"].versus_baseline), abs=1e-12)
+    opposite = run.paired(study, original, candidate, "forest")
+    assert opposite["low"] == pytest.approx(-gap["high"])
+    assert opposite["high"] == pytest.approx(-gap["low"])
+    with pytest.raises(ValueError, match="无法配对"):
+        run.paired(study, original, replace(candidate, groups=reversed_groups[1:]), "forest")
 
 
 def test_stop_preserves_summary(tmp_path: Path) -> None:
@@ -144,3 +252,65 @@ def test_comparisons() -> None:
                 *(f"{100 * v['estimate']:.1f}" for v in scores.values()),
             ]
             assert "| " + " | ".join(map(str, row)) + " |" in text
+
+
+def test_sensitivity_results() -> None:
+    """核对真实数据上的邻居比例和移位诊断，分差必须从未舍入的两份成绩按规定方向相减。"""
+    data = report()
+    main = data["questions"][0]["result"]
+    early = data["sensitivity"]["early_only"]
+    shift = data["sensitivity"]["day_shift"]
+    assert early["input"]["name"] == "features_early.npz"
+    assert early["input"]["rows"] == data["study"]["cells"]
+    assert early["input"]["sha256"] != data["inputs"][1]["sha256"]
+    assert (shift["early_untagged"], shift["late_untagged"]) == (3106, 42298)
+    assert shift["neighbors"] == 15
+    assert shift["late_fraction"] == pytest.approx(42298 / (3106 + 42298))
+    assert round(shift["late_neighbor_fraction"], 3) == 0.015
+    assert round(shift["mono_observed"], 3) == 0.738
+    assert round(shift["walk"]["mono_original"], 3) == 0.465
+    assert round(shift["walk"]["mono_shifted"], 3) == 0.593
+    assert round(shift["walk"]["score"]["estimate"], 3) == 0.003
+    for method in ("logistic", "forest"):
+        standard = main["entries"][method]["score"]["estimate"]
+        assert early[method]["all_days_minus_early"]["estimate"] == pytest.approx(
+            standard - early[method]["score"]["estimate"]
+        )
+    for method in ("walk", "walk_fit"):
+        standard = main["entries"][method]["score"]["estimate"]
+        assert shift[method]["shifted_minus_original"]["estimate"] == pytest.approx(
+            shift[method]["score"]["estimate"] - standard
+        )
+
+
+def test_sensitivity_readme() -> None:
+    """逐行检查两张对照表，正文中的邻居比例与单核细胞比例也必须来自成绩单。"""
+    data = report()
+    main = data["questions"][0]["result"]
+    early = data["sensitivity"]["early_only"]
+    shift = data["sensitivity"]["day_shift"]
+    lines = (FOLDER / "README.md").read_text(encoding="utf-8").splitlines()
+    mixing = next(line for line in lines if "最近的" in line and "邻居" in line)
+    assert f"{100 * shift['late_fraction']:.0f}%" in mixing
+    assert f"最近的 {shift['neighbors']} 个" in mixing
+    assert f"{100 * shift['late_neighbor_fraction']:.1f}%" in mixing
+    mono = next(line for line in lines if "实际比例" in line and "单核细胞" in line)
+    assert f"{100 * shift['mono_observed']:.1f}%" in mono
+    for key, name in (("logistic", "逻辑回归"), ("forest", "随机森林")):
+        row = [
+            name,
+            shown(main["entries"][key]["score"]),
+            shown(early[key]["score"]),
+            shown(early[key]["all_days_minus_early"]),
+        ]
+        assert "| " + " | ".join(row) + " |" in lines
+    for key, name in (("walk", "直接使用"), ("walk_fit", "校准后")):
+        row = [
+            name,
+            shown(main["entries"][key]["score"]),
+            shown(shift[key]["score"]),
+            shown(shift[key]["shifted_minus_original"]),
+            f"{100 * shift[key]['mono_original']:.1f}%",
+            f"{100 * shift[key]['mono_shifted']:.1f}%",
+        ]
+        assert "| " + " | ".join(row) + " |" in lines
