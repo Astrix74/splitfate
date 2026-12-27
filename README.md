@@ -1,0 +1,190 @@
+# splitfate · 细胞命运预测
+
+[English](README.en.md) · [建题指南](benches/README.md) · [计分方法](docs/method.md)
+
+**一个细胞的后代将来会长成什么样，今天能看出多少？**
+
+一个祖先细胞分裂后，研究者把它的后代分到两个培养孔里，让两边各自生长。同一祖先的后代叫一个**克隆**。如果两孔里的姐妹细胞比不同克隆的细胞更常长成同一类，说明分孔前就有了命运偏向。两边长成不同类型，可能受后来环境的影响，也可能出于偶然。
+
+splitfate 是一个评估细胞命运预测方法的框架。它比较许多克隆在两孔里的结局，估计看清分孔前的全部状态最多能得多少分，这叫**起点上限**。它再给各种方法打分，看它们在同一批克隆上离上限还有多远。
+
+## 一份真实的成绩单
+
+[LARRY 小鼠血细胞实验](benches/larry/README.md)用能遗传的标记（条码）追踪后代。研究者在第 2 天测了基因表达，也就是哪些基因有多活跃。能据此预测第 4 天和第 6 天各类成熟血细胞的比例吗？
+
+以下是终端成绩单节选，来自[有早期观测和两孔结局的 307 个克隆](benches/larry/results/culture.json)。
+
+```text
+  起点上限  68.0    95% 误差范围  [62.7, 72.9]
+
+  答卷      得分  95% 误差范围  0                                     100  差距
+  只学早期细胞 · 用训练组的早期特征和已知结局
+  logistic  38.4  [32.4, 44.1]  ████████████████▒▒▒▒▒▒▒▒▒▒▒▒·············  29.6
+  forest    35.6  [31.2, 40.1]  ███████████████▒▒▒▒▒▒▒▒▒▒▒▒▒·············  32.4
+
+  看得到晚期细胞 · 还可以使用无条码的晚期细胞
+  walk      14.3  [10.1, 18.0]  ██████▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒·············  53.7
+  walk_fit  34.2  [28.8, 39.4]  ██████████████▒▒▒▒▒▒▒▒▒▒▒▒▒▒·············  33.8
+
+  █ 预测到了  ▒ 还没预测到  · 起点决定不了 32.0 分
+```
+
+逻辑回归（`logistic`）根据早期表达估计各类概率。它得了 **38.4 分**，离 **68.0 分**的起点上限还差 **29.6 分**。分数衡量预测误差减少了多少，不能当作命中率。
+
+## 跑起来
+
+目前从源码运行。准备好 git、[uv](https://docs.astral.sh/uv/getting-started/installation/) 和 Python 3.12 或更新版本，依次执行：
+
+```sh
+git clone https://github.com/Astrix74/splitfate.git && cd splitfate
+uv sync --locked
+uv run splitfate check benches/quickstart/study.toml
+uv run splitfate run benches/quickstart/study.toml --no-learning-curve --html --out out/clones
+```
+
+这里用的是随源码提供的 [120 个模拟克隆](benches/quickstart/README.md)，无需下载 LARRY 数据。`check` 检查数据，`run` 打分。终端会直接显示成绩，也可以离线打开 `out/clones/report-fate.html`。
+
+## LARRY 的三个实验发现了什么
+
+**[分孔培养](benches/larry/results/culture.json)时，早期测量能代表整个克隆吗？** 307 个克隆中，有 193 个在第 2 天只测了一个细胞，继续生长的是它的姐妹。逻辑回归离上限还差 29.6 分。单凭分差，无法区分是测量漏了信息、训练数据少，还是模型没学到。
+
+**[移植到不同小鼠](benches/larry/results/transplant.json)后，命运还相似吗？** 第 9 天，56 个克隆的起点上限为 54.8 分，95% 误差范围为 [40.3, 67.4]。移植前有观测的克隆太少，只估上限。与分孔培养相比，克隆和筛选条件都不同，不能据此说活体里的上限更低。
+
+**[换一组细胞因子](benches/larry/results/cytokines.json)会怎样？** 细胞因子是影响细胞生长和分化的信号。第 6 天，扣除碰巧相同的部分，G-CSF 与 M-CSF 两种条件下的命运一致程度为 62.1 分，M-CSF 与全套因子之间为 25.6 分。前一对更相似，但两次比较用的克隆不完全相同，不能把差别全归给细胞因子。
+
+**[已发表的方法](benches/larry/results/methods.json)离上限有多远？** CellRank、CoSpar 和最优传输都从细胞状态推断命运。在分孔培养的同一批克隆上，它们直接使用时得 19 到 23 分，明显高于随机游走的 10.7 分。用训练克隆的结局修正概率后，它们得 33 到 35 分，与修正后的随机游走看不出差别，仍低于逻辑回归。受内存限制，三种方法和这里的随机游走用的是同一批抽取的 9,000 个细胞。这只是一套数据里的一道题，用的是默认参数，不能据此给方法排名次。
+
+[实验详情和复算步骤](benches/larry/README.md)还包括成熟进度、各方法之间的分差，以及公开移植数据的错行修正。
+
+## 换成自己的数据
+
+先用四个克隆试算起点上限。新建文件夹 `out/example/`，在里面新建 `cells.csv`，每行写一个细胞。前三个克隆在两孔中的结局相同，第四个不同。
+
+```csv
+cell,clone,day,type,well
+c1,g1,6,A,1
+c2,g1,6,A,2
+c3,g2,6,A,1
+c4,g2,6,A,2
+c5,g3,6,B,1
+c6,g3,6,B,2
+c7,g4,6,A,1
+c8,g4,6,B,2
+```
+
+在同一目录新建 `study.toml`。`[[questions]]` 上面写整项研究的设置，下面写这道题看哪几天的结局、怎样区分分支，以及两孔共享的条件。
+
+```toml
+name = "分孔培养"
+same_start = "同一条码的细胞来自同一个祖先。"
+cells = "cells.csv"
+
+[[questions]]
+key = "fate"
+name = "第 6 天的细胞类型"
+question = "第 6 天的细胞类型有多少在分孔前就定了？"
+shared = "同一克隆的细胞在分孔前一起培养。"
+fate_days = [6]
+branch = "well"
+```
+
+```sh
+uv run splitfate check out/example/study.toml
+uv run splitfate run out/example/study.toml --out out/mine
+```
+
+起点上限为 **57.1 分**。只有四个克隆，程序会提醒样本太少。换成自己的谱系表时，按下面的含义填写各列。
+
+| 列 | 填什么 |
+|---|---|
+| `cell`、`clone` | 唯一的细胞编号、克隆编号。没测到条码时留空 `clone` |
+| `day`、`type` | 采样日、细胞类型。类型未知时留空 |
+| `well` | 孔号。移植实验可用小鼠编号，把 `branch` 指向对应列 |
+
+要比较模型，先把早期细胞也写入谱系表。按[样例配置](benches/quickstart/study.toml)，在文件顶层加 `features = "features.npz"`，在题目里加 `start_days = [2]`。NumPy 特征文件中，`cell` 是形状为 `(细胞数,)` 的字符串数组，编号与整张谱系表一一对应。`values` 是形状为 `(细胞数, 特征数)` 的浮点数组，第 i 行对应 `cell[i]`。建立表达坐标时只用没测到条码的细胞。
+
+如果细胞注释和测量值已存在 AnnData 对象里，导入 `cells_from_anndata` 后只需最后一行。想用样例试跑，用 `uv run --with anndata==0.13.5 python` 打开 Python，再粘贴整段。
+
+```python
+import pandas as pd
+from anndata import AnnData
+from splitfate import cells_from_anndata
+
+obs = pd.read_csv("benches/quickstart/cells.csv.gz", dtype=str, keep_default_na=False)
+adata = AnnData(obs=obs.set_index("cell"))
+cells = cells_from_anndata(adata, clone="clone", day="day", type="type", columns=["well"])
+```
+
+把 `cells` 传给 [`Study`](docs/design.md#102-模块之间的约定)。要同时读取 `adata.obsm["X_pca"]` 中的坐标，在转换时加上 `features="X_pca"`。
+
+若已整理好每个克隆的早期特征和各孔结局，也可以直接交[观测表和结局表](benches/README.md#两张通用表)。
+
+## 交自己的答卷
+
+每个克隆的预测都必须来自训练时没见过它的模型。任何方法都不能使用带条码的晚期细胞。外部表格的生成过程由提交者负责，程序无法核验。
+
+**每个克隆一行。** 先导出分组表。每轮依次留出一批克隆（一折），只用其他折训练，再把同一克隆各轮的预测取平均。第二行用现成的[概率表](benches/quickstart/predictions.csv)示范交卷，第一列是 `group`，其余每列是一种命运的概率。
+
+```sh
+uv run splitfate split benches/quickstart/study.toml --out out/splits.csv
+uv run splitfate run benches/quickstart/study.toml --predictions trial=benches/quickstart/predictions.csv --no-learning-curve --out out/trial
+```
+
+**每个早期细胞一行。** 用 `--fates` 提交各类概率，覆盖训练和评估克隆的早期细胞。程序按克隆取平均，另列一份用训练克隆修正过概率的成绩。见[逐细胞命运表](methods/README.md)。
+
+**直接交模型。** 在 `uv run python` 里运行下面的例子。每折新建一棵决策树，从早期特征学习各类细胞的比例。
+
+```python
+from functools import partial
+
+from sklearn.tree import DecisionTreeRegressor
+from splitfate import load_study, run_study, show
+
+study = load_study("benches/quickstart/study.toml")
+tree = partial(DecisionTreeRegressor, max_depth=3, random_state=0)
+result = run_study(study, models={"tree": tree}, learning_curve=False)
+show(result)
+```
+
+自己的模型需实现 `fit(X, Y, weight)` 和 `predict(X)`。每行对应一个早期细胞，权重让每个克隆贡献相同。`Y` 和预测都按类别顺序给出比例，数值题则每行给一个数。
+
+## 怎样读成绩单
+
+- **看得分。** 每个克隆都猜总体比例，长期平均得 0 分。数值题的参照是总体平均值。负分表示比参照差，完全猜中得 100 分。
+- **看方法用了什么。** 随机森林（`forest`）综合多棵决策树的预测。随机游走（`walk`）沿相似细胞间的连线走，看会到达哪种成熟细胞。`walk_fit` 用训练克隆的结局修正这些概率。LARRY 用各天的无条码细胞建立坐标，因此早期模型也间接用到了晚期表达。
+- **看误差范围。** 程序以克隆为单位反复抽样，每次用同一批克隆比较所有方法。95% 误差范围只反映抽样波动，不含重新训练的波动。比较方法时看分差的范围，跨过零就还分不出高低。
+
+## 不能说明什么
+
+起点上限假设分开后各分支独立、条件可互换。它取决于实验设计，单靠测到的表达未必能达到。上限本身也有抽样误差，得分偶尔会略高于它。
+
+“起点决定不了”还包括分孔时姐妹之间已有的差异、抽样和标注误差。整批克隆的分数不能断定一个细胞的命运。分孔时一边多分到的细胞，另一边就会少分到，所以不能拿后代数量当独立结局。
+
+## 怎样知道它算得对
+
+用答案能算出来的题检验。`uv run splitfate demo --out out/demo` 按已知规则生成 [1,500 个模拟克隆](docs/design.md#91-模拟克隆每个数字都有标准答案)，再像真实数据一样打分。规则决定的起点上限是 55.7 分，这批克隆估出 56.6 分，误差范围 [53.2, 59.9]。只看早期表达最多能得 38.9 分，逻辑回归得了 38.9 分。
+
+[小世界](docs/design.md#92-小世界每个数字都有标准答案)里，预测机器人走完第 16 步会在哪个区域，按规则算出的上限是 38.8 分。每个起点独立走两次，估出的上限是 37.2 分，相差 1.6 分。
+
+[混沌系统](docs/design.md#93-混沌系统起点可以随意复制)用更多次重复作参照。时刻 1.5，每个起点跑两次估出 95.5 分，另取一批起点各跑 24 次估出 95.7 分，相差 0.2 分。换台电脑，舍入误差可能让轨迹略有不同。
+
+## 与已有工作的关系
+
+[Weinreb 等人](https://doi.org/10.1126/science.aaw3381)已用姐妹细胞发现，早期测到的表达没能反映全部命运偏向。splitfate 在同一批克隆上估计上限、模型得分和两者之差的误差范围。
+
+中性粒细胞和单核细胞是两类白细胞。[fatescore 论文第 4 节](https://arxiv.org/html/2611.36326v1#S4)用 AUROC 衡量能否把中性粒占优的克隆排在单核占优的克隆前面。分类器只看第 2 天的基因表达和细胞最初分在哪一组，得到 0.87。随机游走得到 0.81。这里的 [`myeloid` 题](benches/larry/results/culture.json)也显示逻辑回归高于随机游走，但[筛选条件和指标不同](benches/larry/README.md#与-fatescore-对照)，只能比较方向。
+
+[FateMultiplicity](https://arxiv.org/html/2610.11185v1) 用同一克隆的其他成员预测一个成员，以命中率作参照。这里用扣除碰巧一致后的上限与概率预测比较。
+
+<details>
+<summary>上限和得分的统计依据</summary>
+
+类别题的上限和 Fleiss’ κ 一样扣除碰巧一致的部分，并对小样本作了修正。得分用 Brier 技巧评分，衡量概率预测比猜总体比例减少了多少平方误差。数值题中，若每个克隆的分支数相同、每个分支只有一条记录，上限就等于衡量组内相似程度的组内相关系数 ICC(1)。见[公式和推导](docs/method.md#与已有工作的关系)。
+
+[Brain-Score](https://brain-score.readthedocs.io/en/latest/modules/benchmarks.html) 为每项评测设置上限。[重复实验研究](https://arxiv.org/abs/2612.35243)说明，共享条件不同，上限也会变。[遗传率缺失](https://pmc.ncbi.nlm.nih.gov/articles/PMC2831613/)研究比较家系资料估出的遗传影响和已知基因变异能解释的部分。[成对回答](https://arxiv.org/abs/2402.08733)和[高阶校准](https://arxiv.org/abs/2412.18808)研究如何区分结果的随机性和模型知识的不足。
+
+</details>
+
+## 怎样引用
+
+请按 [CITATION.cff](CITATION.cff) 引用软件，注明实际使用的提交哈希。使用 LARRY 时请同时引用[原论文](https://doi.org/10.1126/science.aaw3381)。代码采用 [Apache-2.0](LICENSE) 许可证。[参与贡献](CONTRIBUTING.md)

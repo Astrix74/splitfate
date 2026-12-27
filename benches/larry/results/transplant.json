@@ -1,0 +1,309 @@
+{
+  "study": {
+    "name": "小鼠血细胞，移植",
+    "same_start": "带有同一条码的细胞来自同一个祖先，后代分别移植到不同小鼠体内。",
+    "source": "Weinreb 等，Science（2020），LARRY 移植实验，doi:10.1126/science.aaw3381",
+    "license": "数据页未注明许可证",
+    "cells": 182173,
+    "clones": 23241,
+    "days": [
+      2.0,
+      9.0,
+      16.0
+    ]
+  },
+  "software": {
+    "splitfate": "0.1.0",
+    "python": "3.12.13",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.10.0"
+  },
+  "settings": {
+    "seed": 0,
+    "folds": 5,
+    "repeats": 5,
+    "draws": 2000,
+    "permutations": 1000,
+    "shuffles": 200,
+    "learning_curve": true,
+    "fractions": [
+      0.25,
+      0.5,
+      0.75,
+      1.0
+    ],
+    "learning_repeats": 3,
+    "walk": true
+  },
+  "inputs": [
+    {
+      "name": "cells.csv.gz",
+      "sha256": "89e4bfe8aeaeef1abe2410be647689ab632d359f0a27e61870e08781ea764a90",
+      "rows": 182173
+    },
+    {
+      "name": "features.npz",
+      "sha256": "4330b67684150266e247fb7c5783e2fd923839359074f05f1a1e1460599134c7",
+      "rows": 182173
+    }
+  ],
+  "checks": [
+    {
+      "code": "similarity",
+      "status": "pass",
+      "question": null,
+      "day": 2.0,
+      "values": {
+        "pairs": 1765,
+        "probability": 0.9027050991501416,
+        "p": 0.004975124378109453
+      },
+      "names": []
+    },
+    {
+      "code": "similarity",
+      "status": "pass",
+      "question": null,
+      "day": 9.0,
+      "values": {
+        "pairs": 25143,
+        "probability": 0.789015292526747,
+        "p": 0.004975124378109453
+      },
+      "names": []
+    },
+    {
+      "code": "similarity",
+      "status": "pass",
+      "question": null,
+      "day": 16.0,
+      "values": {
+        "pairs": 24083,
+        "probability": 0.7109143482954782,
+        "p": 0.004975124378109453
+      },
+      "names": []
+    },
+    {
+      "code": "libraries",
+      "status": "warn",
+      "question": null,
+      "day": null,
+      "values": {
+        "checked": 71
+      },
+      "names": [
+        "w2_B4_4"
+      ]
+    },
+    {
+      "code": "collisions",
+      "status": "pass",
+      "question": "day9",
+      "day": null,
+      "values": {
+        "overlap": 70,
+        "rate": 0.0,
+        "phi": 0.0
+      },
+      "names": []
+    }
+  ],
+  "accepted": {},
+  "questions": [
+    {
+      "key": "day9",
+      "name": "成熟类型，第 9 天",
+      "result": {
+        "time": null,
+        "classes": [
+          "B",
+          "Baso",
+          "DC",
+          "Ery",
+          "Mono",
+          "NK",
+          "Neu",
+          "T"
+        ],
+        "counts": {
+          "graded": 56,
+          "training": 0,
+          "pairs": 56,
+          "single": 6074,
+          "unobserved_pairs": 0,
+          "unmatched_observations": 0,
+          "ignored_predictions": {}
+        },
+        "ceiling": {
+          "estimate": 0.5475633654665124,
+          "low": 0.40286296258895776,
+          "high": 0.6736473753726391,
+          "se": 0.06832144155073794
+        },
+        "undecided": {
+          "estimate": 0.45243663453348765,
+          "low": 0.3263526246273609,
+          "high": 0.5971370374110422,
+          "se": 0.06832144155073794
+        },
+        "undecided_parts": null,
+        "all_pairs_ceiling": {
+          "estimate": 0.5475633654665124,
+          "low": 0.40286296258895776,
+          "high": 0.6736473753726391,
+          "se": 0.06832144155073794
+        },
+        "by_class": [
+          {
+            "name": "DC",
+            "groups": 35,
+            "share": 0.3413317198212918,
+            "ceiling": {
+              "estimate": 0.5059736082669893,
+              "low": 0.32038290755106064,
+              "high": 0.6726318130997964,
+              "se": 0.0905075997332016
+            },
+            "scores": {}
+          },
+          {
+            "name": "Ery",
+            "groups": 23,
+            "share": 0.2942130519609741,
+            "ceiling": {
+              "estimate": 0.82377928595168,
+              "low": 0.6567320154029861,
+              "high": 0.9467885128120462,
+              "se": 0.07342784385911391
+            },
+            "scores": {}
+          },
+          {
+            "name": "Mono",
+            "groups": 27,
+            "share": 0.12201133258505033,
+            "ceiling": {
+              "estimate": -0.03298993839257869,
+              "low": -0.10888447422802708,
+              "high": 0.05962328722230747,
+              "se": 0.043099223012680245
+            },
+            "scores": {}
+          },
+          {
+            "name": "Neu",
+            "groups": 23,
+            "share": 0.1755411240820881,
+            "ceiling": {
+              "estimate": 0.6377155688571583,
+              "low": 0.3743216712955189,
+              "high": 0.8122434596193533,
+              "se": 0.11332006795537677
+            },
+            "scores": {}
+          }
+        ],
+        "all_pairs_by_class": [
+          {
+            "name": "DC",
+            "groups": 35,
+            "share": 0.3413317198212918,
+            "ceiling": {
+              "estimate": 0.5059736082669893,
+              "low": 0.32038290755106064,
+              "high": 0.6726318130997964,
+              "se": 0.0905075997332016
+            },
+            "scores": {}
+          },
+          {
+            "name": "Ery",
+            "groups": 23,
+            "share": 0.2942130519609741,
+            "ceiling": {
+              "estimate": 0.82377928595168,
+              "low": 0.6567320154029861,
+              "high": 0.9467885128120462,
+              "se": 0.07342784385911391
+            },
+            "scores": {}
+          },
+          {
+            "name": "Mono",
+            "groups": 27,
+            "share": 0.12201133258505033,
+            "ceiling": {
+              "estimate": -0.03298993839257869,
+              "low": -0.10888447422802708,
+              "high": 0.05962328722230747,
+              "se": 0.043099223012680245
+            },
+            "scores": {}
+          },
+          {
+            "name": "Neu",
+            "groups": 23,
+            "share": 0.1755411240820881,
+            "ceiling": {
+              "estimate": 0.6377155688571583,
+              "low": 0.3743216712955189,
+              "high": 0.8122434596193533,
+              "se": 0.11332006795537677
+            },
+            "scores": {}
+          }
+        ],
+        "rare_classes": [
+          "B",
+          "Baso",
+          "NK",
+          "T"
+        ],
+        "adjusted": {
+          "estimate": 0.5590312335859128,
+          "low": 0.4103318286453446,
+          "high": 0.6870119567731868,
+          "se": 0.06988525166395966
+        },
+        "shuffled": {
+          "mean": 0.019373512753980804,
+          "sd": 0.067313919573304,
+          "p": 0.004975124378109453
+        },
+        "typical_errors": null,
+        "entries": {},
+        "warnings": [
+          "few_replicates",
+          "branch_order_unchecked"
+        ]
+      },
+      "strata": [],
+      "variants": [
+        {
+          "rule": "min2",
+          "groups": 19,
+          "ceiling": null
+        },
+        {
+          "rule": "min5",
+          "groups": 8,
+          "ceiling": null
+        },
+        {
+          "rule": "split_batch",
+          "groups": 56,
+          "ceiling": {
+            "estimate": 0.5475633654665124,
+            "low": 0.40286296258895776,
+            "high": 0.6736473753726391,
+            "se": 0.06832144155073794
+          }
+        }
+      ],
+      "conditions": []
+    }
+  ],
+  "schema_version": 2
+}

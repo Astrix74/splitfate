@@ -1,0 +1,28 @@
+# 比较成熟细胞的类型。二维坐标只用于体检，同一条件下以测序文库区分重复。
+name = "小鼠血细胞，细胞因子"
+same_start = "带有同一条码的细胞来自同一个祖先，后代分到不同培养条件下生长。"
+cells = "data/cells.csv.gz"
+features = "data/features.npz"
+library = "library"
+source = "Weinreb 等，Science（2020），LARRY 细胞因子实验，doi:10.1126/science.aaw3381"
+license = "数据页未注明许可证"
+
+[[questions]]
+key = "day4"
+name = "改变培养条件，第 4 天"
+question = "换了细胞因子，同一克隆在第 4 天产生的成熟细胞类型还有多相似？"
+shared = "分开前的细胞在一起培养。同一条件的不同文库可能来自同一个孔，文库间的差异不一定包含孔间差异。"
+fate_days = [4]
+branch = "condition"
+repeat = "library"
+drop = ["Undifferentiated"]
+
+[[questions]]
+key = "day6"
+name = "改变培养条件，第 6 天"
+question = "换了细胞因子，同一克隆在第 6 天产生的成熟细胞类型还有多相似？"
+shared = "分开前的细胞在一起培养。同一条件的不同文库可能来自同一个孔，文库间的差异不一定包含孔间差异。"
+fate_days = [6]
+branch = "condition"
+repeat = "library"
+drop = ["Undifferentiated"]

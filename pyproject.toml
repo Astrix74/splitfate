@@ -1,0 +1,56 @@
+# 用 uv 锁定开发和测试环境，构建时只打包 src 下的库。
+[build-system]
+requires = ["hatchling>=1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "splitfate"
+version = "0.1.0"
+description = "用姐妹细胞量出细胞命运能被预测到什么程度，再用同一把尺子给各种方法打分。"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = [
+    "numpy>=2.5",
+    "scikit-learn>=1.10",
+    "scipy>=1.18",
+]
+
+[project.urls]
+Repository = "https://github.com/Astrix74/splitfate"
+
+[project.scripts]
+splitfate = "splitfate.cli:main"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.5",
+    "pytest>=9.2",
+    "ruff>=0.17.8",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/splitfate"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src/splitfate"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "."]
+
+[tool.ruff.lint]
+extend-select = ["I"]
+
+[tool.ruff.format]
+# 设计稿中的示例按文字说明对齐，保留原排版。
+exclude = ["docs/design.md"]
+
+[tool.mypy]
+strict = true
+mypy_path = "src"
+explicit_package_bases = true
+
+[tool.pytest]
+testpaths = ["tests"]
+pythonpath = ["."]

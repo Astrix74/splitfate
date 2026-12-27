@@ -1,0 +1,73 @@
+# 正式坐标用全部无条码细胞建立，只用第 2 天无条码细胞建立的坐标另存为 data/features_day2.npz。
+name = "小鼠血细胞，培养皿"
+same_start = "带有同一条码的细胞来自同一个祖先。第 2 天测过的细胞已经消耗，继续培养的是它们的姐妹细胞。"
+cells = "data/cells.csv.gz"
+features = "data/features.npz"
+library = "library"
+batch = "population"
+source = "Weinreb 等，Science（2020），LARRY 培养实验，doi:10.1126/science.aaw3381"
+license = "数据页未注明许可证"
+
+[[questions]]
+key = "fate"
+name = "成熟类型，第 4 和第 6 天"
+question = "只看第 2 天的基因表达，能预测第 4 天和第 6 天收集的成熟血细胞中各类细胞的比例吗？"
+shared = "两个孔里的细胞来自同一次实验，分孔前在一起培养。姐妹细胞在分孔时可能已经不同。"
+start_days = [2]
+fate_days = [4, 6]
+branch = "well"
+drop = ["Undifferentiated"]
+strata = ["population", "start_cells"]
+
+[[questions]]
+key = "fate_day6"
+name = "成熟类型，第 6 天"
+question = "只看第 2 天的基因表达，能预测第 6 天成熟血细胞中各类细胞的比例吗？"
+shared = "两个孔里的细胞来自同一次实验，分孔前在一起培养。"
+start_days = [2]
+fate_days = [6]
+branch = "well"
+drop = ["Undifferentiated"]
+
+[[questions]]
+key = "myeloid"
+name = "中性粒细胞与单核细胞，第 4 和第 6 天"
+question = "只看第 2 天的基因表达，能预测第 4 天和第 6 天收集的中性粒细胞和单核细胞各占多少吗？"
+shared = "两个孔里的细胞来自同一次实验，分孔前在一起培养。"
+start_days = [2]
+fate_days = [4, 6]
+branch = "well"
+keep = ["Neutrophil", "Monocyte"]
+
+[[questions]]
+key = "myeloid_day6"
+name = "中性粒细胞与单核细胞，第 6 天"
+question = "只看第 2 天的基因表达，能预测第 6 天中性粒细胞和单核细胞各占多少吗？"
+shared = "两个孔里的细胞来自同一次实验，分孔前在一起培养。"
+start_days = [2]
+fate_days = [6]
+branch = "well"
+keep = ["Neutrophil", "Monocyte"]
+
+# 进度表本身界定了中性粒细胞路线，包含尚未分化的细胞。两个采样日分别计分。
+[[questions]]
+key = "maturity_day4"
+name = "成熟进度，第 4 天"
+question = "只看第 2 天的基因表达，能预测后代到第 4 天在中性粒细胞分化路线上走了多远吗？"
+shared = "两个孔里的细胞来自同一次实验，分孔前在一起培养。"
+start_days = [2]
+fate_days = [4]
+branch = "well"
+outcome = "maturity"
+unit = "拟时序排名"
+
+[[questions]]
+key = "maturity_day6"
+name = "成熟进度，第 6 天"
+question = "只看第 2 天的基因表达，能预测后代到第 6 天在中性粒细胞分化路线上走了多远吗？"
+shared = "两个孔里的细胞来自同一次实验，分孔前在一起培养。"
+start_days = [2]
+fate_days = [6]
+branch = "well"
+outcome = "maturity"
+unit = "拟时序排名"

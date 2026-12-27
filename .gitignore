@@ -1,0 +1,18 @@
+# 本机环境、缓存和构建产物
+.DS_Store
+.venv/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+out/
+
+# 逐细胞命运表和中断的下载只留在本机。
+benches/larry/fates/
+*.download
+*.part
+*.tmp

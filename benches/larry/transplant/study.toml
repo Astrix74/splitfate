@@ -1,0 +1,18 @@
+# 二维坐标只用于检查细胞和克隆是否对齐。公开的两份文件行序不同，prepare.py 核对指纹后再对齐。
+name = "小鼠血细胞，移植"
+same_start = "带有同一条码的细胞来自同一个祖先，后代分别移植到不同小鼠体内。"
+cells = "data/cells.csv.gz"
+features = "data/features.npz"
+library = "library"
+batch = "batch"
+source = "Weinreb 等，Science（2020），LARRY 移植实验，doi:10.1126/science.aaw3381"
+license = "数据页未注明许可证"
+
+[[questions]]
+key = "day9"
+name = "成熟类型，第 9 天"
+question = "移植到不同小鼠后，第 9 天成熟血细胞的类型有多少在移植前就定了？"
+shared = "同一克隆的细胞来自同一批移植实验，移植前在一起培养。"
+fate_days = [9]
+branch = "mouse"
+drop = ["Undifferentiated", "Prog"]

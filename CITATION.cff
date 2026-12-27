@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "Cite splitfate with the commit you used. For the LARRY experiments, also cite Weinreb et al. (2020), doi:10.1126/science.aaw3381."
+title: splitfate
+type: software
+authors:
+  - name: splitfate contributors
+version: "0.1.0"
+license: Apache-2.0
+repository-code: https://github.com/Astrix74/splitfate
+abstract: >-
+  splitfate evaluates cell fate predictions against a ceiling estimated from
+  sister cells that grow independently after a split. It checks lineage data,
+  scores predictions of cell type or maturation on the same clones, and reports
+  uncertainty in the gap between each method and the ceiling.
+keywords:
+  - cell fate prediction
+  - lineage tracing
+  - clonal barcoding
