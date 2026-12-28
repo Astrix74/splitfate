@@ -1,0 +1,66 @@
+# 以唯一的终点采样日为第 0 天。两份培养分别测序，表达坐标只供体检使用。
+name = "FateMap FM05 · WM983B E9-C6，250 nM 维莫非尼 / 250 nM vemurafenib"
+same_start = "同一条码标记同一祖先在两份培养中的后代。 A shared barcode identifies descendants of one ancestor in the two cultures."
+cells = "data/cells.csv.gz"
+features = "data/features.npz"
+library = "culture"
+source = "Goyal et al., Nature (2023), doi:10.1038/s41586-023-06342-8, GSE233766, doi:10.6084/m9.figshare.22798952.v1"
+license = "Figshare 条目没有列明数据许可证。 The Figshare record lists no data licence."
+
+[[questions]]
+key = "fate"
+name = "六类表达状态 / Six expression states"
+question = "同一克隆在两份培养中的后代有多大程度会落入同一类？ How often do descendants of the same clone in separate cultures fall into the same state?"
+shared = "两份培养在分开前共享环境，分开后都用 250 nM 维莫非尼。 Both cultures shared their history before the split and received 250 nM vemurafenib afterwards."
+fate_days = [0]
+branch = "culture"
+
+[[questions]]
+key = "ngfr"
+name = "NGFR 表达量 / NGFR expression"
+question = "同一克隆在两份培养中的后代，NGFR 表达量有多接近？ How similar is NGFR expression across cultures for descendants of one clone?"
+shared = "两份培养在分开前共享环境，分开后都用 250 nM 维莫非尼。 Both cultures shared their history before the split and received 250 nM vemurafenib afterwards."
+fate_days = [0]
+branch = "culture"
+outcome = "NGFR"
+unit = "log1p(counts per 10,000)"
+
+[[questions]]
+key = "acta2"
+name = "ACTA2 表达量 / ACTA2 expression"
+question = "同一克隆在两份培养中的后代，ACTA2 表达量有多接近？ How similar is ACTA2 expression across cultures for descendants of one clone?"
+shared = "两份培养在分开前共享环境，分开后都用 250 nM 维莫非尼。 Both cultures shared their history before the split and received 250 nM vemurafenib afterwards."
+fate_days = [0]
+branch = "culture"
+outcome = "ACTA2"
+unit = "log1p(counts per 10,000)"
+
+[[questions]]
+key = "axl"
+name = "AXL 表达量 / AXL expression"
+question = "同一克隆在两份培养中的后代，AXL 表达量有多接近？ How similar is AXL expression across cultures for descendants of one clone?"
+shared = "两份培养在分开前共享环境，分开后都用 250 nM 维莫非尼。 Both cultures shared their history before the split and received 250 nM vemurafenib afterwards."
+fate_days = [0]
+branch = "culture"
+outcome = "AXL"
+unit = "log1p(counts per 10,000)"
+
+[[questions]]
+key = "vcam1"
+name = "VCAM1 表达量 / VCAM1 expression"
+question = "同一克隆在两份培养中的后代，VCAM1 表达量有多接近？ How similar is VCAM1 expression across cultures for descendants of one clone?"
+shared = "两份培养在分开前共享环境，分开后都用 250 nM 维莫非尼。 Both cultures shared their history before the split and received 250 nM vemurafenib afterwards."
+fate_days = [0]
+branch = "culture"
+outcome = "VCAM1"
+unit = "log1p(counts per 10,000)"
+
+[[questions]]
+key = "mlana"
+name = "MLANA 表达量 / MLANA expression"
+question = "同一克隆在两份培养中的后代，MLANA 表达量有多接近？ How similar is MLANA expression across cultures for descendants of one clone?"
+shared = "两份培养在分开前共享环境，分开后都用 250 nM 维莫非尼。 Both cultures shared their history before the split and received 250 nM vemurafenib afterwards."
+fate_days = [0]
+branch = "culture"
+outcome = "MLANA"
+unit = "log1p(counts per 10,000)"
