@@ -1,70 +1,19 @@
 """检查图形的几何位置、数字和读屏文本，确保三者始终对应同一份判卷结果。"""
 
+from dataclasses import replace
 from xml.etree import ElementTree as ET
 
 import pytest
 
 from splitfate import wording
-from splitfate.figures import line_chart, score_bar
+from splitfate.figures import line_chart, outcomes, ruler
 from splitfate.types import Interval
-
-
-def _bar(values: tuple[float, float, float]) -> ET.Element:
-    """构造总和为一、误差范围故意跨过估计值的三段成绩，按节点读取实际输出。"""
-    score, missed, undecided = [Interval(v, v - 0.1, v + 0.1, 0.05) for v in values]
-    markup = score_bar(
-        ("得分", "还没预测到", "起点决定不了"), (score, missed, undecided), 'A < "B" & C', "零线"
-    )
-    return ET.fromstring(markup)
+from tests.data.samples import single_result
 
 
 def test_shared_interval_format() -> None:
     """终端与网页共用百分制区间，负值舍入为零时不留负号。"""
     assert wording.span(-0.0001, 1.025) == "[0.0, 102.5]"
-
-
-def test_labels_are_independent_of_segment_width() -> None:
-    """极窄的一段仍应有完整数字和误差范围，不能用最小宽度夸大它。"""
-    bar = _bar((0.31999, 0.00001, 0.68))
-    svg = bar.find("svg")
-    assert svg is not None and svg.get("role") == "img" and svg.get("aria-label") == 'A < "B" & C'
-    assert svg.findtext("title") == 'A < "B" & C'
-    assert "还没预测到 0.0" in (svg.findtext("desc") or "")
-    assert [el.text for el in bar.findall("dl/div/dd/strong")] == ["32.0", "0.0", "68.0"]
-    assert bar.findtext("dl/div/dd/small") == "[22.0, 42.0]"
-    assert len(bar.findall("dl/div/dt")) == 3
-    assert not svg.findall(".//text")
-    assert float(svg.findall("rect")[1].attrib["width"].rstrip("%")) == pytest.approx(0.001)
-    assert bar.find("p") is None
-
-
-@pytest.mark.parametrize(
-    ("values", "labels"),
-    [
-        ((-0.1, 0.4, 0.7), ["-10.0", "40.0", "70.0"]),
-        ((-0.05, -0.35, 1.4), ["-5.0", "-35.0", "140.0"]),
-        ((1.1, -0.05, -0.05), ["110.0", "-5.0", "-5.0"]),
-        ((0, -0.0001, 1.0001), ["0.0", "0.0", "100.0"]),
-    ],
-)
-def test_out_of_range(values: tuple[float, float, float], labels: list[str]) -> None:
-    """越界时分别检查数字、零线两侧的方向、相邻边界和整条宽度，避免裁掉负值。"""
-    bar = _bar(values)
-    assert [el.text for el in bar.findall("dl/div/dd/strong")] == labels
-    assert bar.findtext("p") == "零线"
-    zero = float(bar.findall("svg/line")[-1].attrib["x1"].rstrip("%"))
-    segments = []
-    for rect, v in zip(bar.findall("svg/rect"), values, strict=True):
-        start = float(rect.attrib["x"].rstrip("%"))
-        end = start + float(rect.attrib["width"].rstrip("%"))
-        assert start <= end
-        if v < 0:
-            assert end <= zero + 1e-10
-        else:
-            assert start >= zero - 1e-10
-        segments.append((start, end))
-    first, middle, last = sorted(segments)
-    assert (first[0], first[1], middle[1], last[1]) == pytest.approx((0, middle[0], last[0], 100))
 
 
 def test_time_spacing_and_accessible_values() -> None:
@@ -121,3 +70,77 @@ def test_large_negative_flat_curve() -> None:
     assert "-100000000000000000000.0" in chart.findtext(".//desc")
     y = [float(pair.split(",")[1]) for pair in chart.find(".//polyline").attrib["points"].split()]
     assert 0 < y[0] == y[1] < 100
+
+
+@pytest.mark.parametrize(
+    ("value", "top"), [(0.31999, 0.32), (-0.1, 0.3), (-0.05, -0.4), (1.1, 1.05), (0, 0)]
+)
+def test_shared_ruler(value: float, top: float) -> None:
+    """上限、区间和越界得分使用同一坐标。极小差距不能扩大，零分不能变成实条。"""
+    point = single_result().timepoints[0]
+    limit = Interval(top, top - 0.05, top + 0.05, 0.02)
+    score = Interval(value, value - 0.1, value + 0.1, 0.05)
+    entry = replace(
+        point.entries["forest"], score=score, missed=replace(score, estimate=top - value)
+    )
+    point = replace(point, ceiling=limit, entries={'A < "B" & C': entry, "other": entry})
+    chart = ET.fromstring(ruler(point, True, False))
+    low, high = min(0, score.low, limit.low), max(1, score.high, limit.high)
+
+    def coordinate(x: float) -> float:
+        """用端点验算 SVG 的横坐标。"""
+        return (x - low) * 100 / (high - low)
+
+    def number(element: ET.Element, key: str) -> float:
+        """读取一个百分比属性。"""
+        return float(element.get(key).rstrip("%"))
+
+    assert len(chart.findall(".//svg[@class='field boundary']/line")) == 1
+    assert number(chart.find(".//svg[@class='field boundary']/line"), "x1") == pytest.approx(
+        coordinate(top)
+    )
+    assert number(chart.find(".//rect[@class='band']"), "x") == pytest.approx(coordinate(limit.low))
+    rows = chart.findall(".//div[@class='entry']")
+    assert len(rows) == 2 and rows[0].get("data-entry") == 'A < "B" & C'
+    for row in rows:
+        assert row.findtext("strong") == wording.points(value)
+        assert row.findtext("span") == wording.points(top - value)
+        assert number(row.find("svg/circle"), "cx") == pytest.approx(coordinate(value))
+        assert number(row.find("svg/line"), "x1") == pytest.approx(coordinate(score.low))
+        assert number(row.find("svg/line"), "x2") == pytest.approx(coordinate(score.high))
+        if top < 1:
+            assert number(row.find("svg/rect[@class='rest']"), "x") == pytest.approx(
+                coordinate(top)
+            )
+        if value < top:
+            assert number(row.find("svg/rect[@class='missed']"), "width") == pytest.approx(
+                coordinate(top) - coordinate(value)
+            )
+
+
+def test_branch_labels() -> None:
+    """谱系题显示原列名和值，独立试题给数字加上分支说明，列名按纯文本处理。"""
+    point = single_result().timepoints[0]
+    pair = replace(point.groups[0], branches={"1": (1.0, 0.0), "2": (0.0, 1.0)})
+    point = replace(point, groups=(pair,))
+    for zh, label in [(True, "分支"), (False, "Branch")]:
+        assert f"<span>{label} 1</span><span>{label} 2</span>" in outcomes(point, zh)
+        assert "<span>well 1</span><span>well 2</span>" in outcomes(point, zh, branch="well")
+        assert "&lt;x&gt; 1" in outcomes(point, zh, branch="<x>")
+
+
+def test_outcome_sample_and_order() -> None:
+    """超过四百组时保留一致程度最高与最低的行，数值题用点和线代替比例。"""
+    point = single_result().timepoints[0]
+    groups = tuple(replace(point.groups[0], group=f"g<{i}", agreement=i / 800) for i in range(801))
+    chart = ET.fromstring(outcomes(replace(point, groups=groups), True))
+    rows = chart.findall(".//svg[@class='samples']/svg")
+    assert len(rows) == 400 and "400 组" in chart.findtext("p")
+    assert rows[0].get("data-tip").startswith("g<800 ") and rows[-1].get("data-tip").startswith(
+        "g<0 "
+    )
+    assert sum(row.get("tabindex") == "0" for row in rows) == 1
+    numeric = replace(groups[0], branches={"A": (-2.0,), "B": (12.0,)})
+    dots = ET.fromstring(outcomes(replace(point, classes=(), groups=(numeric,)), False))
+    assert len(dots.findall(".//circle")) == 2 and dots.find(".//line") is not None
+    assert "A · -2.0 / B · 12.0" in dots.findtext(".//title")

@@ -61,12 +61,21 @@ def _question(config: dict[str, Any], key: str) -> dict[str, Any]:
     if keys.count(key) != 1:
         raise ValueError(f"请指定唯一的题目短名，可用题目为 {keys}。")
     q = questions[keys.index(key)]
+    # 映射会改变哪些细胞有条码，不能跳过它们后继续筛选。
+    cells = config.get("cells")
+    if {"columns", "days", "missing"} & config.keys() or (
+        isinstance(cells, str) and not cells.lower().endswith((".csv", ".csv.gz"))
+    ):
+        raise ValueError(
+            "方法脚本目前只读列名为 cell、clone、day、type 的 CSV 和 .npz 特征，请先把数据整理成这种格式。"
+        )
     for section, required, optional in (
         (
             config,
             {"name", "same_start", "cells", "questions"},
             {
                 "features",
+                "coordinates",
                 "library",
                 "batch",
                 "accepted",

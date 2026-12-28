@@ -732,3 +732,75 @@ def test_duplicate_cell_before_features(tmp_path: Path) -> None:
         load_study(_files(tmp_path, _CONFIG + _FEATURES + _QUESTION, _CSV.replace("c1,1", "c0,1")))
     _both(error, "cells.csv", "c0", "cell")
     assert "line 3" in error.value.en
+
+
+@pytest.mark.parametrize(
+    "setting",
+    [
+        "columns = 1",
+        'columns = { cell = "id" }',
+        'columns = { clone = "" }',
+        "columns = { day = 2 }",
+        'days = ["2"]',
+        'days = { "2" = "2" }',
+        'days = { "2" = false }',
+        'days = { "2" = inf }',
+        'days = { "" = 2 }',
+        'missing = "NA"',
+        "missing = [1]",
+        'missing = [""]',
+        'coordinates = "everything"',
+        "coordinates = 1",
+    ],
+)
+def test_mapping_settings(tmp_path: Path, setting: str) -> None:
+    """配置本身有误时，应在读表之前指出字段和所在行。"""
+    with pytest.raises(InputError) as error:
+        load_study(_files(tmp_path, _CONFIG + setting + _QUESTION))
+    _both(error, "study.toml", "4", setting.split()[0])
+
+
+@pytest.mark.parametrize(
+    "setting", ["columns = {}", "days = {}", "missing = []", 'coordinates = "all"']
+)
+def test_mapping_at_top_level(tmp_path: Path, setting: str) -> None:
+    """题目段里的读表规则要移到研究顶层，示例也要给出正确的位置。"""
+    with pytest.raises(InputError) as error:
+        load_study(_files(tmp_path, _CONFIG + _QUESTION + setting))
+    _both(error, setting.split()[0], "[[questions]]")
+
+
+@pytest.mark.parametrize("marker", ["nan", "NaN", "NA", "N/A", "null", "None", "unassigned", "-1"])
+def test_undeclared_missing(tmp_path: Path, marker: str) -> None:
+    """只对未声明的可疑克隆报错，建议的配置要保留先前已经确认的缺失写法。"""
+    csv = _CSV.replace("cell,clone", "cell,tag").replace("c2,,", f"c2,{marker},")
+    config = _CONFIG + 'columns = {clone="tag"}\nmissing = ["empty"]\n'
+    path = _files(tmp_path, config + _QUESTION, csv)
+    with pytest.raises(InputError) as error:
+        load_study(path)
+    suggestion = f'missing = ["empty", "{marker}"]'
+    _both(error, "cells.csv", "4", "tag", suggestion)
+    path.write_text(config.replace('missing = ["empty"]', suggestion) + _QUESTION)
+    assert load_study(path).cells.clone[2] == ""
+
+
+def test_csv_aliases_and_days(tmp_path: Path) -> None:
+    """列名映射支持只填部分列，漏写的日期要一次列全，缺失规则不能清空分支名。"""
+    text = (
+        _CSV.replace("day,type", "time,kind")
+        .replace(",2,", ",Day 2,")
+        .replace(",4,", ",Day 4,")
+        .replace(",6,", ",Day 6,")
+    )
+    text = text.replace("Day 4,B,a", "Day 4,NA,a")
+    config = (
+        _CONFIG + 'columns = {day="time",type="kind"}\nmissing = ["NA","a"]\ndays = {"Day 2"=2}\n'
+    )
+    path = _files(tmp_path, config + _QUESTION, text)
+    with pytest.raises(InputError) as error:
+        load_study(path)
+    _both(error, "cells.csv", "time", "days", "Day 4", "Day 6")
+    path.write_text(config.replace('"Day 2"=2', '"Day 2"=2,"Day 4"=4,"Day 6"=6') + _QUESTION)
+    cells = load_study(path).cells
+    assert cells.day[4] == 4 and cells.day[5] == 6
+    assert cells.type[4] == "" and cells.columns["well"][4] == "a"

@@ -13,6 +13,7 @@ _LAYERS = {
     "splitfate.types": 1,
     "splitfate.wording": 1,
     "splitfate.tables": 2,
+    "splitfate.h5ad": 2,
     "splitfate.cells": 2,
     "splitfate.checks": 2,
     "splitfate.shares": 2,
@@ -25,19 +26,31 @@ _LAYERS = {
     "splitfate.terminal": 2,
     "splitfate.overview": 2,
     "splitfate.report": 2,
+    "splitfate.web": 2,
+    "splitfate.web.sections": 2,
+    "splitfate.web.metadata": 2,
     "splitfate.figures": 2,
     "splitfate.analysis": 3,
     "splitfate.study": 4,
+    "splitfate.starter": 4,
     "splitfate.output": 4,
     "splitfate.cli": 5,
     "splitfate": 5,
     "splitfate.__main__": 5,
 }
-# 同层之间只允许这三处引用：网页用自己的绘图，总表用成绩单的排版，谱系表用通用表的读表和报错。
+# 同层之间只允许设计稿第 10.1 节列出的展示和读表依赖。
 _PEERS = {
     ("splitfate.report", "splitfate.figures"),
+    ("splitfate.report", "splitfate.web"),
+    ("splitfate.report", "splitfate.web.sections"),
+    ("splitfate.report", "splitfate.web.metadata"),
+    ("splitfate.web.sections", "splitfate.figures"),
+    ("splitfate.web.sections", "splitfate.web"),
+    ("splitfate.web.metadata", "splitfate.web"),
     ("splitfate.overview", "splitfate.terminal"),
     ("splitfate.cells", "splitfate.tables"),
+    ("splitfate.cells", "splitfate.h5ad"),
+    ("splitfate.h5ad", "splitfate.tables"),
 }
 # 这两个文件夹里的脚本与使用者处境相同，只能调用公开接口。
 _SCRIPTS = ("benches", "methods")
@@ -59,7 +72,7 @@ def _dependency(source: str, target: str) -> str | None:
     root = target.partition(".")[0]
     if root in _SCRIPTS:
         return f"核心代码不能引用外部脚本 {root}"
-    if root in sys.stdlib_module_names or root in {"numpy", "scipy", "sklearn"}:
+    if root in sys.stdlib_module_names or root in {"numpy", "scipy", "sklearn", "h5py"}:
         return None
     if target not in _LAYERS:
         return f"未登记的模块 {target}"
@@ -113,7 +126,10 @@ def _check(path: Path, code: str, public: set[str]) -> list[str]:
             if base in {"splitfate", "splitfate.demos"}:
                 targets = [f"{base}.{name.name}" for name in node.names]
             else:
-                targets = [base]
+                targets = [
+                    submodule if (submodule := f"{base}.{name.name}") in _LAYERS else base
+                    for name in node.names
+                ]
         for target in targets:
             if script:
                 if target.startswith(("splitfate.", "src.splitfate.")) or target == "src.splitfate":
@@ -159,6 +175,8 @@ def test_layers() -> None:
     ("path", "statement", "reason"),
     [
         ("src/splitfate/demos/chaos.py", "from ..analysis import run", "反向引用"),
+        ("src/splitfate/web/metadata.py", "from . import sections", "同层引用"),
+        ("src/splitfate/web/sections.py", "from .. import report", "同层引用"),
         ("src/splitfate/models.py", "from . import tables", "同层引用"),
         ("src/splitfate/tables.py", "from .cells import load_study", "同层引用"),
         ("src/splitfate/output.py", "from .study import run_study", "同层引用"),

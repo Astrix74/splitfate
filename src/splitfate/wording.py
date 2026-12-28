@@ -1,6 +1,7 @@
 """统一结论与补充说明的判零尺度和双语原文，不包含标记或布局。"""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
+from typing import Literal
 
 # 仅判词和说明忽略零附近的舍入误差，结果文件保留原始数值。
 ZERO_TOLERANCE = 1e-9
@@ -33,12 +34,24 @@ _CONCLUSIONS: dict[str, tuple[str, str]] = {
         "The score is close to the ceiling, or the sample is too small to tell the difference.",
     ),
 }
-_WARNINGS: dict[str, tuple[str, str]] = {
+# 提醒与受影响的数字一起登记。只有上限的题在上限下方显示全部提醒。
+type WarningTarget = Literal["scores", "ceiling"]
+_WARNINGS: dict[str, tuple[WarningTarget, str, str]] = {
+    "coordinate_leakage": (
+        "scores",
+        "特征坐标可能用到了带条码的晚期细胞，得分可能偏高。起点上限不受影响。请核对 coordinates。",
+        (
+            "The feature coordinates may include information from barcoded late cells. "
+            "This can inflate scores without affecting the ceiling. Check coordinates."
+        ),
+    ),
     "few_groups": (
+        "ceiling",
         "评估组不足 50 个，误差范围可能很宽。",
         "Fewer than 50 groups qualify for scoring. The estimates may be imprecise.",
     ),
     "rare_outcomes": (
+        "ceiling",
         (
             "出现过少见结局的组不足 20 个，或不足 50 个且不到评估组的五分之一。"
             "起点上限和误差范围可能很不准，范围也可能过窄。请增加组数。"
@@ -50,34 +63,42 @@ _WARNINGS: dict[str, tuple[str, str]] = {
         ),
     ),
     "dominant_group": (
+        "ceiling",
         "有一组占总差异的四分之一以上，上限可能偏高，误差范围可能偏窄。请检查这组数值，结局跨好几个数量级时，先取对数再出题。",
         "One group accounts for over a quarter of the variation. The ceiling may be too high and intervals too narrow. Check that group, and take logs first if outcomes span several orders of magnitude.",
     ),
     "numeric_classes": (
+        "ceiling",
         "结局超过 10 类且全是数字。若有大小之分，请把 outcome 改为 value。",
         "There are more than 10 classes and all are numbers. If their magnitudes matter, rename outcome to value.",
     ),
     "weighted": (
+        "ceiling",
         "记录的权重并非都为 1，无法按记录条数拆分起点决定不了的部分。",
         "Some records have weights other than one, so we cannot break down uncertainty by counting records.",
     ),
     "few_replicates": (
+        "ceiling",
         "每个分支都有至少两条记录的组不足 50 个，无法拆分起点决定不了的部分。",
         "Fewer than 50 groups had at least two records in every branch, too few to break down uncertainty.",
     ),
     "split_unstable": (
+        "ceiling",
         "符合拆分条件的组数值变化太小，无法可靠地区分分支内混合和分支间差异。",
         "Outcomes vary too little among eligible groups to reliably separate variation within and between branches.",
     ),
     "walk_unavailable": (
+        "scores",
         "没有可以当作终点的无条码晚期细胞，随机游走没有参加。",
         "The random walk did not take part because no unbarcoded late cells could serve as end points.",
     ),
     "branch_order_unchecked": (
+        "ceiling",
         "使用相同分支名称的组太少，没有检查各分支的条件是否相同。",
         "Too few groups used the same branch labels to check for systematic differences.",
     ),
     "branch_order_suspect": (
+        "ceiling",
         "各分支的条件可能不同，起点上限可能偏低。",
         "Conditions may differ across branches. This could make the ceiling look too low.",
     ),
@@ -182,7 +203,56 @@ def conclusion(code: str, zh: bool) -> str:
 
 def warning(code: str, zh: bool) -> str:
     """解释判卷发出的提醒，包括跳过某项检查的原因。"""
-    return text(_WARNINGS[code], zh)
+    return _WARNINGS[code][1 if zh else 2]
+
+
+def warning_sections(
+    codes: Iterable[str], ceiling: float, zh: bool, *, has_entries: bool
+) -> dict[WarningTarget, list[str]]:
+    """把原文分到上限和得分两处。负上限的解释来自估计值，不是结果文件中的提醒代码。"""
+    sections: dict[WarningTarget, list[str]] = {"scores": [], "ceiling": []}
+    for code in codes:
+        target = _WARNINGS[code][0] if has_entries else "ceiling"
+        sections[target].append(warning(code, zh))
+    if ceiling < -ZERO_TOLERANCE:
+        sections["ceiling"].append(text(NEGATIVE, zh))
+    return sections
+
+
+def time_scope(times: Sequence[str], indices: list[int], zh: bool) -> str:
+    """相邻时刻合成起止范围，不把中间出现别的结论的时刻也算进去。"""
+    if len(times) == 1:
+        return ""
+    if len(indices) == len(times):
+        return "所有时刻" if zh else "All times"
+    spans: list[tuple[int, int]] = []
+    for i in indices:
+        if spans and spans[-1][1] + 1 == i:
+            spans[-1] = spans[-1][0], i
+        else:
+            spans.append((i, i))
+    sep = " 至 " if zh else " to "
+    return ("时刻 " if zh else "Time ") + ", ".join(
+        times[a] if a == b else times[a] + sep + times[b] for a, b in spans
+    )
+
+
+def timed_warnings(
+    moments: Iterable[tuple[float | None, Iterable[str], float]], zh: bool
+) -> list[str]:
+    """曲线和时间表同时列出两类数字，逐条合并相同提醒并标明实际出现的时刻。"""
+    labels = []
+    grouped: dict[str, list[int]] = {}
+    for i, (value, codes, ceiling) in enumerate(moments):
+        labels.append("" if value is None else time_label(value))
+        sections = warning_sections(codes, ceiling, zh, has_entries=True)
+        for messages in sections.values():
+            for message in messages:
+                grouped.setdefault(message, []).append(i)
+    return [
+        "  ".join(filter(None, [time_scope(labels, indices, zh), message]))
+        for message, indices in grouped.items()
+    ]
 
 
 def gain_note(improved: bool, zh: bool) -> str:

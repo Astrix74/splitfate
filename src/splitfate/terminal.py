@@ -3,14 +3,17 @@
 import codecs
 import os
 import re
+import shutil
 import sys
 from collections import defaultdict
 from collections.abc import Iterable
 from itertools import zip_longest
+from threading import Event, Lock, Thread
+from time import monotonic
 from unicodedata import category, east_asian_width
 
 from . import wording
-from .types import Conclusion, Language, Result, StudyResult, TimeResult, WarningCode
+from .types import Conclusion, Interval, Language, Result, StudyResult, TimeResult
 from .wording import span
 
 # 先清除成串的颜色、光标和窗口标题指令，余下的单个控制字符再按 Unicode 类别过滤。
@@ -61,6 +64,60 @@ def _wrap(text: str, width: int) -> Iterable[str]:
                 line = line[:-1]
         yield line.rstrip()
         text = text[len(line) :].lstrip()
+
+
+def diagnostic(message: str) -> str:
+    """交互终端的长报错按词换行，保留配置示例的分行。管道中的消息原样输出。"""
+    if not sys.stderr.isatty():
+        return message
+    width = max(16, shutil.get_terminal_size().columns - 1)
+    return "\n".join("\n".join(_wrap(line, width)) for line in message.split("\n"))
+
+
+class Progress:
+    """只在交互终端刷新一行计时。即使某一题很慢，也能看到已用时间在走。"""
+
+    def __init__(self, total: int, zh: bool) -> None:
+        """按命令确定总步骤数，重定向标准错误时不开计时线程。"""
+        self.total = total
+        self.zh = zh and codecs.lookup(sys.stderr.encoding or "utf-8").name == "utf-8"
+        self.start = monotonic()
+        self.message = ""
+        self.stop = Event()
+        self.lock = Lock()
+        self.thread = Thread(target=self._tick, daemon=True) if sys.stderr.isatty() else None
+        if self.thread:
+            self.thread.start()
+
+    def _tick(self) -> None:
+        """等待期间每秒更新一次，退出时立即唤醒。"""
+        while not self.stop.wait(1):
+            self._draw()
+
+    def _draw(self) -> None:
+        """题名过长时从右侧截断，避免覆盖进度行时遗留半行文字。"""
+        with self.lock:
+            mins, secs = divmod(int(monotonic() - self.start), 60)
+            elapsed = f"{mins:02}:{secs:02}"
+            timer = f"已用 {elapsed}" if self.zh else f"Elapsed {elapsed}"
+            text = f"  {timer}  {self.message}"
+            width = shutil.get_terminal_size().columns
+            print("\r\x1b[2K" + _take(text, width - 1), end="", file=sys.stderr, flush=True)
+
+    def update(self, step: int, text: str) -> None:
+        """切换步骤时立即重画，不等待下一次计时。"""
+        if self.thread:
+            prefix = f"第 {step}/{self.total} 步" if self.zh else f"Step {step}/{self.total}"
+            encoding = sys.stderr.encoding or "utf-8"
+            self.message = f"{prefix}  {text}".encode(encoding, "replace").decode(encoding)
+            self._draw()
+
+    def close(self) -> None:
+        """等计时线程退出后再清行，中断和输入错误也走这里。"""
+        if self.thread:
+            self.stop.set()
+            self.thread.join()
+            print("\r\x1b[2K", end="", file=sys.stderr, flush=True)
 
 
 class Page:
@@ -117,13 +174,16 @@ class Page:
         """先检查整行能否放下，便于把需要另起一行的说明和标题分开。"""
         return _columns(text) + indent <= min(self.width, 88)
 
-    def add(self, text: str = "", *, indent: int = 0, bold: bool = False) -> None:
+    def add(self, text: str = "", *, indent: int = 0, bold: bool = False, style: str = "") -> None:
         """说明文字控制行长，横向多出的空间留给图。空行只用于分开相邻内容。"""
         if not text:
-            self.lines.append("")
+            if not self.lines or self.lines[-1]:
+                self.lines.append("")
             return
         for part in _wrap(text, min(self.width, 88) - indent):
-            self.lines.append(" " * (2 + indent) + (self.paint(part, "1") if bold else part))
+            self.lines.append(
+                " " * (2 + indent) + (self.paint(part, style or "1") if style or bold else part)
+            )
 
     def items(self, prefix: str, items: Iterable[str], separator: str) -> None:
         """让类别和图例在项目之间换行，避免把序号和它的答卷名分到两行。标题超过半行时独占一行。"""
@@ -184,15 +244,31 @@ class Page:
         for note in notes:
             self.add(note)
 
-    def bar(self, size: int, score: float, ceiling: float) -> str:
-        """按累计边界取整防止三段之和多出一列。仅图形限在零至满分，数字不截断。"""
-        first = max(0, min(size, round(score * size)))
-        second = max(first, min(size, round(ceiling * size)))
+    def bar(self, size: int, value: Interval, ceiling: float | None = None) -> str:
+        """在百分制上用八分之一格显示得分，区间端点就近落格。时序图只画上限。"""
         solid, shade, dot = self.ink
+        units = 1 if self.ascii else 8
+        score = max(0, min(size * units, round(value.estimate * size * units)))
+        whole, fraction = divmod(score, units)
+        boundary = whole + bool(fraction)
+        end = boundary if ceiling is None else max(boundary, min(size, round(ceiling * size)))
+        left = list(solid * whole)
+        if fraction:
+            left.append("▏▎▍▌▋▊▉"[fraction - 1])
+        cells = left + [shade] * (end - boundary) + [dot] * (size - end)
+        if not self.ascii:
+            # 区间超出刻度时只标仍在图内的端点，完整区间始终印在图旁。
+            marks = {}
+            for edge, char in ((value.low, "├"), (value.high, "┤")):
+                if 0 <= edge <= 1:
+                    pos = round(edge * (size - 1))
+                    marks[pos] = "│" if pos in marks else char
+            for pos, char in marks.items():
+                cells[pos] = char
         return (
-            self.paint(solid * first, "36")
-            + self.paint(shade * (second - first), "33")
-            + dot * (size - second)
+            self.paint("".join(cells[:boundary]), "32" if ceiling is not None else "1")
+            + self.paint("".join(cells[boundary:end]), "33")
+            + self.paint("".join(cells[end:]), "2")
         )
 
 
@@ -261,6 +337,8 @@ def _single(page: Page, point: TimeResult, names: dict[str, str], study: bool) -
         f"{label}  {wording.points(ceiling.estimate)}    {ci}  {span(ceiling.low, ceiling.high)}",
         bold=True,
     )
+    notes = wording.warning_sections(point.warnings, ceiling.estimate, zh, has_entries=bool(names))
+    _notes(page, notes["ceiling"])
     if not names:
         page.add("没有提交答卷，无法比较得分。" if zh else "No predictions were submitted.")
         label = "起点决定不了" if zh else "Uncertain"
@@ -281,7 +359,7 @@ def _single(page: Page, point: TimeResult, names: dict[str, str], study: bool) -
         for k, e in point.entries.items()
     ]
     sizes = [max(map(_columns, col)) for col in zip(headers, *rows, strict=True)]
-    estimates = [e.score.estimate for e in point.entries.values()]
+    estimates = [e.score for e in point.entries.values()]
     gap = 2 if page.width - sum(sizes) >= 18 else 1
     size = page.width - sum(sizes) - 4 * gap
     for i, (name, score, interval, missed) in enumerate([headers, *rows]):
@@ -300,20 +378,33 @@ def _single(page: Page, point: TimeResult, names: dict[str, str], study: bool) -
         score = pad(score, sizes[1], right=True)
         fields = (
             pad(name, sizes[0]),
-            page.paint(score, "1") if i else score,
+            page.paint(score, "32") if i else score,
             pad(interval, sizes[2], right=True),
             bar,
-            pad(missed, sizes[3], right=True),
+            page.paint(pad(missed, sizes[3], right=True), "33")
+            if i
+            else pad(missed, sizes[3], right=True),
         )
         page.lines.append("  " + (" " * gap).join(fields))
     solid, shade, dot = page.ink
     rest = wording.points(point.undecided.estimate)
     page.add()
-    page.add(
-        f"{solid} 预测到了  {shade} 还没预测到  {dot} 起点决定不了 {rest} 分"
+    legend = (
+        (f"{solid} 预测到了", f"{shade} 还没预测到", f"{dot} 起点决定不了 {rest} 分")
         if zh
-        else f"{solid} Predicted   {shade} Missed (gap)   {dot} Uncertain {rest} points"
+        else (f"{solid} Predicted", f"{shade} Missed (gap)", f"{dot} Uncertain {rest} points")
     )
+    if page.fits("  ".join(legend)):
+        page.lines.append(
+            "  "
+            + "  ".join(
+                page.paint(label, style)
+                for label, style in zip(legend, ("32", "33", "2"), strict=True)
+            )
+        )
+    else:
+        page.add("  ".join(legend))
+    _notes(page, notes["scores"])
 
 
 def _timeline(page: Page, times: tuple[TimeResult, ...], names: dict[str, str]) -> None:
@@ -362,9 +453,7 @@ def _timeline(page: Page, times: tuple[TimeResult, ...], names: dict[str, str]) 
             # 极端数值使固定列放不下时，仍为每个时刻完整保留原始分数。
             for t, row in zip(times, rows, strict=True):
                 page.add(f"{headings[0]} {row[0]}  {headings[1]} {row[1]}  {row[2]}")
-                page.lines.append(
-                    "  " + page.bar(page.width, t.ceiling.estimate, t.ceiling.estimate)
-                )
+                page.lines.append("  " + page.bar(page.width, t.ceiling))
                 for key, entry in t.entries.items():
                     page.add(f"{names[key]}  {wording.points(entry.score.estimate)}", indent=2)
             return
@@ -373,8 +462,7 @@ def _timeline(page: Page, times: tuple[TimeResult, ...], names: dict[str, str]) 
             if j == 0:
                 bar = _axis(size)
             else:
-                value = times[j - 1].ceiling.estimate
-                bar = page.bar(size, value, value)
+                bar = page.bar(size, times[j - 1].ceiling)
                 cells[1] = page.paint(cells[1], "1")
             cells.insert(3, bar)
             page.lines.append("  " + (" " * gap).join(cells))
@@ -390,21 +478,8 @@ def _timeline(page: Page, times: tuple[TimeResult, ...], names: dict[str, str]) 
 
 
 def _when(page: Page, times: tuple[TimeResult, ...], indices: list[int]) -> str:
-    """相邻时刻合成起止范围，不把中间出现别的结论的时刻也算进去。"""
-    if len(times) == 1:
-        return ""
-    if len(indices) == len(times):
-        return "所有时刻" if page.zh else "All times"
-    spans: list[tuple[int, int]] = []
-    for i in indices:
-        if spans and spans[-1][1] + 1 == i:
-            spans[-1] = spans[-1][0], i
-        else:
-            spans.append((i, i))
-    sep = " 至 " if page.zh else " to "
-    return ("时刻 " if page.zh else "Time ") + ", ".join(
-        _time(times[a]) if a == b else _time(times[a]) + sep + _time(times[b]) for a, b in spans
-    )
+    """给各项结论和对照加上与提醒一致的时间范围。"""
+    return wording.time_scope([_time(point) for point in times], indices, page.zh)
 
 
 def _conclusions(page: Page, times: tuple[TimeResult, ...], names: dict[str, str]) -> None:
@@ -612,19 +687,14 @@ def controls(page: Page, result: Result, *, study: bool) -> None:
             )
 
 
-def notes(page: Page, result: Result) -> None:
-    """合并同一题各个时间点重复的提醒。"""
-    zh = page.zh
-    warnings: dict[WarningCode, list[int]] = defaultdict(list)
-    for i, p in enumerate(result.timepoints):
-        for code in p.warnings:
-            warnings[code].append(i)
-    if warnings:
+def _notes(page: Page, messages: list[str]) -> None:
+    """紧跟上限或得分表显示本节的提醒，没有提醒时不留空行。"""
+    if messages:
         page.add()
-        page.add("提醒" if zh else "Notes", bold=True)
-        for code, indices in warnings.items():
-            when = _when(page, result.timepoints, indices)
-            page.add("  ".join(filter(None, [when, wording.warning(code, zh)])), indent=2)
+        page.add("提醒" if page.zh else "Notes", bold=True)
+        for message in messages:
+            page.add(message, indent=2)
+        page.add()
 
 
 def footer(page: Page, result: Result | StudyResult) -> None:
@@ -681,10 +751,19 @@ def question(page: Page, result: Result, *, study: bool) -> dict[str, str]:
     else:
         _timeline(page, times, names)
         page.add("横条表示起点上限。" if page.zh else "Each bar shows the ceiling.")
+        moments = ((p.time, p.warnings, p.ceiling.estimate) for p in times)
+        _notes(page, wording.timed_warnings(moments, page.zh))
         page.add()
+    if not page.ascii and (names or len(times) > 1):
+        page.add(
+            "├ ┤ 标出 95% 误差范围，重合时画成 │。"
+            if page.zh
+            else "├ and ┤ mark the 95% interval. Overlapping ends appear as │.",
+            style="2",
+        )
     if not study:
         page.add(wording.scale(not first.classes, page.zh))
-        page.add(wording.text(wording.INTERVAL, page.zh))
+        page.add(wording.text(wording.INTERVAL, page.zh), style="2")
     if "walk_fit" in first.entries and first.entries["walk_fit"].source == "walk":
         page.add(wording.text(wording.WALK, page.zh))
     if any(e.source in ("walk", "fates") for e in first.entries.values()):
@@ -704,8 +783,6 @@ def question(page: Page, result: Result, *, study: bool) -> dict[str, str]:
                 listed = f"最后 {len(external)} 份" if page.zh else f"last {len(external)} entries"
         page.add(label + listed)
     tol = wording.ZERO_TOLERANCE
-    if any(p.ceiling.estimate < -tol for p in times):
-        page.add(wording.text(wording.NEGATIVE, page.zh))
     if any(
         not -tol <= p.ceiling.estimate <= 1 + tol
         or any(not -tol <= e.score.estimate <= p.ceiling.estimate + tol for e in p.entries.values())
@@ -741,6 +818,5 @@ def render(result: Result, lang: Language, width: int, color: bool) -> str:
     page = Page(lang, width, color)
     question(page, result, study=False)
     controls(page, result, study=False)
-    notes(page, result)
     footer(page, result)
     return "\n".join(page.lines)

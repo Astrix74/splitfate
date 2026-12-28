@@ -42,7 +42,7 @@ uv run splitfate check benches/quickstart/study.toml
 uv run splitfate run benches/quickstart/study.toml --no-learning-curve --html --out out/clones
 ```
 
-这里用的是随源码提供的 [120 个模拟克隆](benches/quickstart/README.md)，无需下载两套真实数据。`check` 检查数据，`run` 打分。终端会直接显示成绩，也可以离线打开 `out/clones/report-fate.html`。
+这里用的是随源码提供的 [120 个模拟克隆](benches/quickstart/README.md)，无需下载两套真实数据。`check` 检查数据，`run` 打分。成绩默认显示在终端。加上 `--html`，整项研究还会保存到 `out/clones/report.html`，离线就能打开。按 `P` 开始演示，用方向键或空格翻页，按 `F` 切换全屏，按 `Esc` 回到原来的阅读位置。
 
 ## LARRY 的三个实验发现了什么
 
@@ -76,7 +76,18 @@ uv run splitfate run benches/quickstart/study.toml --no-learning-curve --html --
 
 ## 换成自己的数据
 
-先用四个克隆试算起点上限。新建文件夹 `out/example/`，在里面新建 `cells.csv`，每行写一个细胞。前三个克隆在两孔中的结局相同，第四个不同。
+**已有 h5ad 文件时，直接从命令行开始。** 先运行 `uv run splitfate init data/culture.h5ad`，查看细胞注释 `obs` 各列的取值、缺失数和可用的 `obsm` 坐标。程序会标出唯一匹配的列，遇到歧义时给出待补全的命令。例如用第 2 天的主成分预测第 4 和第 6 天的细胞类型，可以这样写。
+
+```sh
+uv run splitfate init data/culture.h5ad --clone clone_id --day time --type cell_type --branch well --start-days 2 --fate-days 4 6 --features X_pca
+uv run splitfate run data/study.toml --out out/culture
+```
+
+`init` 在数据旁生成并检查 `study.toml`。运行 `run` 前，按实验核对同一起点的依据（`same_start`）、分支共享的条件（`shared`）、日期换算和缺失写法。若已有同名文件，可用 `--out other.toml` 换名。只看上限时省去 `--start-days` 和 `--features`。CSV 和压缩 CSV 也可用 `init`，特征填配套的 `.npz` 文件名。
+
+请在配置顶层用 `coordinates` 写明坐标来源。只用无条码细胞填 `"unbarcoded"`，只用早期细胞填 `"early"`，由预训练模型、外部参照或模拟公式给出填 `"fixed"`。用全部细胞填 `"all"`。填 `"all"` 或留空时，预测题会提醒得分可能偏高，起点上限不受影响。
+
+**从一张小表开始。** 先用四个克隆试算起点上限。新建文件夹 `out/example/`，在里面新建 `cells.csv`，每行写一个细胞。前三个克隆在两孔中的结局相同，第四个不同。
 
 ```csv
 cell,clone,day,type,well

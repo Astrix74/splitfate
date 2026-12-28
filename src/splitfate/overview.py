@@ -28,12 +28,12 @@ def _checks(
         detail = wording.check_detail(check.code, check.status, check.values, check.names, zh)
         prefix = terminal.pad(label, 14 if zh else 20) + "  " + terminal.pad(state, 6 if zh else 8)
         line = "  ".join(filter(None, [prefix, scope, page.clean(detail)]))
-        bold = check.status in ("warn", "stop")
+        style = {"pass": "32", "warn": "33", "stop": "31", "skip": "2"}[check.status]
         if check.question and not page.fits(line, indent=2):
-            page.add(f"{prefix}  {scope}", indent=2, bold=bold)
-            page.add(page.clean(detail), indent=4, bold=bold)
+            page.add(f"{prefix}  {scope}", indent=2, style=style)
+            page.add(page.clean(detail), indent=4, style=style)
         else:
-            page.add(line.rstrip(), indent=2, bold=bold)
+            page.add(line.rstrip(), indent=2, style=style)
         if check.status == "stop":
             page.add(wording.stop_advice(check.code, zh), indent=4)
     for code, reason in accepted.items():
@@ -68,6 +68,11 @@ def _overview(page: Page, study: StudyResult) -> None:
             link = "见条件对照" if zh else "See condition comparison"
             rows.append([title, "", link, "-", "-"])
             continue
+        if any(
+            p.warnings or p.ceiling.estimate < -wording.ZERO_TOLERANCE
+            for p in question.result.timepoints
+        ):
+            title = ("[提醒] " if zh else "[Note] ") + title
         point = question.result.timepoints[0]
         numeric.add(not point.classes)
         best = max(point.entries, key=lambda name: point.entries[name].score.estimate, default=None)
@@ -105,7 +110,7 @@ def _overview(page: Page, study: StudyResult) -> None:
             if zh
             else "For numeric outcomes, guessing the mean averages 0."
         )
-    page.add(text(wording.INTERVAL, zh))
+    page.add(text(wording.INTERVAL, zh), style="2")
     if has_entries:
         page.add(
             "差距是上限减去得分。观测中缺失的线索，换模型也未必能补上。"
@@ -197,7 +202,11 @@ def _details(page: Page, question: QuestionResult) -> None:
     zh = page.zh
     names = terminal.question(page, result, study=True)
     _strata(page, question, names, early=True)
-    if names and any(e.missed.estimate > wording.ZERO_TOLERANCE for e in result.entries.values()):
+    if names and any(
+        e.missed.estimate > wording.ZERO_TOLERANCE
+        for point in result.timepoints
+        for e in point.entries.values()
+    ):
         page.add(text(wording.UNEXPLAINED, zh))
     if question.variants:
         page.add()
@@ -219,7 +228,6 @@ def _details(page: Page, question: QuestionResult) -> None:
             page.add(f"{rule}  {count}" + ("，" if zh else ", ") + ceiling)
     terminal.controls(page, result, study=True)
     _strata(page, question, names, early=False)
-    terminal.notes(page, result)
 
 
 def render(result: StudyResult, lang: Language, width: int, color: bool) -> str:

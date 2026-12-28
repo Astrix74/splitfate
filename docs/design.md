@@ -257,7 +257,7 @@ strata = ["population", "start_cells"]
 | `days` | 否 | 一张表，把原文件里的采样日写法换成数字，例如 `"Day 2" = 2`。采样日本来就是数字时不用写 |
 | `missing` | 否 | 一个列表，写明 `clone` 和 `type` 两列里哪些文字表示没有测到，例如 `["nan", "unassigned"]` |
 | `features` | 否 | 特征，见第 3.3 节 |
-| `coordinates` | 否 | 特征的坐标用哪些细胞建立：`unbarcoded` 只用没有条码的细胞，`early` 只用早期细胞，`all` 用了全部细胞。见第 3.3 节 |
+| `coordinates` | 否 | 特征的坐标用哪些细胞建立：`unbarcoded` 只用没有条码的细胞，`early` 只用早期细胞，`all` 用了全部细胞，`fixed` 表示坐标不是用这项研究的细胞拟合的。见第 3.3 节 |
 | `library` | 否 | 谱系表里哪一列是测序文库，数据体检使用 |
 | `batch` | 否 | 哪一列是各自独立加条码的批次。真正的姐妹细胞一定在同一批，数据体检用它估计条码撞车 |
 | `accepted` | 否 | 一张表，键是体检项目，值是理由。见第 4 节 |
@@ -294,7 +294,7 @@ CSV，可以用 gzip 压缩，每行一个细胞。
 
 h5ad 是 HDF5 文件，内部可以链接到别的文件。为了守住“配置只能读取自己文件夹里的内容”，遇到外部链接、外部存储和虚拟数据集一律报错。
 
-**没有测到条码的写法要说清楚。** 有些文件把缺失写成 `nan`、`NA` 或 `unassigned` 这样的文字，直接读取会凭空多出一个巨大的克隆。`missing` 列出的写法按留空处理。没列出而又常见的写法出现在 `clone` 列时，程序报错并给出要加的那一行配置。
+**没有测到条码的写法要说清楚。** 有些文件用 `nan`、`NA`、`unassigned` 或 `-1` 表示缺失，直接读取会凭空多出一个巨大的克隆。`missing` 列出的写法按留空处理。没列出而又常见的写法出现在 `clone` 列时，程序报错并给出要加的那一行配置。`0` 可以是实际的克隆编号，不自动视为缺失。
 
 被引用的列在用得到的行里不能为空。例如 `branch` 列在早期细胞上可以留空，在要当结局的细胞上不能。数值结局列留空表示这个细胞没有测到，不参加那道题。
 
@@ -304,7 +304,7 @@ h5ad 是 HDF5 文件，内部可以链接到别的文件。为了守住“配置
 
 `cells` 是 `.h5ad` 时，`features` 填 `obsm` 里的键名，例如 `X_pca`，行序与 `obs` 相同。
 
-**坐标也会泄漏结局。** 建立特征的坐标时，应当只用没有测到条码的细胞。常见的 h5ad 文件里，`X_pca` 用全部细胞算出，其中包括带条码的晚期细胞，也就是要预测的结局。程序无法从坐标本身看出这一点，由使用者用 `coordinates` 说明。填了 `all` 或没有填写时，`check` 和成绩单都提醒坐标可能带有结局的信息，得分可能偏高。起点上限不使用特征，不受影响。
+**坐标也会泄漏结局。** 建立特征的坐标时，应当只用没有测到条码的细胞。常见的 h5ad 文件里，`X_pca` 用全部细胞算出，其中包括带条码的晚期细胞，也就是要预测的结局。程序无法从坐标本身看出这一点，由使用者用 `coordinates` 说明。如果坐标不是用这项研究的细胞拟合的，例如由模拟数据的生成公式、预训练模型或外部参照数据给出，填 `fixed`。只有用特征打分的题目才检查坐标来源。填了 `all` 或没有填写时，`check` 和成绩单都提醒坐标可能带有结局的信息，得分可能偏高。起点上限不使用特征，不受影响。
 
 已经有 AnnData 对象时，用 `cells_from_anndata(adata, clone="clone", day="day", type="cell_type", features="X_pca")` 直接转换，再交给 `Study(...)`。这个函数只读取对象的 `obs_names`、`obs` 和 `obsm`，因此不需要把 anndata 加入依赖。
 
@@ -594,10 +594,12 @@ uv run splitfate init data/culture.h5ad
 uv run splitfate init data/culture.h5ad --clone clone_id --day time --type cell_type --branch well --start-days 2 --fate-days 4 6 --features X_pca
 ```
 
-- 先列出文件里的列：名称、不同取值的个数、缺失的个数和几个例子，以及可以当特征的坐标。CSV 和 `.h5ad` 都可以。
+- CSV 和 `.h5ad` 都先用表格列出列名、不同取值数、缺失数和几个例子，再列出可用坐标。表格按终端显示宽度对齐，每行不超过 80 列，例子过长时截断。h5ad 的索引显示为“行名（细胞编号）”。
+- 确定了克隆列后，列出最大克隆的编号、细胞数和占全部带条码细胞的比例。超过一成时提醒使用者确认该编号是否表示没有测到条码。
 - 列名与常见写法唯一对上时自动选用，并说明选了哪一列、为什么。对不上或有几列都像时不猜，列出还缺哪些选项，给出一条补全后可以直接复制的命令，退出码为 2。
 - 信息齐全时在数据旁边写出 `study.toml`，再用 `check` 的方式核对一遍，最后给出下一步的命令。已有同名文件时不覆盖，用 `--out` 换名。
-- 采样日是文字时，从文字里取出唯一的数字，写进 `days`。常见的缺失写法写进 `missing`。两者都在屏幕上说明。
+- 只有新配置写入或读入失败时才删除它。体检停止时保留配置，说明保存位置，提示先核对数据、确认无误后可在 `accepted` 中说明理由，再给出复查命令，退出码为 3。
+- 数据列里的采样日是文字时，从文字里取出唯一的数字，写进 `days`。命令行的 `--start-days` 和 `--fate-days` 只接受数字。误填文字时，报错写出选项、原值和改法，例如把 `--start-days "Day 2"` 改为 `--start-days 2`。配置和补全命令里的整数日期省略小数点和末尾的零。常见的缺失写法写进 `missing`。两者都在屏幕上说明。
 - `same_start` 和 `shared` 是实验者才能保证的事，写成中性的句子，并在配置里注明需要按实验核对。`coordinates` 不替使用者填写。
 
 `check`、`split` 和 `run` 都能读两种配置，程序按配置里有没有 `cells` 字段区分。对谱系研究：
@@ -683,9 +685,11 @@ result.ceiling                            # 只有一个时间点时的简写
 
 成绩单给没有专业背景的人看。第一次出现分数时说明三件事：0 分相当于不看起点、对每一组都猜同样的总体比例，100 分是完全猜中，分数不是命中率；起点上限假设能看清整个起点，而模型只看得到观测；起点上限是用重复结局估计的，会有误差，答卷偶尔略高于它是正常的。终端是默认的展示方式。网页是可选的，用来当众演示，或分享给不用终端的人。两者的数字和结论完全相同。
 
+提醒紧跟它影响的数字。坐标可能泄露晚期信息或随机游走未参加时，提醒放在得分表或共同刻度图下方。样本量、结局、分支条件和不确定性拆分方面的提醒放在起点上限下方。没有答卷时，所有提醒都跟在起点上限后。每条提醒的归属和中英文原文在 `wording.py` 中一起登记，终端和网页共用。
+
 ### 8.1 谱系研究的总表
 
-`run` 一项研究时，终端先打印总表，再依次打印每道题的成绩单。下面是版式示意，数字不对应任何数据。
+`run` 一项研究时，终端先打印总表，再依次打印每道题的成绩单。有提醒的题在题名前标出 `[提醒]`。下面是版式示意，数字不对应任何数据。
 
 ```text
   小鼠血细胞，培养皿
@@ -731,11 +735,11 @@ result.ceiling                            # 只有一个时间点时的简写
   █ 预测到了   ▒ 还没预测到   · 起点决定不了
 ```
 
-条形图下面依次是：每份答卷的结论、“起点决定不了”由什么组成、增加训练数据的涨幅、提醒，每项一两行，没有的不显示。最后一行写明软件版本、种子、抽样次数和结果文件的位置，方便别人重现。
+条形图下面依次是：每份答卷的结论、“起点决定不了”由什么组成、增加训练数据的涨幅，每项一两行，没有的不显示。最后一行写明软件版本、种子、抽样次数和结果文件的位置，方便别人重现。当前目录内的文件用相对路径，其他文件在主目录内时用 `~/` 开头的路径，其余用完整路径。
 
 数值题在条形图下面加一行典型误差，依次写出每次都猜平均值、每份答卷和看清整个起点时通常差多少，保留三位有效数字，单位写在这一行的标题里。“结局类别”一行换成结局的单位。0 分的说明换成“每次都猜平均值”。有多个时间点时，典型误差写在结果文件里。网页显示同样的内容。
 
-有多个时间点时，每个时间点一行，列出起点上限和各份答卷的得分，并在表下说明横条表示起点上限。结论按时间点合并，相同的写在一起。预测表的名字一行列不下时，如果五份答卷全是预测表就写“全部 5 份”，如果前面还有模型就写“最后 5 份”。
+有多个时间点时，每个时间点一行，列出起点上限和各份答卷的得分，并在表下说明横条表示起点上限。两类提醒紧跟这张表，逐条写明涉及的时刻。结论按时间点合并，相同的写在一起。预测表的名字一行列不下时，如果五份答卷全是预测表就写“全部 5 份”，如果前面还有模型就写“最后 5 份”。
 
 网页和终端的分数一律显示一位小数。终端里放不下的内容写在结果文件里，并在末尾说明。条形图按终端宽度伸缩，80 列时不折行，中文按两列计算宽度。输出到文件或管道、设置了 `NO_COLOR` 时不带颜色。终端不支持 UTF-8 时改用 ASCII 字符。颜色只作辅助，去掉颜色也能看懂。
 
@@ -750,22 +754,25 @@ result.ceiling                            # 只有一个时间点时的简写
 
 **阅读页的顺序。**
 
-1. **总览。** 研究的名称、规模、数据体检的结论，每道题一行：题名、克隆数、起点上限、最高得分。点一行跳到那道题。只有一道题或独立试题时，直接从那道题开始。
+1. **总览。** 研究的名称、规模、数据体检的结论，每道题一行：题名、克隆数、起点上限、最高得分。有提醒的题名旁写明“! 提醒”，悬停或用键盘聚焦可查看原因。点一行跳到那道题。只有一道题或独立试题时，直接从那道题开始。
 2. **问题和一句话概括。**
-3. **同一起点的两份结局。** 每个评估组一行，左右并列画出各分支里各类结局的比例，按一致程度排序。读者可以直接看见起点上限从哪里来。数值题画成连线的两个点。组数超过 400 时等距抽取，并写明画了多少。
-4. **一把尺子。** 所有答卷画在同一条 0 到 100 的刻度上，起点上限是一条贯穿的竖线，误差范围画成浅色带，每份答卷一条横条加误差线，旁边写得分和差距。两条赛道各有小标题。这是全页最重要的一张图。
-5. **差距从哪里来。** 学习曲线、按早期细胞数分层。
-6. **每种类型。**
-7. **答卷之间的比较**、换一种筛法、上限的对照、其他分层。
-8. **最值得看的 10 组。**
-9. **这些数字不能说明什么。**
-10. **计算设置与数据指纹**，默认折叠。
+3. **各方法离上限还有多远。** 所有答卷共用从 0 到 100 的刻度，起点上限用竖线标出，误差范围画成浅色带。每份答卷一条横条加误差线，旁边写得分和差距。两条赛道各有小标题。竖线和色带对齐所有横条，避开赛道标题和窄屏上方的文字。
+4. **起点上限和共同条件。** 说明上限适用于哪些起点、依据多少组重复结局估计。
+5. **同一起点的两份结局。** 每个评估组一行，左右并列画出各分支里各类结局的比例，按一致程度排序。知道分支列名时写列名和值，如“well 1”和“well 2”，否则写“分支 1”和“分支 2”。读者可以直接看见起点上限从哪里来。数值题画成连线的两个点。组数超过 400 时等距抽取，并写明画了多少。
+6. **差距从哪里来。** 学习曲线、按早期细胞数分层。
+7. **每种类型。**
+8. **答卷之间的比较**、换一种筛法、上限的对照、其他分层。
+9. **最值得看的 10 组。**
+10. **这些数字不能说明什么。**
+11. **计算设置与数据指纹**，默认折叠。
 
-有多个时间点时，第 4 项换成随时间变化的曲线，下面逐个时间点展开。比较条件的题显示第 2.9 节的方阵。
+有多个时间点时，第 3 项先画随时间变化的曲线，图下合并相同的提醒并逐条标出适用的时刻。下面逐个时间点展开成绩、上限、重复结局和分析，各时刻仍保留相应的提醒。比较条件的题显示第 2.9 节的方阵。
 
-**演示的几屏。** 依次是问题、同一起点的两份结局、起点上限、一把尺子、差距从哪里来、每种类型、不能说明什么。没有内容的跳过。一把尺子这一屏先出现刻度和上限，再逐份出现答卷。
+**演示的几屏。** 多道题的研究先显示总览，点一行进入相应的题。页脚标出题号和题内进度，如“题 1/6 · 第 4/7 屏”。点页脚的总览按钮或按 `O` 返回总览。只有一道题或独立试题时直接开始，页脚显示整份报告的进度。
 
-**排版。** 用一套固定的字号、间距和颜色，写成 CSS 变量，全页只引用变量。正文行宽不超过 72 个字符，数字等宽对齐。绿色始终表示预测到了，金色表示还没预测到，灰色表示起点决定不了。各类结局另用一组在色觉障碍下仍能区分的颜色，并始终配有文字。风格接近印刷精良的论文图表，不用渐变、玻璃质感和装饰性图标。
+每题依次讲问题、同一起点的两份结局、起点上限、各方法离上限还有多远、差距从哪里来、每种类型。没有内容的跳过，最后说明这些数字不能说明什么。每屏标题从同一高度开始，内容从上往下排。比较各方法时先出现刻度和上限，再逐份出现答卷。得分图每屏都保留相应的提醒。多时刻用时间曲线代替得分图。上限或时间曲线下的提醒一屏放不下时，按整条提醒分页，每屏重复对应的上限或曲线。
+
+**排版。** 用一套固定的字号、间距和颜色，写成 CSS 变量，全页只引用变量。正文行宽不超过 72 个字符，数字等宽对齐，标题用等高数字。绿色始终表示预测到了，金色表示还没预测到，灰色表示起点决定不了。各类结局另用一组在色觉障碍下仍能区分的颜色，并始终配有文字。风格接近印刷精良的论文图表，不用渐变、玻璃质感和装饰性图标。
 
 **动效只用来说明内容。** 横条从零长到得分，上限线从刻度上落下，换屏时轻微位移。单次不超过 0.6 秒，只改变位置和透明度。数字从一开始就是最终值，不做滚动计数，因为滚动途中的数字都是错的。静止状态就是默认样式，动画从别的状态过渡到它，因此打印、关闭脚本和系统要求减少动效时，看到的都是完整内容。
 
@@ -999,8 +1006,14 @@ t=1.5 时，`forest` 有 72 分还没预测到。参考模型多拿到约 8 分�
 │   ├── demos/           第 2 层：安装后就能运行的演示，clones.py、world.py 和 chaos.py
 │   ├── terminal.py      第 2 层：一道题的终端成绩单
 │   ├── overview.py      第 2 层：一项研究的终端总表
-│   ├── report.py        第 2 层：网页成绩单，图形在 figures.py
-│   ├── web/             网页内嵌的样式和脚本，静态文件
+│   ├── report.py        第 2 层：组装研究总览、各题成绩和演示顺序，嵌入离线资源
+│   ├── figures.py       第 2 层：重复结局、共同刻度和曲线的内嵌 SVG
+│   ├── web/             第 2 层：网页的内容和交互
+│   │   ├── __init__.py  表格、时间和误差范围的通用排版
+│   │   ├── sections.py  按题展示差距、逐类结果、比较、对照与线索
+│   │   ├── metadata.py  研究体检、组数、计算设置与数据指纹
+│   │   ├── report.css   阅读、演示和打印的样式
+│   │   └── report.js    演示翻页、配色、键盘和图表联动
 │   ├── analysis.py      第 3 层：判一份 Bench
 │   ├── study.py         第 4 层：体检，逐题调用 analysis，汇总一项研究
 │   ├── output.py        第 4 层：打印成绩单，写出结果文件
@@ -1026,7 +1039,7 @@ t=1.5 时，`forest` 有 72 分还没预测到。参考模型多拿到约 8 分�
 └── pyproject.toml、uv.lock、.python-version、.gitignore
 ```
 
-**依赖方向。** 每一层只能使用比它低的层。第 2 层的模块互不引用，只通过 `types.py` 交接，有五处例外：`report.py` 使用 `figures.py`，`overview.py` 使用 `terminal.py` 的排版函数，`cells.py` 使用 `tables.py` 的读表和报错以及 `h5ad.py`，`h5ad.py` 使用 `tables.py` 的报错。`tests/test_architecture.py` 读取每个文件的导入语句，出现反向引用、其他同层引用或不认识的模块时测试失败。
+**依赖方向。** 每一层只能使用比它低的层。第 2 层的模块互不引用，只通过 `types.py` 交接，展示和读表有以下例外：`report.py` 使用 `figures.py` 及 `web` 的三个模块，`web/sections.py` 使用 `figures.py`，它和 `web/metadata.py` 都使用 `web/__init__.py` 的排版，`overview.py` 使用 `terminal.py` 的排版函数，`cells.py` 使用 `tables.py` 的读表和报错以及 `h5ad.py`，`h5ad.py` 使用 `tables.py` 的报错。`tests/test_architecture.py` 读取每个文件的导入语句，出现反向引用、其他同层引用或不认识的模块时测试失败。
 
 **怎样增加一套数据。** 在 `benches/` 下加一个文件夹：`fetch.py` 下载并核对指纹，`prepare.py` 写出谱系表和特征，每项研究一个子文件夹放 `study.toml`，`run.py` 生成 `results/` 里的汇总，`README.md` 说明数据、结论和许可证。脚本只能使用 `splitfate` 的公开接口，`src/` 不能引用 `benches/` 和 `methods/`。
 
@@ -1114,6 +1127,7 @@ class Study:
     folds: int = 5
     repeats: int = 5
     inputs: tuple[InputFile, ...] = ()        # 从文件读入时的名称和指纹
+    coordinates: Literal["unbarcoded", "early", "all", "fixed"] | None = None
 
 @dataclass(frozen=True)
 class Check:
@@ -1174,6 +1188,7 @@ class QuestionResult:
     strata: tuple[Stratum, ...] = ()
     variants: tuple[Variant, ...] = ()
     conditions: tuple[ConditionPair, ...] = ()
+    branch: str | None = None  # 预测题的分支列名，供网页标注，不另写入 study.json
 
 @dataclass(frozen=True)
 class StudyResult:
@@ -1190,11 +1205,13 @@ class StudyResult:
 
 `StudyInfo` 含名称、`same_start`、来源、许可证、细胞数、克隆数和全部天数，不含路径。
 
-`TimeResult` 增加五个字段，两种输入都会填写：`by_class`（评估组上的 `ClassShare`）、`all_pairs_by_class`（全部成对组，只有上限）、`rare_classes`（组数不足的类型名）、`adjusted`（`Interval | None`）和 `shuffled`（`Shuffled | None`）。`Entry` 增加 `versus_walk`，`source` 增加 `walk` 和 `fates` 两种取值。`WarningCode` 增加 `split_unstable` 和 `walk_unavailable`，后者由 `study` 加入。`Settings` 增加 `shuffles`。`schema_version` 改为 2。
+`TimeResult` 增加五个字段，两种输入都会填写：`by_class`（评估组上的 `ClassShare`）、`all_pairs_by_class`（全部成对组，只有上限）、`rare_classes`（组数不足的类型名）、`adjusted`（`Interval | None`）和 `shuffled`（`Shuffled | None`）。`Entry` 增加 `versus_walk`，`source` 增加 `walk` 和 `fates` 两种取值。`WarningCode` 增加 `split_unstable` 和 `walk_unavailable`，后者由 `study` 加入。预测题的坐标来自全部细胞或来源未声明时，`check` 和逐题成绩使用同一个 `coordinate_leakage` 提醒。`Settings` 增加 `shuffles`。`schema_version` 改为 2。
 
 | 模块 | 对外提供 |
 |---|---|
 | `tables` | `load_bench(path) -> Bench`，`read_exams(bench, predictions: Mapping[str, Table]) -> tuple[tuple[Exam, ...], tuple[InputFile, ...]]` 返回按时间升序排列的试卷和输入文件的指纹，`InputError` |
+| `h5ad` | `open_h5ad(path)` 在文件打开期间提供行名所在的 `index`、可用的 `columns`、逐列读取的 `column(name)`、可用坐标 `embeddings()` 和 `features(name)`。只访问需要的注释和坐标，文件指纹按原始字节分块计算 |
+| `starter` | `initialize(path, ...)` 列出注释和可用坐标，按唯一匹配和显式选项写出配置，调用与 `check` 相同的检查。新配置读入成功后保留，体检停止时给出复查命令 |
 | `cells` | `load_study(path) -> Study`，`cells_from_anndata(adata, *, clone, day, type, features=None, columns=()) -> Cells`，`make_bench(study, question) -> Bench`，`start_cells(study, question) -> Array` 返回观测表各行对应的细胞下标，`read_fates(table, study, question, inputs) -> Array` 返回 `[早期细胞数, 类别数]`，从文件读入时把指纹加进 `inputs` |
 | `checks` | `inspect(study) -> tuple[Check, ...]` |
 | `walk` | `fate_probabilities(features, start, terminal, outcome, classes) -> Array`，`start` 和 `terminal` 是细胞下标，`outcome` 是每个终点的类别序号，不在名单里的晚期细胞为 −1。返回 `[早期细胞数, 类别数]` |
@@ -1202,7 +1219,7 @@ class StudyResult:
 | `models` | `CLASSIFIERS` 和 `REGRESSORS: Mapping[str, ModelFactory]`（前者依次为 `logistic`、`forest`，后者依次为 `ridge`、`forest`），`fold_numbers(groups, folds, repeats, seed) -> Array`，`cross_fit(exam, make_model, fold_numbers, seed, fraction=1.0) -> Array` |
 | `terminal` | `render(result, lang, width, color) -> str`，`lang` 为 `zh` 或 `en`，`width` 是可用列数，`color` 决定是否输出颜色代码 |
 | `overview` | `render(result: StudyResult, lang, width, color) -> str` 是一项研究的整份输出，含总表、逐题成绩单和只有谱系研究才有的几节。`render_checks(checks, accepted, lang, width, color) -> str` 只写体检，供 `check` 命令使用 |
-| `report` | `render(result, lang, study=None, question=None) -> str`，后两项是 `StudyResult` 和 `QuestionResult`，填写时加上体检、分层、筛法等内容 |
+| `report` | `render(result, lang) -> str`，接收独立试题的 `Result` 或整项研究的 `StudyResult`，生成一份可阅读和演示的离线网页 |
 | `demos.clones` | `write_study(folder, seed, lang="zh", groups=1500, fault=None) -> Path` 返回 `study.toml` 路径，同时写出两份参考答卷 `full_start.csv` 和 `seen_only.csv`。`fault` 为 `shift`、`collisions` 或 `environment` 时注入第 9.1 节的毛病。`exact_scores() -> Mapping[str, float]` 给出标准答案 |
 | `demos.chaos` | `write_bench(folder, seed, lang="zh") -> Path` 返回 `bench.toml` 路径，同时写出 `reference.csv`。`many_copies(seed) -> dict[float, tuple[Array, ...]]` 按时刻升序给出 1,500 组，每组为 `[24, 2]` 的独热比例数组，列顺序与 `Exam.classes` 一致 |
 | `demos.world` | `write_bench(folder, seed, lang="zh") -> Path`，同时写出 `full_start.csv` 和 `row_only.csv`。`exact_scores(seed) -> dict[float, tuple[float, float]]` 按步数升序给出起点上限和“只知道行号”最高分的标准答案 |

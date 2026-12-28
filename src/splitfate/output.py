@@ -28,7 +28,7 @@ def show(result: Result | StudyResult, lang: Language = "zh") -> None:
 def save(
     result: Result | StudyResult, folder: str | Path, html: bool = False, lang: Language = "zh"
 ) -> None:
-    """独立试题按时间点保存，研究按题目保存。需要分享时才为有上限的题写网页。"""
+    """独立试题按时间点保存，研究按题目保存。需要分享时将所有题写进同一份网页。"""
     summary = json.dumps(
         result, default=_summary_fields, ensure_ascii=False, allow_nan=False, indent=2
     )
@@ -41,12 +41,11 @@ def save(
             if question.result is None:
                 continue
             _write_groups(question.result, path / f"groups-{question.key}.csv")
-            if html:
-                page = render_html(question.result, lang, result, question)
-                (path / f"report-{question.key}.html").write_text(page, encoding="utf-8")
-        return
-    (path / "result.json").write_text(summary + "\n", encoding="utf-8")
-    _write_groups(result, path / "groups.csv")
+        if not result.questions:
+            return
+    else:
+        (path / "result.json").write_text(summary + "\n", encoding="utf-8")
+        _write_groups(result, path / "groups.csv")
     if html:
         (path / "report.html").write_text(render_html(result, lang), encoding="utf-8")
 

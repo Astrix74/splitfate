@@ -6,6 +6,27 @@
 - [LARRY](larry/README.md)给出分孔培养、移植和改变细胞因子的真实结果、数据说明及复算步骤。
 - [CellTag-multi](celltag/README.md)用另一个实验室的小鼠血细胞，检验第 2.5 天的表达能预测多少第 5 天的命运，并与 LARRY 分孔培养对照。
 
+## 从现有 h5ad 或 CSV 生成配置
+
+在仓库根目录运行 `uv run splitfate init data/culture.h5ad`。命令先列出每列的不同取值数、缺失数、例子和可用坐标。信息不全时会给出补全命令，退出码为 2。按实验选好列和日期后再运行，例如下面这条命令。
+
+```sh
+uv run splitfate init data/culture.h5ad --clone clone_id --day time --type cell_type --branch well --start-days 2 --fate-days 4 6 --features X_pca
+```
+
+程序取 `obs` 的行名作为细胞编号，从 `obsm` 读取指定的稠密二维坐标，不加载表达矩阵。请把注释和坐标保存在同一个文件内。也可以把输入换成 `cells.csv` 或 `cells.csv.gz`，并把 `--features` 换成同目录的 `.npz` 文件名。去掉 `--start-days` 和 `--features` 只估计起点上限。需要筛掉某些结局类型时加 `--drop` 和类型名。
+
+`init` 在数据旁写出并检查 `study.toml`。体检停止时仍保留配置，先核对数据，再按提示复查。已有同名文件时用 `--out other.toml` 指定新名字。请按实验核对 `same_start` 和 `shared`，再核对文件顶层的设置。
+
+| 设置 | 怎样核对 |
+|---|---|
+| `columns` | 例如 `columns = {clone = "clone_id", day = "time", type = "cell_type"}`。未指定的字段按同名列读取 |
+| `days` | 例如 `days = {"Day 2" = 2, "Day 4" = 4, "Day 6" = 6}`。填写后要涵盖所有采样日。原列已是数字时可以省略 |
+| `missing` | 例如 `missing = ["NA", "unassigned"]`。这些文字在克隆编号和细胞类型两列中按空白处理。`init` 也会识别 `-1`，保留编号 `0`。最大克隆占带条码细胞的比例超过一成时，请确认它的编号是否表示未测到条码 |
+| `coordinates` | `init` 无法判断坐标来源，请自行填写。只用无条码细胞填 `"unbarcoded"`，只用早期细胞填 `"early"`，全部细胞填 `"all"`。坐标由模拟公式、预训练模型或外部参照给出，没有用本研究的细胞拟合时填 `"fixed"` |
+
+带条码的晚期细胞参与建立坐标时，坐标可能带有结局信息。填 `"all"` 或未填时，`check` 和成绩单会提醒预测得分可能偏高。只用坐标做体检、只算上限或比较条件时没有这条提醒。
+
 ## 从谱系表开始
 
 新建一个研究目录，放入 `study.toml` 和它引用的文件。路径相对于配置文件，只能指向同目录或其子目录。先用这份小例子核对读表和上限。将下列两个文件保存到源码根目录下的 `out/example/`。
@@ -68,7 +89,7 @@ uv run splitfate run out/example/study.toml --out out/example-results
 - **可训练克隆**有早期观测和至少一个分支。每一轮都要排除当前留出的克隆。
 - **全部成对克隆**也包括缺少早期观测的克隆。它们的上限另列，不能用它计算模型差距。
 
-研究汇总保存在 `study.json`。预测题的逐克隆结果在 `groups-<key>.csv`，加 `--html` 可生成离线网页 `report-<key>.html`。多道题中只算一道时用 `--question` 选取它的 `key`。提交预测表、逐细胞命运表或导出分组时一次只选一道题。
+研究汇总保存在 `study.json`。预测题的逐克隆结果在 `groups-<key>.csv`，加 `--html` 会把所有题的成绩和条件对照写进同一份离线网页 `report.html`，打开后按 `P` 即可演示。多道题中只算一道时用 `--question` 选取它的 `key`。提交预测表、逐细胞命运表或导出分组时一次只选一道题。
 
 ## 两张通用表
 
