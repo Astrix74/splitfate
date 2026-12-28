@@ -19,7 +19,6 @@ if __name__ == "__main__":
         os.environ[variable] = "1"
 
 import numpy as np
-from scipy.spatial import cKDTree
 from scipy.spatial.distance import cdist
 
 from benches.downloads import fingerprint
@@ -124,10 +123,6 @@ def day_shift(study: Study) -> tuple[Array, dict[str, object]]:
     size = min(2000, len(early), len(later))
     if 2 * size <= NEIGHBORS:
         raise ValueError("两天的无编号细胞等量抽样后，细胞总数要大于诊断使用的邻居数。")
-    # 保留原汇总在全体无编号细胞上记录的单向比例，供核对旧结果。排除自身时不能假定它排在首位。
-    _, indices = cKDTree(points).query(points[early], k=NEIGHBORS + 1, workers=1)
-    other = indices != early[:, None]
-    neighbors = indices[other & (other.cumsum(axis=1) <= NEIGHBORS)]
     shifted = cells.features.copy()
     shifted[late] -= points[is_late].mean(axis=0) - points[early].mean(axis=0)
 
@@ -139,9 +134,7 @@ def day_shift(study: Study) -> tuple[Array, dict[str, object]]:
     return shifted, {
         "early_untagged": len(early),
         "late_untagged": len(later),
-        "late_fraction": float(is_late.mean()),
         "neighbors": NEIGHBORS,
-        "late_neighbor_fraction": float(is_late[neighbors].mean()),
         "sample_per_day": size,
         "before_alignment": neighbor_fractions(points[sample]),
         "after_alignment": neighbor_fractions(shifted[untagged][sample]),

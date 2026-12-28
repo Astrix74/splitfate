@@ -69,9 +69,7 @@ def test_day_shift(study: Study) -> None:
     assert neighbors == {
         "early_untagged": 15,
         "late_untagged": 15,
-        "late_fraction": 0.5,
         "neighbors": 15,
-        "late_neighbor_fraction": 1 / 15,
         "sample_per_day": 15,
         "before_alignment": {"early_to_late": 1 / 15, "late_to_early": 1 / 15},
         "after_alignment": {"early_to_late": 8 / 15, "late_to_early": 8 / 15},
@@ -229,8 +227,24 @@ def test_method_sample() -> None:
         assert entries[method]["score"] == main["entries"][method]["score"]
     assert entries["walk"]["score"] != main["entries"]["walk"]["score"]
     guide = (FOLDER / "README.md").read_text(encoding="utf-8")
-    for key in ("walk", "walk_fit"):
-        assert shown(entries[key]["score"]) in guide
+    for key, label in zip(
+        ("walk", "cellrank", "cospar", "transport"),
+        ("随机游走", "CellRank", "CoSpar", "最优传输"),
+        strict=True,
+    ):
+        fitted = entries[key + "_fit"]
+        walk = "—" if key == "walk" else shown(fitted["versus_walk"])
+        scores = (entries[key]["score"], fitted["score"], fitted["versus_baseline"])
+        assert "| " + " | ".join([label, *map(shown, scores), walk]) + " |" in guide
+    # 抽样前后的游走得分相差很大，说明和两个首页都要写明。
+    full, sampled = (
+        f"{100 * row['walk']['score']['estimate']:.1f}" for row in (main["entries"], entries)
+    )
+    for path in (FOLDER / "README.md", ROOT / "README.md"):
+        assert f"得 {full} 分，用这" in path.read_text(encoding="utf-8")
+        assert f"得 {sampled} 分" in path.read_text(encoding="utf-8")
+    english = (ROOT / "README.en.md").read_text(encoding="utf-8")
+    assert f"scored {full} with" in english and f"and {sampled} with this sample" in english
     for method in ("cellrank", "cospar", "transport"):
         assert entries[method]["source"] == entries[method + "_fit"]["source"] == "fates"
         assert data["versus_raw_walk"][method]["estimate"] == pytest.approx(
@@ -297,8 +311,6 @@ def test_sensitivity_results() -> None:
     assert early["input"]["sha256"] != data["inputs"][1]["sha256"]
     assert (shift["early_untagged"], shift["late_untagged"]) == (3106, 42298)
     assert shift["neighbors"] == 15
-    assert shift["late_fraction"] == pytest.approx(42298 / (3106 + 42298))
-    assert round(shift["late_neighbor_fraction"], 3) == 0.015
     assert shift["sample_per_day"] == 2000
     # 在同一批样本上独立用树查找，两个方向各有 2,000 × 15 个邻居名额。
     for field, forward, reverse in (("before_alignment", 231, 274), ("after_alignment", 4, 1350)):

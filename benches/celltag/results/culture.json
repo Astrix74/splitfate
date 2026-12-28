@@ -1665,9 +1665,7 @@
     "day_shift": {
       "early_untagged": 3106,
       "late_untagged": 42298,
-      "late_fraction": 0.9315919302264117,
       "neighbors": 15,
-      "late_neighbor_fraction": 0.015046147241897402,
       "sample_per_day": 2000,
       "before_alignment": {
         "early_to_late": 0.0077,
