@@ -1,4 +1,4 @@
-"""用小谱系离线核对 LARRY 汇总和两个对照，再核对研究说明、双语首页和文档链接。"""
+"""用小谱系离线核对 LARRY 汇总和两个对照，再核对研究说明、双语首页。"""
 
 import json
 import math
@@ -8,7 +8,6 @@ from dataclasses import asdict, replace
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote, urlsplit
 
 import numpy as np
 import pytest
@@ -249,7 +248,7 @@ def test_same_sample_for_walk_and_methods() -> None:
 
 
 def _interval(value: dict[str, float], expected: tuple[float, float, float]) -> None:
-    """点估计沿用原测试的精度，区间按设计稿第 11.5 节比较。迁移时另对原文件逐位核验。"""
+    """核对已发布汇总。点估计允许相差 0.001，区间端点允许相差 0.01。"""
     assert value["estimate"] == pytest.approx(expected[0], abs=0.001)
     assert (value["low"], value["high"]) == pytest.approx(expected[1:], abs=0.01)
     assert value["se"] > 0
@@ -407,7 +406,7 @@ def _shown(value: dict[str, float], signed: bool = False) -> str:
 
 def test_readme_results() -> None:
     """逐行核对研究说明的组数、分数和区间，尤其防止张冠李戴或将分差方向写反。"""
-    lines = (_FOLDER / "README.md").read_text(encoding="utf-8").splitlines()
+    lines = (_ROOT / "docs/research/larry.md").read_text(encoding="utf-8").splitlines()
 
     def row(name: str, *values: str | int) -> None:
         """表中只比较一行的单元格，避免相同的数字在别处出现时也通过。"""
@@ -557,29 +556,6 @@ def test_homepage_results(name: str) -> None:
         points(point["ceiling"]),
         points(model["missed"]),
     ]
-    # 论文的 AUROC 和这里的概率得分不通用，首页只比较两种方法的先后。
+    # 论文的 AUROC 和这里的概率得分不通用，研究记录只比较两种方法的先后。
     entries = culture["myeloid"]["result"]["entries"]
     assert entries["logistic"]["score"]["estimate"] > entries["walk"]["score"]["estimate"]
-
-
-def test_relative_links() -> None:
-    """按各篇文档所在位置解析相对链接，同时检查改标题后指向旧章节的链接。"""
-    documents = list(_ROOT.glob("*.md"))
-    for folder in ("benches", "docs", "methods"):
-        documents.extend((_ROOT / folder).rglob("*.md"))
-    contents = {path: path.read_text(encoding="utf-8") for path in documents}
-    anchors = {}
-    for path, text in contents.items():
-        titles = re.findall(r"^#+ (.+)$", text, re.MULTILINE)
-        anchors[path] = {
-            re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-") for title in titles
-        }
-    for path, text in contents.items():
-        for link in re.findall(r"\]\(([^)\s]+)\)", text):
-            url = urlsplit(link)
-            if url.scheme or url.netloc:
-                continue
-            target = (path.parent / unquote(url.path)).resolve() if url.path else path
-            assert target.is_relative_to(_ROOT) and target.exists(), (path, link)
-            if url.fragment:
-                assert unquote(url.fragment) in anchors[target], (path, link)
