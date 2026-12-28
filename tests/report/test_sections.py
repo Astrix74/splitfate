@@ -38,7 +38,6 @@ def test_all_input_surfaces_are_plain_text() -> None:
         result.bench,
         name="title" + payload,
         question="question" + payload,
-        same_start="start" + payload,
         shared="shared" + payload,
         source="source" + payload,
         license="license" + payload,
@@ -73,7 +72,6 @@ def test_all_input_surfaces_are_plain_text() -> None:
     for field in (
         "title",
         "question",
-        "start",
         "shared",
         "source",
         "license",

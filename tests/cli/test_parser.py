@@ -80,7 +80,7 @@ def test_english_input_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]
 def test_misplaced_cells(tmp_path: Path, capsys: pytest.CaptureFixture[str], lang: str) -> None:
     """把 cells 写在题目里时仍能认出谱系研究，给出把它移回顶层的示例。"""
     path = tmp_path / "study.toml"
-    path.write_text('name="Study"\nsame_start="Start"\n[[questions]]\ncells="cells.csv"\n')
+    path.write_text('name="Study"\n[[questions]]\ncells="cells.csv"\n')
     assert main(["check", str(path), "--lang", lang]) == 2
     error = capsys.readouterr().err
     assert 'cells = "cells.csv"\n[[questions]]' in error

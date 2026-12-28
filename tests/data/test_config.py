@@ -18,7 +18,7 @@ from tests.data.table_samples import (
 )
 
 
-@pytest.mark.parametrize("field", ["name", "question", "same_start", "shared", "outcomes"])
+@pytest.mark.parametrize("field", ["name", "question", "shared", "outcomes"])
 def test_missing_setting(tmp_path: Path, field: str) -> None:
     """每个必填项都要明确指出缺失的字段，缺项无法定位到某一行。"""
     text = "\n".join(line for line in BENCH_CONFIG.splitlines() if not line.startswith(field))
@@ -46,7 +46,7 @@ def test_invalid_setting(tmp_path: Path, setting: str, key: str, reason: str) ->
     """配置错误应指向实际的赋值行，包括无法解析的末行。"""
     with pytest.raises(InputError) as error:
         load_bench(write_table(tmp_path, BENCH_CONFIG + setting, "bench.toml"))
-    check_error(error, "bench.toml", "第 7 行", key, reason)
+    check_error(error, "bench.toml", "第 6 行", key, reason)
 
 
 def test_config_is_data(tmp_path: Path) -> None:
@@ -57,7 +57,7 @@ def test_config_is_data(tmp_path: Path) -> None:
     assert load_bench(config).source == code
     with pytest.raises(InputError) as error:
         load_bench(write_table(tmp_path, BENCH_CONFIG + f"run = '{code}'", "bench.toml"))
-    check_error(error, "bench.toml", "第 7 行", "run", "未知字段")
+    check_error(error, "bench.toml", "第 6 行", "run", "未知字段")
     assert not marker.exists()
 
 
@@ -88,7 +88,7 @@ def test_path_boundary(tmp_path: Path, case: str, field: str) -> None:
     )
     with pytest.raises(InputError) as error:
         load_bench(write_table(folder, text, "bench.toml"))
-    check_error(error, "bench.toml", "第 6 行" if field == "outcomes" else "第 7 行", field, "路径")
+    check_error(error, "bench.toml", "第 5 行" if field == "outcomes" else "第 6 行", field, "路径")
 
 
 def test_local_subdirectory_and_external_config_link(tmp_path: Path) -> None:
@@ -113,7 +113,7 @@ def test_split_limits(tmp_path: Path, key: str, value: int) -> None:
     """配置和直接构造的试题都要在生成分组表之前拦截过大的整数。"""
     with pytest.raises(InputError) as error:
         load_bench(write_table(tmp_path, BENCH_CONFIG + f"{key} = {value}", "bench.toml"))
-    check_error(error, key, "1000", "第 7 行")
+    check_error(error, key, "1000", "第 6 行")
     with pytest.raises(InputError) as error:
         read_exam(replace(load_bench(HAND / "bench.toml"), **{key: value}), {})
     check_error(error, key, "1000")
@@ -135,7 +135,6 @@ def test_inclusive_split_limits(tmp_path: Path) -> None:
         ("name", ""),
         ("question", "   "),
         ("shared", ""),
-        ("same_start", None),
         ("source", 42),
         ("license", " "),
         ("folds", True),

@@ -1,7 +1,6 @@
 {
   "study": {
     "name": "小鼠血细胞，移植",
-    "same_start": "带有同一条码的细胞来自同一个祖先，后代分别移植到不同小鼠体内。",
     "source": "Weinreb 等，Science（2020），LARRY 移植实验，doi:10.1126/science.aaw3381",
     "license": "数据页未注明许可证",
     "cells": 182173,

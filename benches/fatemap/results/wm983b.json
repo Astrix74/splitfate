@@ -1,7 +1,6 @@
 {
   "study": {
     "name": "FateMap FM05 · WM983B E9-C6，250 nM 维莫非尼 / 250 nM vemurafenib",
-    "same_start": "同一条码标记同一祖先在两份培养中的后代。 A shared barcode identifies descendants of one ancestor in the two cultures.",
     "source": "Goyal et al., Nature (2023), doi:10.1038/s41586-023-06342-8, GSE233766, doi:10.6084/m9.figshare.22798952.v1",
     "license": "Figshare 条目没有列明数据许可证。 The Figshare record lists no data licence.",
     "cells": 25118,

@@ -43,7 +43,6 @@ def test_bitwise_equivalence(tmp_path: Path) -> None:
         (tmp_path / f"{name}.csv").write_text("\n".join(lines))
     direct = tmp_path / "bench.toml"
     direct.write_text("""name="试卷"
-same_start="同一祖先"
 question="会变成什么？"
 shared="一起培养"
 observations="o.csv"

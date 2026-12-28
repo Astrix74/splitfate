@@ -100,7 +100,6 @@ Save this as `study.toml` in the same folder. Put study settings above `[[questi
 
 ```toml
 name = "Split wells"
-same_start = "Cells with the same barcode share an ancestor."
 cells = "cells.csv"
 
 [[questions]]

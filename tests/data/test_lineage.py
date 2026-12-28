@@ -233,7 +233,7 @@ def test_mapping_settings(tmp_path: Path, setting: str) -> None:
     """配置本身有误时，应在读表之前指出字段和所在行。"""
     with pytest.raises(InputError) as error:
         load_study(write_study(tmp_path, STUDY_CONFIG + setting + QUESTION_CONFIG))
-    check_bilingual_error(error, "study.toml", "4", setting.split()[0])
+    check_bilingual_error(error, "study.toml", "3", setting.split()[0])
 
 
 @pytest.mark.parametrize(

@@ -31,7 +31,7 @@ def _study(seed: int, groups: int = 120, shift: int = 0) -> Study:
         {"well": well, "batch": batch, "library": np.char.add(batch, well)},
         features,
     )
-    return Study("模拟", "同一祖先", cells, (_FATE,), seed=seed, library="library", batch="batch")
+    return Study("模拟", cells, (_FATE,), seed=seed, library="library", batch="batch")
 
 
 @pytest.mark.parametrize("shift", [1, 5, 222])
@@ -133,7 +133,7 @@ def _barcodes(seed: int, singles: int) -> Study:
             "well": np.repeat(wells, counts),
         },
     )
-    return Study("条码抽签", "同一祖先", cells, (_FATE,), seed=seed, batch="batch")
+    return Study("条码抽签", cells, (_FATE,), seed=seed, batch="batch")
 
 
 def _truth(cells: Cells) -> tuple[float, float]:
@@ -214,7 +214,7 @@ def test_three_branches() -> None:
         np.full(8, "a"),
         {"well": np.array(list("AAABBCCC")), "batch": np.array(list("01001011"))},
     )
-    study = Study("三孔", "条码", cells, (_FATE,), batch="batch")
+    study = Study("三孔", cells, (_FATE,), batch="batch")
     check = inspect(study)[-1]
     assert check.values == {"rate": 0.5, "overlap": 6, "phi": 17 / 24}
 
@@ -230,6 +230,6 @@ def test_ties_and_odd_groups() -> None:
         {"well": np.full(300, "A")},
         np.full((300, 2), 1e300),
     )
-    check = inspect(Study("三细胞", "条码", cells, (_FATE,)))[0]
+    check = inspect(Study("三细胞", cells, (_FATE,)))[0]
     assert check.status == "stop"
     assert check.values == {"pairs": 100, "probability": 0.5, "p": 1.0}

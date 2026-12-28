@@ -31,7 +31,6 @@ def check_study_settings(data: Mapping[str, Any], config: Config) -> None:
     """核对研究说明和分组设置，放行理由必须写明体检项目和非空的解释。"""
     for key in (
         "name",
-        "same_start",
         "library",
         "batch",
         "source",
@@ -188,7 +187,6 @@ def question_sections(config: Config, count: int) -> list[Config]:
 def check_field_placement(data: dict[str, Any], config: Config) -> None:
     """先找写错位置的字段，避免把移到题目里的必填项误报为缺失。示例只展示相关的两行。"""
     examples = {
-        "same_start": '"Same clone"',
         "cells": '"cells.csv"',
         "features": '"features.npz"',
         "coordinates": '"unbarcoded"',

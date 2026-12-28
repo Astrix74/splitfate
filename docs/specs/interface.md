@@ -53,7 +53,7 @@ result.ceiling  # 本题的起点上限
 |---|---|
 | `schema_version` | 整数，当前为 3 |
 | `software` | splitfate、Python、NumPy、SciPy、scikit-learn 的版本 |
-| `bench` | 名称、问题、`same_start`、`shared`、来源、许可证和单位 |
+| `bench` | 名称、问题、`shared`、来源、许可证和单位 |
 | `settings` | 全部参数与种子，不写运行时间，保证重复运行内容相同 |
 | `inputs` | 每个输入文件的名称、SHA-256 和行数，不写完整路径 |
 | 以下字段均在顶层 | `classes`、`counts`、`ceiling`、`undecided`、`undecided_parts`、`all_pairs_ceiling`、`by_class`、`all_pairs_by_class`、`rare_classes`、`adjusted`、`shuffled`、`typical_errors`、`entries`、`warnings` |

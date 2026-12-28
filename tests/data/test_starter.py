@@ -49,7 +49,7 @@ def test_csv_init(tmp_path: Path, lang: str, capsys: pytest.CaptureFixture[str])
     assert settings["missing"] == ["NA", "unassigned"]
     assert settings["questions"][0]["branch"] == "we'll"
     assert "coordinates" not in settings
-    assert "#" in text and "same_start" in text and "shared" in text
+    assert "#" in text and "shared" in text
     assert main(["check", str(config), "--lang", lang]) == 0
     assert "coordinates" not in capsys.readouterr().out
     assert main(args) == 2

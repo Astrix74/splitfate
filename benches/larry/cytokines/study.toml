@@ -1,6 +1,5 @@
 # 比较成熟细胞的类型。二维坐标只用于体检，同一条件下以测序文库区分重复。
 name = "小鼠血细胞，细胞因子"
-same_start = "带有同一条码的细胞来自同一个祖先，后代分到不同培养条件下生长。"
 cells = "data/cells.csv.gz"
 features = "data/features.npz"
 library = "library"

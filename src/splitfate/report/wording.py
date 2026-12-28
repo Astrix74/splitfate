@@ -136,13 +136,13 @@ def scale(numeric: bool, zh: bool) -> str:
         guess = "每次都猜平均值" if numeric else "每组都猜总体比例"
         return (
             f"分数衡量预测误差减少了多少，不能当作命中率。长期看，{guess}得 0 分，完全猜中得 100 分。"
-            "起点上限假设能看清整个起点，模型只能看观测。上限由重复结局估计，有误差，答卷偶尔略高也正常。"
+            "起点上限假设克隆编号相同的细胞来自同一祖先。估计上限时假设能看清整个起点，模型只能看观测。上限由重复结局估计，有误差，答卷偶尔略高也正常。"
         )
     guess = "the mean" if numeric else "the overall mix"
     return (
         "Scores measure how much you reduce prediction error. They differ from accuracy. "
         f"Guessing {guess} averages 0. A perfect forecast earns 100. "
-        "Models see only observations. Repeats estimate the ceiling for a fully known start, "
+        "The ceiling assumes cells with the same clone ID share an ancestor. Models see only observations. Repeats estimate the ceiling for a fully known start, "
         "so scores can edge above it."
     )
 

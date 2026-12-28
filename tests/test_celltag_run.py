@@ -54,7 +54,7 @@ def study() -> Study:
         values[:, None],
     )
     question = Question("fate", "命运", "类型比例", "共同培养", (5,), "culture", (2.5,))
-    return Study("小样本", "共同祖先", cells, (question,), folds=2, repeats=1)
+    return Study("小样本", cells, (question,), folds=2, repeats=1)
 
 
 @pytest.fixture(scope="module")

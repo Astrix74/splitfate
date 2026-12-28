@@ -45,7 +45,7 @@ def prepare(folder: Path) -> None:
                     # 忽略不同平台求积产生的末位舍入差异，仍远小于概率和的读表容差。
                     writer.writerow([group, *(f"{float(p):.9f}" for p in values)])
 
-    fields = {key: getattr(bench, key) for key in ("name", "question", "same_start", "shared")}
+    fields = {key: getattr(bench, key) for key in ("name", "question", "shared")}
     fields.update(observations="observations.csv", outcomes="outcomes.csv", license="Apache-2.0")
     config = "".join(
         f"{key} = {json.dumps(value, ensure_ascii=False)}\n" for key, value in fields.items()

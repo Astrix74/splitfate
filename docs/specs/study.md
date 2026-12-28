@@ -8,7 +8,6 @@
 
 ```toml
 name = "小鼠血细胞，培养皿"
-same_start = "带有同一条码的细胞来自同一个祖先，合起来算一个起点。"
 cells = "data/cells.csv.gz"
 features = "data/features.npz"
 coordinates = "unbarcoded"
@@ -30,7 +29,7 @@ strata = ["population", "start_cells"]
 
 | 研究的字段 | 必填 | 说明 |
 |---|---|---|
-| `name`、`same_start` | 是 | 名称，以及为什么这些细胞算同一个起点 |
+| `name` | 是 | 研究名称 |
 | `cells` | 是 | 谱系表，可以是 CSV 或 `.h5ad` |
 | `columns` | 否 | 一张表，写明 `clone`、`day`、`type` 分别对应原文件的哪一列。没写的按同名列读取 |
 | `days` | 否 | 一张表，把原文件里的采样日写法换成数字，例如 `"Day 2" = 2`。采样日本来就是数字时不用写 |
@@ -92,7 +91,7 @@ h5ad 用 `obs` 行名作编号，注释取自 `obs`，`features` 指向 `obsm` �
 
 ## 关键参数和来源
 
-研究级分组参数和路径限制沿用[通用表](bench.md)。采样日、条件、共同起点及共享环境由实验者确认。`init` 不猜 `coordinates`。
+研究级分组参数和路径限制沿用[通用表](bench.md)。采样日、条件及共享环境由实验者确认。`init` 不猜 `coordinates`。
 
 ## 已知局限
 

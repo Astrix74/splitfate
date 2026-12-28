@@ -9,7 +9,6 @@
 ```toml
 name = "小鼠血细胞的命运"
 question = "只看第 2 天的细胞，能猜出它最后变成哪种血细胞吗？"
-same_start = "同一个祖先细胞的后代"
 shared = "同一次实验、同一个实验室、分开前相同的培养条件"
 observations = "day2.csv"
 outcomes = "fates.csv"
@@ -19,7 +18,6 @@ source = "Weinreb 等，Science 2020"
 | 字段 | 必填 | 说明 |
 |---|---|---|
 | `name`、`question` | 是 | 名称，以及用一句话写出的预测问题 |
-| `same_start` | 是 | 为什么这些分支算同一个起点 |
 | `shared` | 是 | 分支之间共享的条件，也就是起点上限成立的前提 |
 | `outcomes` | 是 | 结局表，相当于标准答案 |
 | `observations` | 否 | 观测表，相当于考题。没有时只能算起点上限，以及给外部预测表打分 |

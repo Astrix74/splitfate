@@ -124,14 +124,13 @@ def settings(result: Result | StudyResult, zh: bool) -> str:
     title = "计算设置与数据指纹" if zh else "Calculation settings and data fingerprints"
     text = [f'<details class="settings"><summary>{title}</summary>']
     meta = result.study if isinstance(result, StudyResult) else result.bench
-    facts: list[tuple[str, object]] = [
-        ("同一起点" if zh else "What counts as one start", meta.same_start)
-    ]
+    facts: list[tuple[str, object]] = []
     if meta.source:
         facts.append(("数据来源" if zh else "Source", meta.source))
     if meta.license:
         facts.append(("许可证" if zh else "License", meta.license))
-    text.append(_facts(facts))
+    if facts:
+        text.append(_facts(facts))
     text.extend(_counts(result, zh))
     text.append("<h3>计算参数</h3>" if zh else "<h3>Parameters</h3>")
     parameters: list[tuple[str, object]] = []

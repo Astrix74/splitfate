@@ -91,20 +91,17 @@ def _configuration(seed: int, lang: Language, immature: str) -> str:
     """用所选语言说明研究和题目。真正的祖先只留在谱系表里供核对，不交给判卷程序。"""
     if lang == "zh":
         name = "模拟克隆"
-        same = "同一个条码标记同一个祖先，它的后代分到两个孔里。"
         title = "第 6 天的成熟类型"
         question = "只看第 2 天的基因表达，能预测后代会变成 A、B、C 中的哪一类吗？"
         shared = "两孔共享祖先的表达和隐藏状态，分孔后各自独立生长。"
     else:
         name = "Simulated clones"
-        same = "A barcode identifies one ancestor whose descendants are split between two wells."
         title = "Mature cell type on day 6"
         question = "Can day 2 gene expression predict whether descendants become A, B or C?"
         shared = (
             "Both wells share the starting expression and hidden state, then grow independently."
         )
     return f'''name = "{name}"
-same_start = "{same}"
 cells = "cells.csv.gz"
 features = "features.npz"
 coordinates = "fixed"

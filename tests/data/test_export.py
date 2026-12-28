@@ -20,7 +20,6 @@ from tests.data.paths import QUICKSTART
 
 _DATA = Path(__file__).parents[1] / "data"
 _CONFIG = r"""name = "两孔 \"样例\""
-same_start = "同一祖先"
 cells = "sample.h5ad"
 columns = {clone="clone_id", day="time", type="cell_type"}
 features = "X_pca"
@@ -161,7 +160,6 @@ def test_without_features(tmp_path: Path) -> None:
     config = tmp_path / "study.toml"
     config.write_text(
         """name = "两孔"
-same_start = "同一祖先"
 cells = "plain.csv"
 columns = {clone="id", day="time", type="kind"}
 days = {late=4.125}

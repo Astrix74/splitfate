@@ -190,7 +190,6 @@ def _point(exam: Exam, *, study: bool = False) -> Result:
         bench=BenchInfo(
             name="试抽一颗球",
             question="只看试抽的颜色，能预测下一颗球的颜色吗？",
-            same_start="同一个袋子分两轮抽取。",
             shared="两轮共用同一个袋子，袋内的红蓝球比例不变。",
             source="程序构造的成绩单样例",
             license="Apache-2.0",
@@ -252,7 +251,6 @@ def study_result() -> StudyResult:
     point = _point(exam, study=True)
     study = StudyInfo(
         "模拟血细胞",
-        "同一个祖先的后代算一个克隆。",
         "模拟数据",
         "Apache-2.0",
         600,
@@ -264,7 +262,6 @@ def study_result() -> StudyResult:
         bench=BenchInfo(
             "模拟血细胞 · 成熟类型",
             "只看第 2 天的细胞，能预测第 6 天的成熟类型吗？",
-            study.same_start,
             "两个孔的细胞在分开前一起培养。",
             study.source,
             study.license,

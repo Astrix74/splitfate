@@ -105,11 +105,7 @@ def test_single_report_in_reading_order() -> None:
     assert [page.index(s) for s in sections] == sorted(page.index(s) for s in sections)
     assert '<section data-slide="overview"' not in page
     assert '<details class="settings"><summary>' in page and result.inputs[0].sha256 in page
-    assert (
-        result.bench.same_start in page
-        and result.bench.source in page
-        and result.bench.license in page
-    )
+    assert result.bench.source in page and result.bench.license in page
 
 
 def test_study_overview_and_reading_order() -> None:

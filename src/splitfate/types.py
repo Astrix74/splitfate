@@ -56,7 +56,6 @@ class Bench:
 
     name: str
     question: str
-    same_start: str
     shared: str
     outcomes: Table
     observations: Table | None = None
@@ -212,7 +211,6 @@ class BenchInfo:
 
     name: str
     question: str
-    same_start: str
     shared: str
     source: str | None
     license: str | None
@@ -224,7 +222,6 @@ class BenchInfo:
         return cls(
             bench.name,
             bench.question,
-            bench.same_start,
             bench.shared,
             bench.source,
             bench.license,
@@ -307,7 +304,6 @@ class Study:
     """一项谱系研究：同一批细胞和从它们取数的几道题。"""
 
     name: str
-    same_start: str
     cells: Cells
     questions: tuple[Question, ...]
     source: str | None = None
@@ -402,7 +398,6 @@ class StudyInfo:
     """只把研究的说明和规模带进结果，不含路径和逐细胞数据。"""
 
     name: str
-    same_start: str
     source: str | None
     license: str | None
     cells: int

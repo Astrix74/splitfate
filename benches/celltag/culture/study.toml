@@ -1,6 +1,5 @@
 # 两份培养来自同一次加条码。各自的四个测序文库在判卷时合成一个分支。
 name = "CellTag-multi，小鼠血细胞培养"
-same_start = "同一克隆的细胞有共同祖先。第 2.5 天测过的细胞已被取走，继续培养的是它们的姐妹。"
 cells = "data/cells.csv.gz"
 features = "data/features.npz"
 coordinates = "unbarcoded"

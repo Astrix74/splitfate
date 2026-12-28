@@ -124,9 +124,14 @@ def test_score_guide_and_negative_between(lang: Language) -> None:
     web = report.render(RULES, result, lang)
     page = render(RULES, result, lang, 80, False)
     for clue in (
-        ("命中率", "没有测出稳定的分支间差异")
+        ("命中率", "没有测出稳定的分支间差异", "克隆编号相同的细胞来自同一祖先")
         if lang == "zh"
-        else ("reduce prediction error", "accuracy", "no clear difference between branches")
+        else (
+            "reduce prediction error",
+            "accuracy",
+            "no clear difference between branches",
+            "cells with the same clone ID share an ancestor",
+        )
     ):
         assert clue in web and clue.replace(" ", "") in "".join(page.split())
     assert "-1.7" in web and "-1.7" in page
@@ -242,10 +247,10 @@ def test_numeric_ceiling_only() -> None:
 
 
 def test_bench_controls_and_tracks() -> None:
-    """两张通用表也能显示逐类上限和对照。只有确有晚期来源时才解释细胞及其赛道。"""
+    """两张通用表也能显示逐类上限和对照。只在有晚期来源时区分赛道。"""
     ordinary = single_result()
     page = render(RULES, ordinary, "zh", 80, False)
-    assert "细胞" not in page and "克隆" not in page
+    assert "克隆编号相同的细胞来自同一祖先" in page and "只学早期细胞" not in page
     assert page.index("█") < page.index("每种类型") < page.index("打乱组号")
     assert "扣除环境差异后的上限" in page and "0.50%" in page
     result = study_result().questions[0].result

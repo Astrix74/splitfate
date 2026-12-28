@@ -1,7 +1,6 @@
 {
   "study": {
     "name": "小鼠血细胞，细胞因子",
-    "same_start": "带有同一条码的细胞来自同一个祖先，后代分到不同培养条件下生长。",
     "source": "Weinreb 等，Science（2020），LARRY 细胞因子实验，doi:10.1126/science.aaw3381",
     "license": "数据页未注明许可证",
     "cells": 65075,

@@ -154,12 +154,9 @@ def configuration(options: Options, data: Inventory, folder: Path, zh: bool) -> 
     days = _days(data.days, path, names["day"])
     lines = [
         f"name = {quote(path.stem)}",
-        "# 请按实验核对 same_start 和 shared，并在使用特征时补充 coordinates。"
+        "# 请按实验核对 shared，并在使用特征时补充 coordinates。"
         if zh
-        else "# Check same_start and shared against your experiment. Set coordinates if using features.",
-        'same_start = "同一克隆编号的细胞算作同一个起点。"'
-        if zh
-        else 'same_start = "Cells with the same clone ID are treated as one starting group."',
+        else "# Check shared against your experiment. Set coordinates if using features.",
         f"cells = {quote(path.name)}",
     ]
     aliases = [f"{k} = {quote(names[k])}" for k in ("clone", "day", "type") if names[k] != k]

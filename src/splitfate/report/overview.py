@@ -246,8 +246,6 @@ def render(rules: ScoreRules, result: StudyResult, lang: Language, width: int, c
         if zh
         else f"{study.cells:,} cells, {study.clones:,} clones, days {days}"
     )
-    if not page.ascii or study.same_start.isascii():
-        page.add(page.clean(study.same_start))
     if study.source or study.license:
         metadata = []
         if study.source:

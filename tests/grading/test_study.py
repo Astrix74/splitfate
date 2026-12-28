@@ -30,7 +30,7 @@ def _study(rows: list[tuple[str, str, str, str]], question: Question = _FATE) ->
         {"well": well, "other": other},
         np.arange(len(rows), dtype=float)[:, None],
     )
-    return Study("两孔", "同一祖先", cells, (question,), folds=2, repeats=1)
+    return Study("两孔", cells, (question,), folds=2, repeats=1)
 
 
 def test_reused_model_between_questions(monkeypatch: pytest.MonkeyPatch) -> None:

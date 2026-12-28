@@ -15,7 +15,6 @@ from splitfate.types import InputFile
 
 _DATA = Path(__file__).parents[1] / "data"
 _CONFIG = """name = "两孔"
-same_start = "同一祖先"
 cells = "sample.h5ad"
 columns = {clone="clone_id", day="time", type="cell_type"}
 features = "X_pca"

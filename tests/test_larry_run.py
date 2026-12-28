@@ -52,9 +52,7 @@ def _culture() -> Study:
     fate = Question("fate", "类型", "各类占多少？", "分孔前一起培养", (4, 6), "well", (2,))
     myeloid = replace(fate, key="myeloid", keep=("Monocyte", "Neutrophil"))
     compare = replace(fate, key="conditions", start_days=(), repeat="library")
-    return Study(
-        "微型培养实验", "来自同一祖先", cells, (myeloid, fate, compare), folds=2, repeats=1
-    )
+    return Study("微型培养实验", cells, (myeloid, fate, compare), folds=2, repeats=1)
 
 
 @pytest.fixture(scope="module")

@@ -204,7 +204,6 @@ def _study_info(study: Study) -> StudyInfo:
     cells = study.cells
     return StudyInfo(
         study.name,
-        study.same_start,
         study.source,
         study.license,
         len(cells.cell),

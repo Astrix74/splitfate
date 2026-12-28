@@ -1,6 +1,5 @@
 name = "模拟克隆 · 第 6 天的成熟类型"
 question = "只看第 2 天的基因表达，能预测后代会变成 A、B、C 中的哪一类吗？"
-same_start = "同一个条码标记同一个祖先，它的后代分到两个孔里。"
 shared = "两孔共享祖先的表达和隐藏状态，分孔后各自独立生长。"
 observations = "observations.csv"
 outcomes = "outcomes.csv"

@@ -21,14 +21,13 @@ def test_bench_defaults_and_public_fields() -> None:
     bench = Bench(
         name="试抽",
         question="下一颗是什么颜色？",
-        same_start="同一个袋子",
         shared="抽完放回",
         outcomes=Path("private/outcomes.csv"),
         observations={"group": ["01"], "red": [1]},
     )
     assert (bench.seed, bench.folds, bench.repeats) == (0, 5, 5)
     assert BenchInfo.from_bench(bench) == BenchInfo(
-        "试抽", "下一颗是什么颜色？", "同一个袋子", "抽完放回", None, None, None
+        "试抽", "下一颗是什么颜色？", "抽完放回", None, None, None
     )
     assert InputFile("private/table.csv", "a" * 64, 2).name == "table.csv"
     assert InputFile(r"private\table.csv", "a" * 64, 2).name == "table.csv"

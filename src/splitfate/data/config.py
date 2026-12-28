@@ -146,7 +146,7 @@ def load_bench(path: str | Path) -> Bench:
     config.check_fields(
         data,
         {item.name for item in fields(Bench)},
-        ("name", "question", "same_start", "shared", "outcomes"),
+        ("name", "question", "shared", "outcomes"),
     )
     for key, value in data.items():
         where = config.where(key)

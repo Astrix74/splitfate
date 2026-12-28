@@ -18,7 +18,6 @@ def _study(folder: Path, *, changed: bool = False, compressed: bool = True) -> P
     table = "cells.csv.gz" if compressed else "cells.csv"
     config.write_text(
         f'''name = "测试"
-same_start = "同一克隆"
 cells = "{table}"
 features = "features.npz"
 

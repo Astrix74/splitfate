@@ -100,7 +100,6 @@ c8,g4,6,B,2
 
 ```toml
 name = "分孔培养"
-same_start = "同一条码的细胞来自同一个祖先。"
 cells = "cells.csv"
 
 [[questions]]

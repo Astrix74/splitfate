@@ -24,7 +24,7 @@
 
 ## 必须满足的规则
 
-- **REP-01** 初次出现分数时解释零分、满分、上限和分数与命中率的区别，说明重复估计有误差。 `test_score_guide_and_negative_between`、`test_uncertainty_when_start_determines_everything`
+- **REP-01** 初次出现分数时解释零分、满分、上限和分数与命中率的区别，说明重复估计有误差，并写明“起点上限假设克隆编号相同的细胞来自同一祖先。” `test_score_guide_and_negative_between`、`test_uncertainty_when_start_determines_everything`
 - **REP-02** 网页和终端用相同的数字、判词和提醒。百分制分数保留一位小数，不显示负零。 `test_numbers_agree_across_outputs`、`test_wording_agrees_with_web`、`test_shared_interval_format`
 - **REP-03** 先列内置方法，再按交卷顺序列全答卷。提及最高分不改变基准，同分仍分别列出。 `test_main_numbers_and_reproduction`、`test_single_report_in_reading_order`、`test_shared_conclusion_and_tied_scores`
 - **REP-04** 坐标和缺游走提醒紧跟得分，样本、结局、分支和拆分提醒紧跟上限。无答卷时全部跟上限。 `test_warning_targets`、`test_warning_positions`、`test_overview_notices`

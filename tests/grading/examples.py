@@ -8,7 +8,6 @@ def two_groups() -> Bench:
     return Bench(
         "双组试题",
         "能猜出颜色吗？",
-        "同一个袋子",
         "抽完放回",
         outcomes={"group": list("aabb"), "branch": list("ABAB"), "outcome": list("0011")},
         observations={"group": list("aab"), "x": [1, 0, 1]},

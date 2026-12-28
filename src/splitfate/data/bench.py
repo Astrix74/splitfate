@@ -168,7 +168,6 @@ def make_bench(study: Study, question: Question) -> Bench:
     return Bench(
         name=f"{study.name} · {question.name}",
         question=question.question,
-        same_start=study.same_start,
         shared=question.shared,
         outcomes=outcomes,
         observations=observations,
