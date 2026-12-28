@@ -1,4 +1,4 @@
-"""提供离线演示、检查试题、导出分组和判卷四个命令，按读者选择的语言展示结果。"""
+"""提供离线演示、生成配置、检查试题、导出分组和判卷命令，按读者选择的语言展示结果。"""
 
 import argparse
 import codecs
@@ -19,7 +19,8 @@ from .models import fold_numbers
 from .output import save, show
 from .overview import render_checks
 from .shares import grade
-from .study import run_study
+from .starter import initialize
+from .study import run_study, warn_coordinates
 from .tables import InputError, load_bench, read_config, read_exams
 from .terminal import Page, Progress, diagnostic, pad
 from .types import Bench, Check, Exam, Language, Result, Study, StudyResult, Table
@@ -39,14 +40,14 @@ class _Parser(argparse.ArgumentParser):
             zh = (
                 f"请补上必填参数 {detail}。"
                 if detail != "command"
-                else "请选择 demo、check、split 或 run 命令。"
+                else "请选择 demo、init、check、split 或 run 命令。"
             )
         elif message.startswith("unrecognized arguments"):
             zh = f"无法识别参数 {detail}，请检查拼写。"
         elif message.startswith("argument --lang"):
             zh = "请在 --lang 后填写 zh 或 en。"
-        elif message.startswith(("argument {demo,check,split,run}", "argument command")):
-            zh = "命令无效，请使用 demo、check、split 或 run。"
+        elif message.startswith(("argument {demo,init,check,split,run}", "argument command")):
+            zh = "命令无效，请使用 demo、init、check、split 或 run。"
         elif message.startswith(("argument {clones,world,chaos}", "argument example")):
             zh = "演示名称无效，请使用 clones、world 或 chaos。"
         else:
@@ -115,7 +116,7 @@ def _parser(zh: bool) -> _Parser:
 
     common(parser)
     commands = parser.add_subparsers(
-        dest="command", required=True, metavar="{demo,check,split,run}"
+        dest="command", required=True, metavar="{demo,init,check,split,run}"
     )
     for name, purpose in (
         (
@@ -123,6 +124,12 @@ def _parser(zh: bool) -> _Parser:
             "运行模拟克隆、小世界或混沌系统示例"
             if zh
             else "Run the simulated clones, small world or chaos demo",
+        ),
+        (
+            "init",
+            "从 CSV 或 h5ad 生成研究配置"
+            if zh
+            else "Create a study configuration from CSV or h5ad",
         ),
         (
             "check",
@@ -145,6 +152,50 @@ def _parser(zh: bool) -> _Parser:
             allow_abbrev=False,
         )
         common(sub)
+        if name == "init":
+            sub.add_argument(
+                "data", type=Path, help="谱系表 CSV 或 h5ad" if zh else "Lineage CSV or h5ad file"
+            )
+            for flag, chinese, english in (
+                ("clone", "克隆编号列", "Clone ID column"),
+                ("day", "采样日列", "Sampling day column"),
+                ("type", "细胞类型列", "Cell type column"),
+                ("branch", "区分各分支的列，例如孔或小鼠", "Branch column, such as well or mouse"),
+                (
+                    "features",
+                    "obsm 中的坐标名或 CSV 配套的 .npz 文件名",
+                    "An obsm key or an .npz filename for CSV",
+                ),
+            ):
+                sub.add_argument("--" + flag, help=chinese if zh else english)
+            sub.add_argument(
+                "--start-days",
+                type=float,
+                nargs="+",
+                default=[],
+                help="早期观测日，需要特征" if zh else "Observation days (requires features)",
+            )
+            sub.add_argument(
+                "--fate-days",
+                type=float,
+                nargs="+",
+                default=[],
+                help="结局日" if zh else "Outcome days",
+            )
+            sub.add_argument(
+                "--drop",
+                nargs="+",
+                default=[],
+                help="从结局中去掉的类型" if zh else "Types to exclude from outcomes",
+            )
+            sub.add_argument(
+                "--out",
+                type=Path,
+                help="数据旁的配置文件名，默认 study.toml"
+                if zh
+                else "Configuration filename next to the data (default: study.toml)",
+            )
+            continue
         if name == "demo":
             sub.add_argument(
                 "example",
@@ -319,7 +370,7 @@ def _named_checks(task: Study, checks: tuple[Check, ...]) -> tuple[Check, ...]:
     return tuple(replace(c, question=names[c.question]) if c.question else c for c in checks)
 
 
-def _check(task: Bench | Study, lang: Language, zh: bool) -> int:
+def _check(task: Bench | Study, lang: Language, zh: bool, *, initializing: bool = False) -> int:
     """检查默认判卷要用的所有分组，不训练模型。条件题只数有可用记录的克隆和条件。"""
     width = shutil.get_terminal_size().columns
     color = sys.stdout.isatty() and "NO_COLOR" not in os.environ
@@ -344,6 +395,8 @@ def _check(task: Bench | Study, lang: Language, zh: bool) -> int:
                 )
             else:
                 _counts(page, _checked_exams(bench))
+                if warn_coordinates(task, q):
+                    page.add(warning("coordinate_leakage", zh))
     else:
         exams = _checked_exams(task)
         page.add(
@@ -352,12 +405,13 @@ def _check(task: Bench | Study, lang: Language, zh: bool) -> int:
         )
         page.add()
         _counts(page, exams)
-    page.add()
-    page.add(
-        "把刚才命令里的 check 换成 run，加上 --out out/ 查看成绩。"
-        if zh
-        else "Replace check with run in your last command and add --out out/ to see scores."
-    )
+    if not initializing:
+        page.add()
+        page.add(
+            "把刚才命令里的 check 换成 run，加上 --out out/ 查看成绩。"
+            if zh
+            else "Replace check with run in your last command and add --out out/ to see scores."
+        )
     print("\n".join(page.lines))
     return 0
 
@@ -643,6 +697,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     zh = lang == "zh" and codecs.lookup(sys.stdout.encoding or "utf-8").name == "utf-8"
     try:
         args = _parser(zh).parse_args(arguments, namespace=argparse.Namespace(lang=lang))
+        if args.command == "init":
+            return initialize(
+                args.data,
+                columns={key: getattr(args, key) for key in ("clone", "day", "type", "branch")},
+                features=args.features,
+                start_days=args.start_days,
+                fate_days=args.fate_days,
+                drop=args.drop,
+                out=args.out,
+                zh=zh,
+                emit=lambda text: print(_printable(text, sys.stdout)),
+                check=lambda study: _check(study, lang, zh, initializing=True),
+            )
         if args.command in ("run", "demo"):
             return _score(args, zh)
         task = _load(args)

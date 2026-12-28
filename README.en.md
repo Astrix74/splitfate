@@ -62,7 +62,18 @@ We used day 2.5 gene expression from [CellTag-multi](benches/celltag/README.md) 
 
 ## Bring your own data
 
-Try estimating the ceiling for four clones. Create a folder named `out/example/` and save this **lineage table** there as `cells.csv`, with one row per cell. The first three clones have the same outcome in both wells. The fourth has different outcomes.
+**Already have an h5ad file?** Run `uv run splitfate init data/culture.h5ad --lang en` to see the values and missing counts in each `obs` column and the coordinates in `obsm`. The command selects a column only when it finds a unique match. It prints a command to complete if anything is missing. For example, use day 2 principal components to predict cell types on days 4 and 6.
+
+```sh
+uv run splitfate init data/culture.h5ad --clone clone_id --day time --type cell_type --branch well --start-days 2 --fate-days 4 6 --features X_pca --lang en
+uv run splitfate run data/study.toml --out out/culture --lang en
+```
+
+`init` creates and checks `study.toml` next to the data. Before scoring, review why cells share a start (`same_start`), what the branches share (`shared`), day mappings and missing labels. Use `--out other.toml` if the file already exists. Omit `--start-days` and `--features` to estimate only the ceiling. For CSV or gzipped CSV, use the same command with the name of the accompanying `.npz` file for features.
+
+Set `coordinates` at the top of the configuration. Use `"unbarcoded"` for coordinates fitted on unbarcoded cells only, `"early"` for early cells only, `"all"` for all cells, or `"fixed"` for coordinates supplied by a pretrained model, external reference or simulation formula. With `"all"` or no setting, prediction questions warn that scores may be inflated. This does not affect the ceiling.
+
+**Start with a small table.** Try estimating the ceiling for four clones. Create a folder named `out/example/` and save this **lineage table** there as `cells.csv`, with one row per cell. The first three clones have the same outcome in both wells. The fourth has different outcomes.
 
 ```csv
 cell,clone,day,type,well

@@ -9,6 +9,7 @@ from numpy.typing import NDArray
 
 # 同一个接口会传递概率、组下标和掩码，具体形状和元素类型由各字段约定。
 type Array = NDArray[Any]
+type Coordinates = Literal["unbarcoded", "early", "all", "fixed"]
 type Language = Literal["zh", "en"]
 type Source = Literal["builtin", "model", "predictions", "walk", "fates"]
 # 顺序与设计稿第 6.7 节一致。判卷只选一次结论，终端和网页按语言取对应的文字。
@@ -20,6 +21,7 @@ type WarningCode = Literal[
     "few_replicates",
     "split_unstable",
     "walk_unavailable",
+    "coordinate_leakage",
     "branch_order_unchecked",
     "branch_order_suspect",
     "dominant_group",
@@ -342,6 +344,7 @@ class Study:
     folds: int = 5
     repeats: int = 5
     inputs: tuple[InputFile, ...] = ()  # 从文件读入时的名称和指纹
+    coordinates: Coordinates | None = None  # 建立特征坐标用的细胞，fixed 表示在本研究之外确定
 
 
 @dataclass(frozen=True)
