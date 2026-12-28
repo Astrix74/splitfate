@@ -88,8 +88,8 @@ def test_network_holdout(small_grid: None) -> None:
         """让同一份训练数据在平均答卷和五份单种子答卷间共享。"""
         outcomes = {
             "clone": np.repeat(names, 2),
-            "branch": ["a", "b"] * 12,
-            "outcome": [first] * 2 + ["A", "B", "B", "B"] * 5 + ["A", "A"],
+            "branch": np.array(["a", "b"] * 12),
+            "outcome": np.array([first] * 2 + ["A", "B", "B", "B"] * 5 + ["A", "A"]),
         }
         bench = Bench("试题", "类型", "同孔", outcomes, observations, folds=2, repeats=1)
         models, counts = network._models()
