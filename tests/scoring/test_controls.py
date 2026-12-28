@@ -15,7 +15,7 @@ from tests.scoring.intervals import compare_interval
 
 
 def test_shuffling_breaks_pairing() -> None:
-    """两份完全相同的分支给出满分上限，打乱其中一份后只剩碰巧一致。"""
+    """每个克隆在两孔的细胞类型相同，上限恰好满分。打乱一孔的克隆编号后只剩碰巧一致。"""
     rng = np.random.default_rng(7)
     first = np.eye(2)[rng.integers(2, size=10000)]
     paired = tuple(np.stack((first, first), axis=1))

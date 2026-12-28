@@ -159,7 +159,7 @@ def test_known_ceiling_and_coverage() -> None:
 
 
 def test_no_signal_and_leaked_answers() -> None:
-    """独立抛两次硬币，区分偷看克隆内答案和固定猜各半。后者也检验三倍标准误的误报率。"""
+    """两孔的细胞独立分化为等可能的两类，区分偷看克隆内答案和固定猜各半。后者也检验三倍标准误的误报率。"""
     estimates = []
     false_alarms = 0
     for seed in range(200):

@@ -55,7 +55,17 @@ uv run splitfate run data/study.toml --view both --out out/culture
 | [结局表](../../benches/quickstart/outcomes.csv) | 每行一条记录。`clone` 是克隆，`branch` 是孔。类别填 `outcome`，数值填 `value`，二选一。可用 `weight` 指定权重 |
 | [观测表](../../benches/quickstart/observations.csv) | 每行一个早期细胞。`clone` 以外的列全部作为数值特征交给模型。省去 `observations` 仍可估上限和评外部预测表 |
 
-同一分支有多条记录时，类别题计算各类比例，数值题计算均值和方差。若要分别比较不同采样日，请每天各出一道题。结局、观测、预测表都不能带 `time` 列。单题输出为 `result.json`、`clones.csv` 和可选的 `report.html`。完整字段见[通用表规格](../specs/bench.md)。
+如果只测了条码数量，没有单细胞表达，可以用 `weight` 填计数。例如克隆 c1 在第一孔有 12 条 A 类、3 条 B 类记录，结局表里写两行。其余孔和克隆也按此填写。
+
+```csv
+clone,branch,outcome,weight
+c1,1,A,12
+c1,1,B,3
+```
+
+`weight` 只影响该分支内的类型比例或数值均值和方差。两个孔仍然等权。使用非单位权重时，不拆分分支内混合和分支间差异。
+
+若要分别比较不同采样日，请每天各出一道题。结局、观测、预测表都不能带 `time` 列。单题输出为 `result.json`、`clones.csv` 和可选的 `report.html`。完整字段见[通用表规格](../specs/bench.md)。
 
 ## 已有 AnnData 对象
 

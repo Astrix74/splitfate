@@ -144,7 +144,7 @@ def test_noise() -> None:
 
 @pytest.mark.parametrize("numeric", [True, False])
 def test_leak_and_false_alarms(numeric: bool) -> None:
-    """独立抛两次硬币，提交克隆内答案与固定各半两种预测，统计 200 个种子中的真实报警和误报。"""
+    """两孔的细胞独立分化为等可能的两类，提交克隆内答案与固定各半两种预测，统计 200 个种子中的真实报警和误报。"""
     alarms = 0
     ceilings = []
     clones = np.arange(60)
