@@ -78,7 +78,7 @@ def test_wrong_offset(tmp_path: Path) -> None:
             "https://example.org/data", target, hashlib.sha256(b"abcdef").hexdigest(), attempts=2
         )
     assert target.read_bytes() == b"before"
-    assert list(tmp_path.iterdir()) == [target]
+    assert (tmp_path / "matrix.h5.part").read_bytes() == b"abc"
 
 
 def _matrix(path: Path, ids: list[str], *, early: bool) -> None:

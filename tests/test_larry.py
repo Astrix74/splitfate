@@ -8,7 +8,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 
 import numpy as np
 import pytest
@@ -36,13 +36,17 @@ def test_fetch_default_and_full(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(fetch, "SHA256", {n: hashlib.sha256(n.encode()).hexdigest() for n in names})
     raw = tmp_path / "raw"
     with patch.object(
-        downloads, "urlopen", side_effect=[io.BytesIO(n.encode()) for n in names]
+        downloads,
+        "urlopen",
+        side_effect=[URLError("offline"), *[io.BytesIO(n.encode()) for n in names]],
     ) as get:
         fetch.fetch(raw)
         assert {file.name for file in raw.iterdir()} == set(names[:-1])
         fetch.fetch(raw, full=True)
         fetch.fetch(raw, full=True)
-    assert [call.args[0] for call in get.call_args_list] == [fetch.BASE_URL + n for n in names]
+    assert [call.args[0] for call in get.call_args_list] == [
+        fetch.BASE_URL + n for n in (names[0], *names)
+    ]
     assert all((raw / n).read_bytes() == n.encode() for n in names)
 
 
@@ -64,7 +68,7 @@ def test_hash_mismatch_never_replaces_destination(tmp_path: Path) -> None:
 
 
 def test_download_interrupted_then_restarted(tmp_path: Path) -> None:
-    """第一块到达后断网，不能留下正式文件。下次运行从头下载并校验全部块。"""
+    """第一块到达后断网，不能留下正式文件。下次运行从断点续传并校验全部块。"""
     path = tmp_path / fetch.EXPRESSION
     expected = hashlib.sha256(b"first-second").hexdigest()
     with patch.object(downloads, "urlopen") as get:
@@ -72,10 +76,48 @@ def test_download_interrupted_then_restarted(tmp_path: Path) -> None:
         response.read.side_effect = [b"first-", URLError("offline")]
         with pytest.raises(OSError, match=r"normed_counts.*网络.*重新运行"):
             downloads.download(fetch.BASE_URL + path.name, path, expected)
-        assert not list(tmp_path.iterdir())
-        response.read.side_effect = [b"first-", b"second", b""]
+        partial = tmp_path / (path.name + ".part")
+        assert not path.exists() and partial.read_bytes() == b"first-"
+        response.status = 206
+        response.headers = {"Content-Range": "bytes 6-11/12"}
+        response.read.side_effect = [b"second", b""]
         downloads.download(fetch.BASE_URL + path.name, path, expected)
-    assert path.read_bytes() == b"first-second"
+        assert get.call_args.args[0].headers["Range"] == "bytes=6-"
+    assert path.read_bytes() == b"first-second" and not partial.exists()
+
+
+def test_complete_partial_file(tmp_path: Path) -> None:
+    """上次已写完、尚未改名的文件可以离线校验后直接使用。"""
+    target = tmp_path / "matrix"
+    partial = tmp_path / "matrix.part"
+    partial.write_bytes(b"complete")
+    with patch.object(downloads, "urlopen") as get:
+        downloads.download(
+            "https://example.org/data", target, hashlib.sha256(b"complete").hexdigest()
+        )
+        get.assert_not_called()
+    assert target.read_bytes() == b"complete" and not partial.exists()
+
+
+@pytest.mark.parametrize("valid", [True, False])
+def test_range_not_satisfiable(tmp_path: Path, valid: bool) -> None:
+    """写完最后一块才断网，续传收到 416，仍靠全文件指纹决定保留还是删除。"""
+    target = tmp_path / "matrix"
+    target.write_bytes(b"original")
+    url = "https://example.org/data"
+    expected = hashlib.sha256(b"complete").hexdigest()
+    with patch.object(downloads, "urlopen") as get:
+        response = get.return_value.__enter__.return_value
+        response.read.side_effect = [b"complete" if valid else b"bad-data", URLError("offline")]
+        get.side_effect = [get.return_value, HTTPError(url, 416, "Range", {}, None)]
+        if valid:
+            downloads.download(url, target, expected, attempts=2)
+        else:
+            with pytest.raises(ValueError, match="SHA-256"):
+                downloads.download(url, target, expected, attempts=2)
+        assert get.call_args.args[0].headers["Range"] == "bytes=8-"
+    assert target.read_bytes() == (b"complete" if valid else b"original")
+    assert not (tmp_path / "matrix.part").exists()
 
 
 def _matrix(path: Path, values: list[list[int]], *, by_column: bool = True) -> None:

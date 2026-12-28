@@ -65,7 +65,7 @@ def main() -> None:
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     except KeyboardInterrupt:
-        parser.exit(130, "下载已中断，重新运行即可重试。\n")
+        parser.exit(130, "下载已中断，重新运行即可从 .part 文件续传。\n")
 
 
 if __name__ == "__main__":

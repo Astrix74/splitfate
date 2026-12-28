@@ -39,7 +39,7 @@ def fetch(folder: Path, full: bool = False) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     for name, expected in SHA256.items():
         if full or name != EXPRESSION:
-            download(BASE_URL + name, folder / name, expected)
+            download(BASE_URL + name, folder / name, expected, attempts=6)
 
 
 def main() -> None:
@@ -52,7 +52,7 @@ def main() -> None:
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     except KeyboardInterrupt:
-        parser.exit(130, "下载已中断，重新运行即可重试。\n")
+        parser.exit(130, "下载已中断，重新运行即可从 .part 文件续传。\n")
 
 
 if __name__ == "__main__":

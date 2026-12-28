@@ -105,7 +105,7 @@ uv run python benches/celltag/prepare.py --data "$work"
 uv run python benches/celltag/run.py --data "$work"
 ```
 
-[下载脚本](fetch.py)取克隆表、九个 GEO 表达矩阵和一份 Figshare 注释，合计约 561 MiB。若已有原文件，可在下载前创建 `"$work/raw"`，按脚本中的文件名放进去，克隆表命名为 `clones.csv`。下载时逐文件核对 SHA-256，只下载缺少或校验失败的文件。制表前再校验一遍，任何指纹不符都会停止。
+[下载脚本](fetch.py)取克隆表、九个 GEO 表达矩阵和一份 Figshare 注释，合计约 561 MiB。若已有原文件，可在下载前创建 `"$work/raw"`，按脚本中的文件名放进去，克隆表命名为 `clones.csv`。下载时逐文件核对 SHA-256，只下载缺少或校验失败的文件。网络中断时最多尝试六次，保留 `.part` 文件。重新运行同一命令即可续传，服务器不支持续传时会从头下载。制表前再校验一遍，任何指纹不符都会停止。
 
 [制表脚本](prepare.py)写出 `"$work/culture/study.toml"` 和 `"$work/culture/data/"` 下约 64 MiB 的谱系表和两套坐标。正式坐标保存在 `features.npz`，只用早期细胞建立的坐标保存在 `features_early.npz`。只做体检可运行 `uv run splitfate check "$work/culture/study.toml"`。两天的姐妹相似性和九个文库检查均通过。两题的条码撞车均显示“未检查”，因为没有独立批次。
 
