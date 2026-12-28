@@ -194,7 +194,7 @@ def test_select_methods(
 
     (tables / "transport.csv").touch()
     study, result = graded
-    monkeypatch.setattr(method_comparison, "_MAX_CELLS", 7)
+    monkeypatch.setattr(method_comparison, "MAX_CELLS", 7)
 
     def load(path: Path) -> Study:
         """检查单项运行也从指定研究目录读取配置。"""

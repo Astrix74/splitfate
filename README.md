@@ -46,7 +46,9 @@ uv run splitfate run benches/quickstart/study.toml --no-learning-curve --view bo
 
 ## 两项小鼠血细胞实验中，哪些方法能预测命运？
 
-[LARRY](docs/research/larry.md) 和 [CellTag-multi](docs/research/celltag.md) 都用小鼠血细胞的早期表达预测两份培养中成熟细胞的类型比例。这里的校准指用训练克隆的已知结局修正预测概率。两项实验里，逻辑回归和随机森林的得分都高于零、低于起点上限。[三种已发表的方法](methods/README.md)直接使用时都高于随机游走。校准后，没有一种方法的得分超过逻辑回归。下表只用了一次抽样得到的细胞，换一批细胞，三种方法之间、它们与校准后游走之间的高低会变。
+[LARRY](docs/research/larry.md) 和 [CellTag-multi](docs/research/celltag.md) 都用小鼠血细胞的早期表达预测两份培养中成熟细胞的类型比例。两项实验里，逻辑回归和随机森林的得分都高于零、低于起点上限。校准指用训练克隆的已知结局修正预测概率。
+
+下表只列种子 0。[五次抽样](docs/research/sampling.md)中，[三种已发表的方法](methods/README.md)直接使用时都高于随机游走。校准后的名次会变。在 LARRY 上，校准后的 CellRank 与校准游走的分差区间在种子 0 时跨过零，另四次都在零以上。两项实验中，三种方法校准后的得分都没有超过逻辑回归，这是看过结果后的归纳。
 
 <!-- splitfate:mouse-scores -->
 
