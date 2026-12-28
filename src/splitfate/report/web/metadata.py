@@ -13,7 +13,7 @@ _PARAMETERS = {
     "folds": ("每轮分成几份", "Splits per round"),
     "repeats": ("重复训练的轮数", "Training rounds"),
     "draws": ("估算误差的抽样次数", "Resamples for intervals"),
-    "shuffles": ("打乱组号的次数", "Group shuffles"),
+    "shuffles": ("打乱克隆的次数", "Clone shuffles"),
     "permutations": ("交换分支标签的次数", "Branch label shuffles"),
     "learning_curve": ("是否比较训练量", "Compare training sizes"),
     "fractions": ("各档训练量", "Training shares"),
@@ -77,7 +77,7 @@ def _facts(items: list[tuple[str, object]]) -> str:
 
 
 def _counts(result: Result | StudyResult, zh: bool) -> list[str]:
-    """按题目分别列出各类组数与未参与判卷的预测行。"""
+    """按题目分别列出各类克隆数与未参与判卷的预测行。"""
     text = []
     tasks = (
         [(q.name, q.result) for q in result.questions if q.result]
@@ -86,20 +86,20 @@ def _counts(result: Result | StudyResult, zh: bool) -> list[str]:
     )
     for name, p in tasks:
         n = p.counts
-        heading = "各类组数" if zh else "Group counts"
+        heading = "各类克隆数" if zh else "Clone counts"
         if name:
             heading += " · " + escape(name)
         counts: list[tuple[str, object]] = [
-            ("评估组" if zh else "Scored", n.graded),
-            ("训练组" if zh else "Training", n.training),
-            ("全部成对组" if zh else "Two or more branches", n.pairs),
+            ("评估克隆" if zh else "Scored", n.graded),
+            ("训练克隆" if zh else "Training", n.training),
+            ("全部成对克隆" if zh else "Two or more branches", n.pairs),
             (
-                "全部成对组的起点上限" if zh else "Ceiling for all repeated groups",
+                "全部成对克隆的起点上限" if zh else "Ceiling for all repeated clones",
                 f"{points(p.all_pairs_ceiling.estimate)} {span(p.all_pairs_ceiling.low, p.all_pairs_ceiling.high)}",
             ),
-            ("单分支组" if zh else "One branch", n.single),
+            ("单分支克隆" if zh else "One branch", n.single),
             (
-                "缺观测的成对组" if zh else "Repeated groups without observations",
+                "缺观测的成对克隆" if zh else "Repeated clones without observations",
                 n.unobserved_pairs,
             ),
             (
@@ -113,7 +113,7 @@ def _counts(result: Result | StudyResult, zh: bool) -> list[str]:
             counts.append(("结局单位" if zh else "Outcome unit", p.bench.unit))
         for entry, ignored in n.ignored_predictions.items():
             counts.append(
-                (("忽略的预测组 · " if zh else "Ignored predictions · ") + entry, ignored)
+                (("忽略的预测克隆 · " if zh else "Ignored predictions · ") + entry, ignored)
             )
         text.append(f"<h3>{heading}</h3>{_facts(counts)}")
     return text

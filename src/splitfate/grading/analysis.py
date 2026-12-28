@@ -1,7 +1,7 @@
 """把试题交给模型和计分模块，汇总为终端和网页共用的成绩单。"""
 
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import replace
 from functools import partial
 from importlib.metadata import version
@@ -21,10 +21,10 @@ from ..types import (
     Array,
     Bench,
     BenchInfo,
+    CloneResult,
     Entry,
     Exam,
     Grade,
-    GroupResult,
     Interval,
     LearningCurve,
     ModelFactory,
@@ -41,25 +41,25 @@ from .forecasts import (
     forecasts_for,
     fresh_models,
 )
-from .inputs import count_groups, input_warnings, selected_branches
+from .inputs import count_clones, input_warnings, selected_branches
 
 # 抽样次数、学习曲线的训练比例与重复次数由判卷规则固定，随成绩一起保存。
 DRAWS = 2000
 _RESERVED = CLASSIFIERS.keys() | REGRESSORS.keys()
 
 
-def _groups(
+def _clones(
     exam: Exam, graded: Array, forecasts: Mapping[str, Array], scores: Grade
-) -> tuple[GroupResult, ...]:
-    """把只包含评估组的成绩对应回原试卷，保留全部逐组线索供网页排序和 CSV 导出。"""
+) -> tuple[CloneResult, ...]:
+    """把只包含评估克隆的成绩对应回原试卷，保留全部逐克隆线索供网页排序和 CSV 导出。"""
 
     def values(x: Array) -> tuple[float, ...]:
-        """逐组文件始终用列表，单个数值也占一项。"""
+        """逐克隆文件始终用列表，单个数值也占一项。"""
         return tuple(np.atleast_1d(x))
 
     return tuple(
-        GroupResult(
-            group=exam.groups[i],
+        CloneResult(
+            clone=exam.clones[i],
             branches=dict(zip(exam.branch_names[i], map(values, exam.branches[i]), strict=True)),
             agreement=float(scores.agreements[j]),
             forecasts={name: values(f[j]) for name, f in forecasts.items()},
@@ -72,17 +72,17 @@ def _groups(
 def _adjusted(
     branches: tuple[Array, ...], names: tuple[tuple[str, ...], ...], seed: int
 ) -> Interval | None:
-    """将评估组按分支名对齐。用比例作单位总量的计数，同时适用于带权结局。"""
+    """将评估克隆按分支名对齐。用比例作单位总量的计数，同时适用于带权结局。"""
     if len(branches) < 20:
         return None
-    # 有些题的分支名只在一组内使用。先排除凑不够五组的名字，避免生成巨大的空表。
-    counts = Counter(name for group in names for name in group)
+    # 有些题的分支名只在一克隆内使用。先排除凑不够五个克隆的名字，避免生成巨大的空表。
+    counts = Counter(name for clone in names for name in clone)
     columns = {key: i for i, key in enumerate(sorted(k for k, n in counts.items() if n >= 5))}
     if len(columns) < 2:
         return None
     data = np.zeros((len(names), len(columns), branches[0].shape[1]))
-    for i, group in enumerate(names):
-        for j, name in enumerate(group):
+    for i, clone in enumerate(names):
+        for j, name in enumerate(clone):
             if name in columns:
                 data[i, columns[name]] = branches[i][j]
     pairs = list(combinations(range(len(columns)), 2))
@@ -123,7 +123,7 @@ def _warnings(
     notices = input_warnings(exam)
     if exam.records is None:
         notices.append("weighted")
-    # 分支记录够多但筛选后只剩一类结局时也无法拆分，不能误报为组数不足。
+    # 分支记录够多但筛选后只剩一类结局时也无法拆分，不能误报为克隆数不足。
     elif parts is None:
         # 每个分支都只有一条记录时，本来就没有分支内混合可供拆分。
         sizes = [r.reshape(len(r), -1).sum(axis=1) for r in (exam.records[i] for i in pairs)]
@@ -195,11 +195,10 @@ def run(
     models: Mapping[str, ModelFactory] | None = None,
     predictions: Mapping[str, Table] | None = None,
     learning_curve: bool = True,
-    progress: Callable[[int, int], None] | None = None,
     sources: Mapping[str, Source] | None = None,
     walk: str | None = None,
 ) -> Result:
-    """有观测时自动加入内置模型，没有答卷时只算起点上限。开始判卷时通知调用方。"""
+    """有观测时自动加入内置模型，没有答卷时只算起点上限。"""
     models = models or {}
     predictions = predictions or {}
     if models and bench.observations is None:
@@ -218,9 +217,7 @@ def run(
     exam, inputs = read_exam(bench, predictions)
     builtins = CLASSIFIERS if exam.classes else REGRESSORS
     factories = {**builtins, **fresh_models(models)} if bench.observations is not None else {}
-    if progress is not None:
-        progress(1, 1)
-    counts = count_groups(exam)
+    counts = count_clones(exam)
     graded = np.flatnonzero(exam.graded)
     branches, spreads = selected_branches(exam, graded)
     evaluate = partial(grade, branches, draws=DRAWS, seed=bench.seed, spreads=spreads)
@@ -256,5 +253,5 @@ def run(
         typical_errors=scores.typical_errors,
         entries=_entries(scores, factories, sources, curves),
         warnings=_warnings(exam, pairs, parts, bench.seed),
-        groups=_groups(exam, graded, forecasts, scores),
+        clones=_clones(exam, graded, forecasts, scores),
     )

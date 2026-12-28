@@ -2,7 +2,7 @@
 
 ## 负责什么
 
-`load_bench` 从配置得到 `Bench`，整理出组、分支、结局和观测。谱系表转换后走同一条[判卷流程](grading.md)。
+`load_bench` 从配置得到 `Bench`，整理出克隆、分支、结局和观测。谱系表转换后走同一条[判卷流程](grading.md)。
 
 ## 输入和输出
 
@@ -27,19 +27,21 @@ source = "Weinreb 等，Science 2020"
 
 ### 结局表
 
+已按克隆汇总的实验也能出题。例如只测条码数量、没有单细胞表达时，同一克隆在一个分支中有 12 条同类记录，可以合写一行，填 `weight=12`。省略观测表即可估计上限。
+
 CSV，每行是一次结局记录。`outcome` 和 `value` 必须恰好有一列，前者是类别题，后者是数值题。同一分支可以有多行，类别题按 `weight` 累加后换算成比例，数值题按 `weight` 求平均和方差。
 
 | 列 | 必填 | 说明 |
 |---|---|---|
-| `group` | 是 | 起点编号，按字符串处理 |
-| `branch` | 是 | 分支编号，只需在组内唯一 |
+| `clone` | 是 | 克隆编号，按字符串处理 |
+| `branch` | 是 | 分支编号，只需在克隆内唯一 |
 | `outcome` | 类别题 | 结局类别 |
 | `value` | 数值题 | 有限数值，绝对值不超过 1e100 |
 | `weight` | 否 | 1e-100 到 1e100 之间的正数，默认 1，同一分支内最大与最小的比值不超过 1e12。是否能拆分见[计分](scoring.md) |
 
 ### 观测表与答卷
 
-观测表每行一个 `group` 及若干数值特征。预测表每个评估组一行，类别题每类一列概率，数值题一列 `value`。也可[直接交模型](models.md)。
+观测表每行一个 `clone` 及若干数值特征。预测表每个评估克隆一行，类别题每类一列概率，数值题一列 `value`。也可[直接交模型](models.md)。
 
 ## 必须满足的规则
 
@@ -49,20 +51,20 @@ CSV，每行是一次结局记录。`outcome` 和 `value` 必须恰好有一列�
 - **BEN-04** 缺保留列时对大小写、空格、增删一字母或相邻颠倒给纠错提示。观测特征只查前两种，其他附加列可用。 `test_reserved_typos`、`test_reserved_feature_names`、`test_ignore_replaced_letter`
 - **BEN-05** 结局列二选一，已有一列不检查另一列的近似名。类别题不接受单位。 `test_numeric_headers_and_units`、`test_features_and_classes_can_look_like_reserved_names`
 - **BEN-06** 观测和结局不能同源。观测含 `outcome`、`branch`、`weight`、`time` 或数值题含 `value` 时拒绝。 `test_answer_columns_in_observations`、`test_same_data_as_observations`
-- **BEN-07** 按分支内权重汇总，权重不改变组间或分支间权重，颠倒行序不改比例。 `test_weighted_proportions`、`test_numeric_weights_and_alignment`、`test_stable_weight_sum`
+- **BEN-07** 按分支内权重汇总，权重不改变克隆间或分支间权重，颠倒行序不改比例。 `test_weighted_proportions`、`test_numeric_weights_and_alignment`、`test_stable_weight_sum`
 - **BEN-08** 权重超出表中范围或单支权重比超限时报错，比例边界允许 1e-9 相对误差。 `test_weight_magnitude`、`test_extreme_weights`、`test_weight_limit_applies_only_within_a_branch`
 - **BEN-09** 使用整表排序后的类别，缺席类占零。超过十类且全是数字时提示检查题型。 `test_weights_and_order`、`test_check_and_run_warnings`
-- **BEN-11** 按组核对唯一预测。列与类别对齐，概率有限、非负，和偏离 1 不超过 1e-6，不改写输入。模型输出同样检查。 `test_prediction_errors`、`test_probability_tolerance`、`test_model_and_table_probability_bounds`
+- **BEN-11** 按克隆核对唯一预测。列与类别对齐，概率有限、非负，和偏离 1 不超过 1e-6，不改写输入。模型输出同样检查。 `test_prediction_errors`、`test_probability_tolerance`、`test_model_and_table_probability_bounds`
 - **BEN-12** 数值结局和预测须有限且绝对值不超过 1e100，数值预测表拒绝额外列。变化幅度另按[计分](scoring.md)核对。 `test_invalid_values`、`test_numeric_headers_and_units`
-- **BEN-13** 缺评估组报总数及前五个编号，多余组忽略并计数。 `test_missing_groups_preview`、`test_counts_and_alignment`
-- **BEN-14** 成对组或评估组不足两个、评估结局无变异时拒绝。 `test_outcome_errors`、`test_observation_errors`、`test_variation_only_in_graded_groups`、`test_numeric_constant`
-- **BEN-15** 留出后无组可训时 `check` 就要报错。 `test_check_empty_training_fold`
+- **BEN-13** 缺评估克隆报总数及前五个编号，多余克隆忽略并计数。 `test_missing_clones_preview`、`test_counts_and_alignment`
+- **BEN-14** 成对克隆或评估克隆不足两个、评估结局无变异时拒绝。 `test_outcome_errors`、`test_observation_errors`、`test_variation_only_in_graded_clones`、`test_numeric_constant`
+- **BEN-15** 留出后无克隆可训时 `check` 就要报错。 `test_check_empty_training_fold`
 - **BEN-16** 输入错误提供中英文原因和改法，尽可能给文件、列及原始行号。命令行只显示所选语言，返回 2。 `test_bad_row`、`test_english_input_errors`、`test_cli_error`
-- **BEN-17** 结局、观测、预测表一律拒绝 `time` 列，提示每天各出一道题，避免混合不同天的记录。 `test_outcome_time`、`test_observation_time`、`test_prediction_time`
+- **BEN-17** 读表头时，结局、观测、预测表一律拒绝 `time` 列，提示每天各出一道题，避免混合不同天的记录。疑似拼错的 `time` 也提示拆题。 `test_outcome_time`、`test_observation_time`、`test_prediction_time`、`test_time_before_missing_clone`
 
 ## 关键参数和来源
 
-列名按表中拼写。`seed` 非负，`folds` 至少 2、`repeats` 至少 1，默认值及上限为项目设定。组编号作为文本保留前导零。
+列名按表中拼写。`seed` 非负，`folds` 至少 2、`repeats` 至少 1，默认值及上限为项目设定。克隆编号作为文本保留前导零。
 
 ## 已知局限
 

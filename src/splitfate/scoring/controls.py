@@ -1,4 +1,4 @@
-"""比较分支顺序和环境差异，计算固定环境内打乱组号的对照。"""
+"""比较分支顺序和环境差异，计算固定环境内打乱克隆的对照。"""
 
 from collections import Counter
 from collections.abc import Iterator, Sequence
@@ -17,10 +17,10 @@ from .breakdown import graded_deviation
 from .shares import (
     BATCH_ELEMENTS,
     bootstrap_interval,
-    categorical_groups,
+    categorical_clones,
+    clone_statistics,
     different_pairs,
-    group_statistics,
-    numeric_groups,
+    numeric_clones,
 )
 
 _PERMUTATIONS = 1_000
@@ -36,8 +36,8 @@ def _order_statistic(means: Array) -> Array:
 
 
 def branch_order_p(exam: Exam, seed: int) -> float | None:
-    """检查分支标签是否对应系统性差异。仅在至少八成成对组有完全相同的标签时做组内置换。"""
-    # 读表时每组的分支已按名字排序。单分支组不进分母，也不要求有观测。
+    """检查分支标签是否对应系统性差异。仅在至少八成成对克隆有完全相同的标签时做克隆内置换。"""
+    # 读表时每个克隆的分支已按名字排序。单分支克隆不进分母，也不要求有观测。
     counts = Counter(names for names in exam.branch_names if len(names) >= 2)
     if not counts:
         return None
@@ -48,11 +48,11 @@ def branch_order_p(exam: Exam, seed: int) -> float | None:
         [p for p, names in zip(exam.branches, exam.branch_names, strict=True) if names == labels]
     )
     if data.ndim == 2:
-        # 每组减去同一个数不改变分支均值的差。先消去组间偏移，再按评估组的尺度判零。
+        # 每个克隆减去同一个数不改变分支均值的差。先消去克隆间偏移，再按评估克隆的尺度判零。
         data = (data - data.min(axis=1, keepdims=True))[:, :, None]
         data[data < graded_deviation(exam) * 1e-9] = 0
     observed = _order_statistic(data.mean(axis=0))
-    # 原统计量按标签对齐。置换只需每组的分支内容，先按整行类别比例排序，使改名不改变抽样。
+    # 原统计量按标签对齐。置换只需每个克隆的分支内容，先按整行类别比例排序，使改名不改变抽样。
     canonical = np.lexsort(data.transpose(2, 0, 1)[::-1])
     data = data[np.arange(n)[:, None], canonical]
     rng = np.random.default_rng(seed)
@@ -61,7 +61,7 @@ def branch_order_p(exam: Exam, seed: int) -> float | None:
     extreme = 0
     for start in range(0, _PERMUTATIONS, batch):
         size = min(batch, _PERMUTATIONS - start)
-        # 每组独立重排标签，整条分支的类别比例一起移动。
+        # 每个克隆独立重排标签，整条分支的类别比例一起移动。
         order = rng.permuted(np.broadcast_to(np.arange(b), (size, n, b)), axis=-1)
         means = data[np.arange(n)[:, None], order].mean(axis=1)
         # 数学上相同的票差可能来自不同的分布，浮点运算后仍应按平局计入。
@@ -71,7 +71,7 @@ def branch_order_p(exam: Exam, seed: int) -> float | None:
 
 
 def _resample_weights(n: int, draws: int, seed: int) -> Iterator[tuple[slice, Array]]:
-    """分批把抽到的组号换成次数。同一克隆在不同环境对中用同一次数，第一行是原样本。"""
+    """分批把抽到的克隆编号换成次数。同一克隆在不同环境对中用同一次数，第一行是原样本。"""
     rng = np.random.default_rng(seed)
     yield slice(0, 1), np.ones((1, n))
     batch = max(1, BATCH_ELEMENTS // n)
@@ -147,16 +147,16 @@ def _shuffled_ceilings(
     center: float,
     scale: float,
 ) -> Array:
-    """将一批打乱的记录按组还原，沿用主公式计算每轮的上限。"""
+    """将一批打乱的记录按克隆还原，沿用主公式计算每轮的上限。"""
     numeric = values.ndim == 1
     # 各轮首尾相接，沿用主公式的分组计算。均值与方差用同一份下标一起移动。
     repeated = np.tile(sizes, count)
     offsets = repeated.cumsum() - repeated
     if numeric:
-        stats = numeric_groups(values[indices], variance[indices], offsets, repeated, center, scale)
+        stats = numeric_clones(values[indices], variance[indices], offsets, repeated, center, scale)
     else:
-        stats = categorical_groups(values[indices], offsets, repeated)
-    # 沿组这一维求均值，每轮保留一个数。NumPy 2.2 的类型声明无法推断带轴的返回值。
+        stats = categorical_clones(values[indices], offsets, repeated)
+    # 沿克隆这一维求均值，每轮保留一个数。NumPy 2.2 的类型声明无法推断带轴的返回值。
     within: NDArray[np.float64] = stats.variance.reshape(count, -1).mean(axis=1)
     difference: NDArray[np.float64] = stats.difference.reshape(count, -1).mean(axis=1)
     if numeric:
@@ -173,7 +173,7 @@ def shuffled(
     seed: int,
     spreads: Sequence[Array] | None = None,
 ) -> Shuffled | None:
-    """在每个分支名内独立打乱克隆，保留每组原有的分支组合。第零轮保留原配对，供右尾比较。"""
+    """在每个分支名内独立打乱克隆，保留每个克隆原有的分支组合。第零轮保留原配对，供右尾比较。"""
     slots: dict[str, list[int]] = {}
     sizes = np.array([len(names) for names in branch_names])
     rows = np.repeat(np.arange(len(sizes)), sizes)
@@ -186,18 +186,18 @@ def shuffled(
     variance = np.zeros(len(rows)) if spreads is None else np.concatenate(spreads)
     center, scale = 0.0, 1.0
     if numeric:
-        original = group_statistics(branches, spreads)
+        original = clone_statistics(branches, spreads)
         assert original.center is not None
         center, scale = original.center, original.scale
         values = (values - center) / scale
         variance = variance / scale / scale
 
     def signature(idx: list[int]) -> tuple[bytes, bytes, bytes]:
-        """按分支覆盖的组和实际内容分配随机序列，保证仅改名字不改变对照。"""
+        """按分支覆盖的克隆和实际内容分配随机序列，保证仅改名字不改变对照。"""
         return rows[idx].tobytes(), values[idx].tobytes(), variance[idx].tobytes()
 
     columns = sorted(slots.values(), key=signature)
-    # 组内也按同一个顺序累加，避免三个以上分支换名时末位舍入不同。
+    # 克隆内也按同一个顺序累加，避免三个以上分支换名时末位舍入不同。
     flat = np.concatenate(columns)
     canonical = flat[np.argsort(rows[flat], kind="stable")]
     rng = np.random.default_rng(seed)

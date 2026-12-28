@@ -163,7 +163,7 @@
         "by_class": [
           {
             "name": "1 · IGFBP2",
-            "groups": 36,
+            "clones": 36,
             "share": 0.08186909235939865,
             "ceiling": {
               "estimate": 0.3637641102195076,
@@ -175,7 +175,7 @@
           },
           {
             "name": "2 · LOXL3",
-            "groups": 107,
+            "clones": 107,
             "share": 0.25547078823080377,
             "ceiling": {
               "estimate": 0.260668328393424,
@@ -187,7 +187,7 @@
           },
           {
             "name": "3 · CHCHD6",
-            "groups": 241,
+            "clones": 241,
             "share": 0.40218656885365506,
             "ceiling": {
               "estimate": 0.38439067513799063,
@@ -199,7 +199,7 @@
           },
           {
             "name": "4 · HMMR",
-            "groups": 31,
+            "clones": 31,
             "share": 0.0441183029053681,
             "ceiling": {
               "estimate": 0.050946645598830664,
@@ -211,7 +211,7 @@
           },
           {
             "name": "5 · FAM211A",
-            "groups": 25,
+            "clones": 25,
             "share": 0.04862640742452566,
             "ceiling": {
               "estimate": -0.029741654240432513,
@@ -223,7 +223,7 @@
           },
           {
             "name": "6 · CCL2",
-            "groups": 89,
+            "clones": 89,
             "share": 0.16772884022624893,
             "ceiling": {
               "estimate": -0.10504027165023988,
@@ -237,7 +237,7 @@
         "all_pairs_by_class": [
           {
             "name": "1 · IGFBP2",
-            "groups": 36,
+            "clones": 36,
             "share": 0.08186909235939865,
             "ceiling": {
               "estimate": 0.3637641102195076,
@@ -249,7 +249,7 @@
           },
           {
             "name": "2 · LOXL3",
-            "groups": 107,
+            "clones": 107,
             "share": 0.25547078823080377,
             "ceiling": {
               "estimate": 0.260668328393424,
@@ -261,7 +261,7 @@
           },
           {
             "name": "3 · CHCHD6",
-            "groups": 241,
+            "clones": 241,
             "share": 0.40218656885365506,
             "ceiling": {
               "estimate": 0.38439067513799063,
@@ -273,7 +273,7 @@
           },
           {
             "name": "4 · HMMR",
-            "groups": 31,
+            "clones": 31,
             "share": 0.0441183029053681,
             "ceiling": {
               "estimate": 0.050946645598830664,
@@ -285,7 +285,7 @@
           },
           {
             "name": "5 · FAM211A",
-            "groups": 25,
+            "clones": 25,
             "share": 0.04862640742452566,
             "ceiling": {
               "estimate": -0.029741654240432513,
@@ -297,7 +297,7 @@
           },
           {
             "name": "6 · CCL2",
-            "groups": 89,
+            "clones": 89,
             "share": 0.16772884022624893,
             "ceiling": {
               "estimate": -0.10504027165023988,
@@ -331,12 +331,12 @@
       "variants": [
         {
           "rule": "min2",
-          "groups": 16,
+          "clones": 16,
           "ceiling": null
         },
         {
           "rule": "min5",
-          "groups": 7,
+          "clones": 7,
           "ceiling": null
         }
       ],
@@ -397,12 +397,12 @@
       "variants": [
         {
           "rule": "min2",
-          "groups": 16,
+          "clones": 16,
           "ceiling": null
         },
         {
           "rule": "min5",
-          "groups": 7,
+          "clones": 7,
           "ceiling": null
         }
       ],
@@ -463,12 +463,12 @@
       "variants": [
         {
           "rule": "min2",
-          "groups": 16,
+          "clones": 16,
           "ceiling": null
         },
         {
           "rule": "min5",
-          "groups": 7,
+          "clones": 7,
           "ceiling": null
         }
       ],
@@ -529,12 +529,12 @@
       "variants": [
         {
           "rule": "min2",
-          "groups": 16,
+          "clones": 16,
           "ceiling": null
         },
         {
           "rule": "min5",
-          "groups": 7,
+          "clones": 7,
           "ceiling": null
         }
       ],
@@ -595,12 +595,12 @@
       "variants": [
         {
           "rule": "min2",
-          "groups": 16,
+          "clones": 16,
           "ceiling": null
         },
         {
           "rule": "min5",
-          "groups": 7,
+          "clones": 7,
           "ceiling": null
         }
       ],
@@ -661,12 +661,12 @@
       "variants": [
         {
           "rule": "min2",
-          "groups": 16,
+          "clones": 16,
           "ceiling": null
         },
         {
           "rule": "min5",
-          "groups": 7,
+          "clones": 7,
           "ceiling": null
         }
       ],

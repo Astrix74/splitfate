@@ -14,11 +14,11 @@ from tests.data.samples import example_exam
 
 
 def _exam(features: Array, branches: Array, rows: Array | None = None) -> Exam:
-    """把模拟的特征和两份结局装成试题。默认每组恰好一条观测。"""
+    """把模拟的特征和两份结局装成试题。默认每个克隆恰好一条观测。"""
     n = len(branches)
     return Exam(
         classes=tuple(str(i) for i in range(branches.shape[2])) if branches.ndim == 3 else (),
-        groups=tuple(f"g{i:04d}" for i in range(n)),
+        clones=tuple(f"g{i:04d}" for i in range(n)),
         branches=tuple(branches),
         records=None,
         spreads=tuple(np.zeros_like(branches)) if branches.ndim == 2 else None,
@@ -41,22 +41,22 @@ def _score(exam: Exam, predictions: Array) -> float:
 
 
 def test_folds_follow_names() -> None:
-    """各次重复都应均衡分折。打乱组的排列后，按名字查到的折号仍然相同。"""
-    groups = ("9", "10", "1", "2", "a", "b", "c", "d")
-    folds = fold_numbers(groups, 3, 5, 17)
-    assert folds.shape == (5, len(groups))
+    """各次重复都应均衡分折。打乱克隆的排列后，按名字查到的折号仍然相同。"""
+    clones = ("9", "10", "1", "2", "a", "b", "c", "d")
+    folds = fold_numbers(clones, 3, 5, 17)
+    assert folds.shape == (5, len(clones))
     assert np.issubdtype(folds.dtype, np.integer)
     for row in folds:
         assert sorted(np.bincount(row)) == [2, 3, 3]
     assert len(np.unique(folds, axis=0)) > 1
-    assert not np.array_equal(folds, fold_numbers(groups, 3, 5, 18))
-    reversed_folds = fold_numbers(groups[::-1], 3, 5, 17)
+    assert not np.array_equal(folds, fold_numbers(clones, 3, 5, 18))
+    reversed_folds = fold_numbers(clones[::-1], 3, 5, 17)
     np.testing.assert_array_equal(folds, reversed_folds[:, ::-1])
     assert sorted(fold_numbers(("a", "b"), 5, 1, 0)[0]) == [0, 1]
 
 
 def test_training_and_prediction_rows() -> None:
-    """第三组只有一个分支，只供训练。第四组没有观测，既不能训练，也没有预测。"""
+    """第三个克隆只有一个分支，只供训练。第四个克隆没有观测，既不能训练，也没有预测。"""
     exam = _exam(
         np.array([[0.6], [0.5], [0.8], [0.2]]),
         np.eye(2)[[[0, 1], [1, 1], [0, 0], [1, 0]]],
@@ -78,7 +78,7 @@ def test_training_and_prediction_rows() -> None:
             fitted.append((self, x, y, weight))
 
         def predict(self, x: Array) -> Array:
-            """让同组两行给出不同的概率，检查组内平均。"""
+            """让同一克隆两行给出不同的概率，检查克隆内平均。"""
             return np.column_stack((x, 1 - x))
 
     result = cross_fit(exam, Recorder, np.array([[0, 1, 1, 0]]), seed=0)
@@ -95,37 +95,37 @@ def test_training_and_prediction_rows() -> None:
     np.testing.assert_array_equal(weight, [0.5, 0.5])
 
 
-def test_no_observations_or_no_training_groups() -> None:
-    """没有考题时所有预测留空。如果有考题却没有办法训练，不能偷用留出组。"""
+def test_no_observations_or_no_training_clones() -> None:
+    """没有考题时所有预测留空。如果有考题却没有办法训练，不能偷用留出克隆。"""
     exam = example_exam()
     empty = replace(exam, rows=np.empty(0, dtype=int), features=np.empty((0, 0)))
-    folds = fold_numbers(exam.groups, 3, 1, 0)
+    folds = fold_numbers(exam.clones, 3, 1, 0)
     assert np.isnan(cross_fit(empty, CLASSIFIERS["logistic"], folds, 0)).all()
-    with pytest.raises(ValueError, match="训练组"):
+    with pytest.raises(ValueError, match="训练克隆"):
         cross_fit(exam, CLASSIFIERS["logistic"], np.zeros_like(folds), 0)
 
 
 @pytest.mark.parametrize(("fraction", "size"), [(0.1, 1), (0.25, 1), (0.5, 2), (0.75, 3), (1, 5)])
-def test_learning_curve_samples_whole_groups(fraction: float, size: int) -> None:
-    """每折有五个候选组，观测数各不相同。抽样要保留整组并向下取整，至少留一组。"""
+def test_learning_curve_samples_whole_clones(fraction: float, size: int) -> None:
+    """每折有五个候选克隆，观测数各不相同。抽样要保留整个克隆并向下取整，至少留一个克隆。"""
     rows = np.repeat(np.arange(10), np.arange(1, 11))
     exam = _exam(rows[:, None], np.tile(np.eye(2), (10, 1, 1)), rows)
-    folds = fold_numbers(exam.groups, 2, 3, 5)
+    folds = fold_numbers(exam.clones, 2, 3, 5)
     samples = []
 
     class CheckSample:
-        """用组号作为特征，核对训练和预测是否重叠。"""
+        """用克隆编号作为特征，核对训练和预测是否重叠。"""
 
         def fit(self, x: Array, y: Array, weight: Array) -> None:
-            """按组统计行数，检查抽中的组是否包含所有观测。"""
-            self.groups, counts = np.unique(x[:, 0], return_counts=True)
-            np.testing.assert_array_equal(counts, self.groups + 1)
-            assert len(self.groups) == size
-            samples.append(tuple(self.groups))
+            """按克隆统计行数，检查抽中的克隆是否包含所有观测。"""
+            self.clones, counts = np.unique(x[:, 0], return_counts=True)
+            np.testing.assert_array_equal(counts, self.clones + 1)
+            assert len(self.clones) == size
+            samples.append(tuple(self.clones))
 
         def predict(self, x: Array) -> Array:
             """验证留出不受训练量影响。"""
-            assert not np.isin(x, self.groups).any()
+            assert not np.isin(x, self.clones).any()
             return np.full((len(x), 2), 0.5)
 
     for seed in (1, 1, 2):
@@ -137,16 +137,16 @@ def test_learning_curve_samples_whole_groups(fraction: float, size: int) -> None
 
 @pytest.mark.parametrize("name", ["logistic", "forest"])
 def test_reproducibility_and_holdout(name: str) -> None:
-    """抽取部分训练组后再测。行序不能影响任何预测，换掉一个组的结局也不能影响它自己。"""
+    """抽取部分训练克隆后再测。行序不能影响任何预测，换掉一个克隆的结局也不能影响它自己。"""
     assert tuple(CLASSIFIERS) == ("logistic", "forest")
     rng = np.random.default_rng(31)
     rows = np.repeat(np.arange(120), 3)
     features = np.column_stack((rows % 4, rng.normal(size=len(rows))))
     exam = _exam(features, np.eye(2)[rng.integers(2, size=(120, 2))], rows)
-    folds = fold_numbers(exam.groups, 2, 1, 5)
+    folds = fold_numbers(exam.clones, 2, 1, 5)
 
     def run(data: Exam) -> Array:
-        """所有比较共用同一组折号、抽样种子和训练比例。"""
+        """所有比较共用同一套折号、抽样种子和训练比例。"""
         return cross_fit(data, CLASSIFIERS[name], folds, seed=7, fraction=0.75)
 
     result = run(exam)
@@ -164,11 +164,11 @@ def test_reproducibility_and_holdout(name: str) -> None:
 
 @pytest.mark.parametrize("name", ["logistic", "forest"])
 def test_noise(name: str) -> None:
-    """即使组内两份结局相同，和结局独立的观测也不该拿到高分。"""
+    """即使克隆内两份结局相同，和结局独立的观测也不该拿到高分。"""
     rng = np.random.default_rng(100)
     outcomes = np.eye(2)[rng.integers(2, size=(800, 1))].repeat(2, axis=1)
     exam = _exam(rng.normal(size=(800, 3)), outcomes)
-    result = cross_fit(exam, CLASSIFIERS[name], fold_numbers(exam.groups, 3, 1, 7), seed=7)
+    result = cross_fit(exam, CLASSIFIERS[name], fold_numbers(exam.clones, 3, 1, 7), seed=7)
     assert _score(exam, result) <= 0.03
 
 
@@ -179,7 +179,7 @@ def test_logistic_renamed_classes() -> None:
     outcomes = np.eye(3)[x.argmax(1)][:, None].repeat(2, axis=1)
     exam = _exam(x, outcomes)
     renamed = replace(_exam(x, outcomes[:, :, [1, 2, 0]]), classes=("a", "b", "c"))
-    folds = fold_numbers(exam.groups, 5, 1, 0)
+    folds = fold_numbers(exam.clones, 5, 1, 0)
     before = _score(exam, cross_fit(exam, CLASSIFIERS["logistic"], folds, 0))
     after = _score(renamed, cross_fit(renamed, CLASSIFIERS["logistic"], folds, 0))
     assert before > 0.7
@@ -187,9 +187,9 @@ def test_logistic_renamed_classes() -> None:
 
 
 def test_manual_submission() -> None:
-    """交卷人独立按折训练，先平均组内预测再平均五次重复，结果应与直接交模型相同。"""
+    """交卷人独立按折训练，先平均克隆内预测再平均五次重复，结果应与直接交模型相同。"""
     exam = example_exam()
-    folds = fold_numbers(exam.groups, 3, 5, 11)
+    folds = fold_numbers(exam.clones, 3, 5, 11)
     y = np.array([p.mean(0) for p in exam.branches])
     rows = np.repeat(exam.rows, 2)
     x = np.repeat(exam.features, 2, axis=0)
@@ -210,7 +210,7 @@ def test_manual_submission() -> None:
 
 @pytest.mark.parametrize("name", ["logistic", "forest"])
 def test_single_class_and_missing_column(name: str) -> None:
-    """只见一类时直接预测它。再给一组两类混合的结局，未见过的中间一列仍须为零。"""
+    """只见一类时直接预测它。再给一个克隆两类混合的结局，未见过的中间一列仍须为零。"""
     model = CLASSIFIERS[name]()
     x = np.array([[2.0]])
     model.fit(x, np.array([[0, 0, 1]]), np.ones(1))
@@ -222,8 +222,8 @@ def test_single_class_and_missing_column(name: str) -> None:
     np.testing.assert_allclose(probabilities, [[0.25, 0, 0.75]], atol=0.05)
 
 
-def test_two_groups_tie() -> None:
-    """两组各有一类，内层每次只能常量预测，所有候选同分。用最小的 C 手工核对最终拟合。"""
+def test_two_clones_tie() -> None:
+    """两个克隆各有一类，内层每次只能常量预测，所有候选同分。用最小的 C 手工核对最终拟合。"""
     x = np.array([[0.0], [2.0], [4.0]])
     y = np.eye(2)[[0, 1, 1]]
     weights = np.array([1, 0.5, 0.5])
@@ -235,20 +235,20 @@ def test_two_groups_tie() -> None:
 
 
 def test_scaling_stays_inside_each_fold(monkeypatch: pytest.MonkeyPatch) -> None:
-    """追踪标准化看到的组，验证内层三折、外层重训都只取各自训练组，而且每组一起进出。"""
+    """追踪标准化看到的克隆，验证内层三折、外层重训都只取各自训练克隆，而且每个克隆一起进出。"""
     sizes = np.arange(1, 13)
     rows = np.repeat(np.arange(12), sizes)
     exam = _exam(rows[:, None], np.eye(2)[np.arange(12) % 2][:, None].repeat(2, 1), rows)
-    folds = fold_numbers(exam.groups, 2, 1, 0)
+    folds = fold_numbers(exam.clones, 2, 1, 0)
     seen = set()
     original = StandardScaler.fit
 
     def tracked_fit(scaler: StandardScaler, x: Array, *, sample_weight: Array) -> StandardScaler:
-        """仍用真实的标准化器训练，同时核对每个组的行数和总权重。"""
-        groups, counts = np.unique(x[:, 0], return_counts=True)
-        np.testing.assert_array_equal(counts, sizes[groups])
+        """仍用真实的标准化器训练，同时核对每个克隆的行数和总权重。"""
+        clones, counts = np.unique(x[:, 0], return_counts=True)
+        np.testing.assert_array_equal(counts, sizes[clones])
         np.testing.assert_allclose(sample_weight, 1 / sizes[x[:, 0]])
-        seen.add(frozenset(groups))
+        seen.add(frozenset(clones))
         return original(scaler, x, sample_weight=sample_weight)
 
     monkeypatch.setattr(StandardScaler, "fit", tracked_fit)
@@ -257,13 +257,13 @@ def test_scaling_stays_inside_each_fold(monkeypatch: pytest.MonkeyPatch) -> None
     for fold in range(2):
         outer = frozenset(np.flatnonzero(folds[0] != fold))
         assert outer in seen
-        inner = [groups for groups in seen if groups < outer]
-        assert len(inner) == 3 and all(len(groups) == 4 for groups in inner)
-        assert all(sum(g in groups for groups in inner) == 2 for g in outer)
+        inner = [clones for clones in seen if clones < outer]
+        assert len(inner) == 3 and all(len(clones) == 4 for clones in inner)
+        assert all(sum(g in clones for clones in inner) == 2 for g in outer)
 
 
 def test_forest_proportions_and_prediction_order() -> None:
-    """手工把组均值展开成加权分类样本，核对森林的训练参数和单线程预测。"""
+    """手工把克隆均值展开成加权分类样本，核对森林的训练参数和单线程预测。"""
     x = np.arange(60, dtype=float)[:, None]
     weights = np.tile([1, 0.5, 0.5], 20)
     y = np.tile([[0, 1], [0.75, 0.25], [0.75, 0.25]], (20, 1))
@@ -309,18 +309,18 @@ def test_invalid_predictions(output: list[complex], reason: str) -> None:
 
     exam = example_exam()
     with pytest.raises(ValueError, match=reason) as error:
-        cross_fit(exam, Invalid, fold_numbers(exam.groups, 3, 1, 0), 0)
+        cross_fit(exam, Invalid, fold_numbers(exam.clones, 3, 1, 0), 0)
     if reason not in ("形状", "实数"):
         assert "第 20 行" in str(error.value)
 
 
 @pytest.mark.parametrize("name", ["ridge", "forest"])
 def test_regression_holdout_and_noise(name: str) -> None:
-    """观测全是噪声时不应拿高分。把一组结局改成极端值，不能改变同折任何组的预测。"""
+    """观测全是噪声时不应拿高分。把一个克隆结局改成极端值，不能改变同折任何克隆的预测。"""
     rng = np.random.default_rng(100)
     y = rng.normal(size=(800, 1)).repeat(2, 1)
     exam = _exam(rng.normal(size=(800, 2)), y)
-    assignment = fold_numbers(exam.groups, 2, 1, 0)
+    assignment = fold_numbers(exam.clones, 2, 1, 0)
     predicted = cross_fit(exam, REGRESSORS[name], assignment, 0)
     assert predicted.shape == (len(y),)
     assert 1 - np.mean((predicted - y[:, 0]) ** 2) / y[:, 0].var(ddof=1) <= 0.03
@@ -331,8 +331,8 @@ def test_regression_holdout_and_noise(name: str) -> None:
     assert not np.array_equal(predicted[~held], alternative[~held])
 
 
-def test_ridge_two_group_tie() -> None:
-    """内层只有一个训练组时，每档都猜同一常数。手工按组等权标准化、用最强正则重新拟合。"""
+def test_ridge_two_clone_tie() -> None:
+    """内层只有一个训练克隆时，每档都猜同一常数。手工按克隆等权标准化、用最强正则重新拟合。"""
     x = np.array([[0.0], [2.0], [4.0]])
     y = np.array([-3.0, 2.0, 2.0])
     weights = np.array([1, 0.5, 0.5])
@@ -354,7 +354,7 @@ def test_invalid_numeric_predictions(bad: object, reason: str) -> None:
         """提交形状、类型或范围错误的预测，确保检查发生在平均之前。"""
 
         def fit(self, x: Array, y: Array, weight: Array) -> None:
-            """检查训练时收到的是一维的组平均。"""
+            """检查训练时收到的是一维的克隆平均。"""
             assert y.ndim == 1
 
         def predict(self, x: Array) -> Array:
@@ -363,6 +363,6 @@ def test_invalid_numeric_predictions(bad: object, reason: str) -> None:
 
     exam = _exam(np.ones((4, 1)), np.arange(8).reshape(4, 2))
     with pytest.raises(ValueError, match=reason) as error:
-        cross_fit(exam, Invalid, fold_numbers(exam.groups, 2, 1, 0), 0)
+        cross_fit(exam, Invalid, fold_numbers(exam.clones, 2, 1, 0), 0)
     if reason not in ("形状", "实数"):
         assert "第 1 行" in str(error.value)

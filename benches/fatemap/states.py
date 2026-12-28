@@ -56,8 +56,8 @@ def cluster(features: Array, reference: Array, values: Array, genes: Array, k: i
     fitted, predicted = assign(features, reference, k, seed=0)
     names = []
     for i in range(k):
-        group = values[fitted == i]
-        names.append(f"{i + 1} · {genes[group.mean(axis=0).argmax()]}")
+        cluster = values[fitted == i]
+        names.append(f"{i + 1} · {genes[cluster.mean(axis=0).argmax()]}")
     labels: Array = np.asarray(names)[predicted]
     return labels
 

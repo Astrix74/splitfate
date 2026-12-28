@@ -21,7 +21,7 @@ def test_default_demo(
 
     def small(folder: Path, seed: int, lang: str) -> Path:
         """缩短交叉拟合，保留真实的建图、校准和评估。"""
-        path = write_study(folder, seed, lang, groups=240)
+        path = write_study(folder, seed, lang, clones=240)
         path.write_text("folds = 2\nrepeats = 1\n" + path.read_text())
         return path
 

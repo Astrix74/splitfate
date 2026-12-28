@@ -17,14 +17,14 @@ class Pairs:
 
     selected: Array
     cultures: Array
-    group: Array
+    clone_index: Array
     side: Array
     sizes: Array
 
     def means(self, values: Array) -> Array:
         """各克隆先在本培养内求均值。返回克隆、培养、特征三个维度，避免大克隆得到额外权重。"""
         totals = np.zeros((*self.sizes.shape, values.shape[1]))
-        np.add.at(totals, (self.group, self.side), values[self.selected])
+        np.add.at(totals, (self.clone_index, self.side), values[self.selected])
         return np.asarray(totals / self.sizes[:, :, None])
 
 
@@ -35,11 +35,11 @@ def pairs(clones: Array, cultures: Array) -> Pairs:
         raise ValueError("FateMap 需要两份培养。 FateMap requires two cultures.")
     common = np.intersect1d(clones[sides == 0], clones[sides == 1])
     selected = np.isin(clones, common[common != ""])
-    groups, group = np.unique(clones[selected], return_inverse=True)
+    clone_ids, clone_index = np.unique(clones[selected], return_inverse=True)
     side = sides[selected]
-    sizes = np.zeros((len(groups), 2), dtype=int)
-    np.add.at(sizes, (group, side), 1)
-    return Pairs(selected, names, group, side, sizes)
+    sizes = np.zeros((len(clone_ids), 2), dtype=int)
+    np.add.at(sizes, (clone_index, side), 1)
+    return Pairs(selected, names, clone_index, side, sizes)
 
 
 def distance(paired: Pairs, values: Array) -> dict[str, float]:
@@ -64,7 +64,7 @@ def counts(paired: Pairs, labels: Array) -> tuple[Array, Array]:
     """按克隆和培养计数，只保留成对细胞中实际出现的类别。"""
     classes, index = np.unique(labels[paired.selected], return_inverse=True)
     result = np.zeros((*paired.sizes.shape, len(classes)), dtype=int)
-    np.add.at(result, (paired.group, paired.side, index), 1)
+    np.add.at(result, (paired.clone_index, paired.side, index), 1)
     return classes, result
 
 

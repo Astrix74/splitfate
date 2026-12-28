@@ -1,5 +1,5 @@
-# docs/overview.md 的四组手算样例，没有观测表，全部成对组都参与评估。
-name = "四组手算"
+# docs/overview.md 的四个克隆手算样例，没有观测表，全部成对克隆都参与评估。
+name = "四个克隆手算"
 question = "每次都猜两类各半能得到多少分？"
 shared = "两个分支的抽取条件相同。"
 outcomes = "outcomes.csv"

@@ -24,7 +24,7 @@ uv run splitfate run --view terminal data/study.toml --question fate --fates tra
 例如，先生成 120 个模拟克隆，再用三个脚本预测同一道题。换成自己的数据时，省去第一行并替换研究路径和题目短名。
 
 ```sh
-uv run python -c 'from splitfate import write_clone_study; write_clone_study("out/clones", seed=0, groups=120)'
+uv run python -c 'from splitfate import write_clone_study; write_clone_study("out/clones", seed=0, clones=120)'
 uv run splitfate check out/clones/study.toml
 uv run methods/run_cellrank.py out/clones/study.toml --question fate --out out/cellrank.csv
 uv run methods/run_cospar.py out/clones/study.toml --question fate --out out/cospar.csv

@@ -31,7 +31,7 @@ def reading_guide(zh: bool, entries: bool) -> str:
     """在首图下解释缺口和重复结果本身的差异。没有答卷时不存在缺口。"""
     title = "怎样读分数" if zh else "How to read the scores"
     sample = (
-        "样本很少时，按这批组的平均值或比例猜也可能偏离 0 分。"
+        "样本很少时，按这批克隆的平均值或比例猜也可能偏离 0 分。"
         if zh
         else "For small samples, guessing the sample mean or proportions can score above or below zero."
     )
@@ -48,22 +48,22 @@ def limitations(zh: bool) -> str:
     if zh:
         return (
             "<h2>这些数字不能说明什么？</h2><ul>"
-            "<li>起点上限只适用于这里的共同条件。分支是从同一起点分开后各自得到的结果。"
+            "<li>起点上限只适用于这里的共同条件。分支是从同一克隆分开后各自得到的结果。"
             "如果分支互相影响，上限可能偏高，也可能偏低。如果条件不同，上限可能偏低。</li>"
             "<li>模型只能看见记录下来的信息。观测可能漏掉线索，也可能误用了分开之后的信息。</li>"
             "<li>起点决定不了的差异可能在分开时就已存在，也可能来自后来的环境、抽样或标注错误。</li>"
-            "<li>这些分数描述整批起点，不能断言某一个起点会有什么结局。</li></ul>"
+            "<li>这些分数描述整批克隆，不能断言某一个克隆会有什么结局。</li></ul>"
         )
     return (
         "<h2>What can’t these numbers tell us?</h2><ul>"
-        "<li>The ceiling applies only under the shared conditions here. Each repeat from one start "
+        "<li>The ceiling applies only under the shared conditions here. Each repeat from one clone "
         "is a branch. Interactions between branches can push the estimate either way, while "
         "differences in their conditions can lower it.</li>"
         "<li>A model can only use recorded observations. They may omit clues or accidentally "
         "include information from after the split.</li>"
         "<li>Uncertainty may reflect differences already present at the split, later changes in "
         "environment, sampling variation or labeling errors.</li>"
-        "<li>These scores describe groups as a whole. They cannot settle the fate of any one start.</li></ul>"
+        "<li>These scores describe clones as a whole. They cannot settle the fate of any one clone.</li></ul>"
     )
 
 

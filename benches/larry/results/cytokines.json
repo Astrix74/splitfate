@@ -123,7 +123,7 @@
         {
           "first": "Epo",
           "second": "Epo",
-          "groups": 147,
+          "clones": 147,
           "agreement": {
             "estimate": 0.9248374130497959,
             "low": 0.879323802057267,
@@ -134,7 +134,7 @@
         {
           "first": "Epo",
           "second": "G-csf",
-          "groups": 74,
+          "clones": 74,
           "agreement": {
             "estimate": 0.7285458293573035,
             "low": 0.6074419850184045,
@@ -145,7 +145,7 @@
         {
           "first": "Epo",
           "second": "M-csf",
-          "groups": 41,
+          "clones": 41,
           "agreement": {
             "estimate": 0.7036282103546678,
             "low": 0.5451126200206402,
@@ -156,7 +156,7 @@
         {
           "first": "Epo",
           "second": "SCF",
-          "groups": 35,
+          "clones": 35,
           "agreement": {
             "estimate": 0.7504910876682429,
             "low": 0.5820899239654836,
@@ -167,13 +167,13 @@
         {
           "first": "Epo",
           "second": "full cocktail",
-          "groups": 6,
+          "clones": 6,
           "agreement": null
         },
         {
           "first": "G-csf",
           "second": "G-csf",
-          "groups": 308,
+          "clones": 308,
           "agreement": {
             "estimate": 0.7728234440236988,
             "low": 0.7153934084673541,
@@ -184,7 +184,7 @@
         {
           "first": "G-csf",
           "second": "M-csf",
-          "groups": 141,
+          "clones": 141,
           "agreement": {
             "estimate": 0.5669610277968353,
             "low": 0.45200112674507636,
@@ -195,7 +195,7 @@
         {
           "first": "G-csf",
           "second": "SCF",
-          "groups": 86,
+          "clones": 86,
           "agreement": {
             "estimate": 0.5768107749518808,
             "low": 0.4401633921842018,
@@ -206,7 +206,7 @@
         {
           "first": "G-csf",
           "second": "full cocktail",
-          "groups": 32,
+          "clones": 32,
           "agreement": {
             "estimate": 0.40977946019221306,
             "low": 0.15283416590145402,
@@ -217,7 +217,7 @@
         {
           "first": "M-csf",
           "second": "M-csf",
-          "groups": 147,
+          "clones": 147,
           "agreement": {
             "estimate": 0.8505421675852172,
             "low": 0.7128940373949784,
@@ -228,7 +228,7 @@
         {
           "first": "M-csf",
           "second": "SCF",
-          "groups": 47,
+          "clones": 47,
           "agreement": {
             "estimate": 0.644775445723313,
             "low": 0.4286212950200368,
@@ -239,7 +239,7 @@
         {
           "first": "M-csf",
           "second": "full cocktail",
-          "groups": 21,
+          "clones": 21,
           "agreement": {
             "estimate": 0.5312499999999999,
             "low": -0.05263157894736843,
@@ -250,7 +250,7 @@
         {
           "first": "SCF",
           "second": "SCF",
-          "groups": 91,
+          "clones": 91,
           "agreement": {
             "estimate": 0.9204318885687431,
             "low": 0.8541036659464272,
@@ -261,13 +261,13 @@
         {
           "first": "SCF",
           "second": "full cocktail",
-          "groups": 14,
+          "clones": 14,
           "agreement": null
         },
         {
           "first": "full cocktail",
           "second": "full cocktail",
-          "groups": 0,
+          "clones": 0,
           "agreement": null
         }
       ]
@@ -282,7 +282,7 @@
         {
           "first": "Epo",
           "second": "Epo",
-          "groups": 113,
+          "clones": 113,
           "agreement": {
             "estimate": 0.7968488974472581,
             "low": 0.7237503868817318,
@@ -293,25 +293,25 @@
         {
           "first": "Epo",
           "second": "G-csf",
-          "groups": 18,
+          "clones": 18,
           "agreement": null
         },
         {
           "first": "Epo",
           "second": "M-csf",
-          "groups": 10,
+          "clones": 10,
           "agreement": null
         },
         {
           "first": "Epo",
           "second": "full cocktail",
-          "groups": 19,
+          "clones": 19,
           "agreement": null
         },
         {
           "first": "G-csf",
           "second": "G-csf",
-          "groups": 213,
+          "clones": 213,
           "agreement": {
             "estimate": 0.7483560767358686,
             "low": 0.6793408752721729,
@@ -322,7 +322,7 @@
         {
           "first": "G-csf",
           "second": "M-csf",
-          "groups": 87,
+          "clones": 87,
           "agreement": {
             "estimate": 0.6210494165289404,
             "low": 0.447786247725129,
@@ -333,7 +333,7 @@
         {
           "first": "G-csf",
           "second": "full cocktail",
-          "groups": 85,
+          "clones": 85,
           "agreement": {
             "estimate": 0.463903712519797,
             "low": 0.3413444056386265,
@@ -344,7 +344,7 @@
         {
           "first": "M-csf",
           "second": "M-csf",
-          "groups": 656,
+          "clones": 656,
           "agreement": {
             "estimate": 0.715634835444491,
             "low": 0.5685282583623351,
@@ -355,7 +355,7 @@
         {
           "first": "M-csf",
           "second": "full cocktail",
-          "groups": 217,
+          "clones": 217,
           "agreement": {
             "estimate": 0.2555722250105518,
             "low": 0.12548126366410037,
@@ -366,7 +366,7 @@
         {
           "first": "full cocktail",
           "second": "full cocktail",
-          "groups": 832,
+          "clones": 832,
           "agreement": {
             "estimate": 0.7372857476760027,
             "low": 0.704665622923745,

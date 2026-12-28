@@ -88,11 +88,11 @@ def _commands(zh: bool) -> tuple[tuple[str, str], ...]:
         ),
         (
             "check",
-            "检查配置和数据，查看各类组数"
+            "检查配置和数据，查看各类克隆数"
             if zh
-            else "Check a study or bench and count eligible groups",
+            else "Check a study or bench and count eligible clones",
         ),
-        ("split", "导出每次训练要留出的组" if zh else "Export the groups held out in each fold"),
+        ("split", "导出每次训练要留出的克隆" if zh else "Export the clones held out in each fold"),
         (
             "run",
             "计算起点上限和每份答卷的得分" if zh else "Estimate the ceiling and score each entry",
@@ -200,7 +200,7 @@ def _score_options(sub: argparse.ArgumentParser, name: str, zh: bool) -> None:
     )
     if name == "run":
         for option, purpose in (
-            ("--predictions", "提交逐组预测表" if zh else "Submit predictions by group"),
+            ("--predictions", "提交逐克隆预测表" if zh else "Submit predictions by clone"),
             (
                 "--fates",
                 "提交研究中每个早期细胞的命运概率"
@@ -227,9 +227,9 @@ def build_parser(zh: bool) -> _Parser:
     formatter = _ChineseHelp if zh else argparse.HelpFormatter
     parser = _Parser(
         prog="splitfate",
-        description="只看起点，最多能预测多少？"
+        description="用姐妹细胞估计命运预测的起点上限，给各方法打分。"
         if zh
-        else "How much can you predict from the start?",
+        else "Estimate a cell fate prediction ceiling from sister cells and score each method.",
         add_help=False,
         formatter_class=formatter,
         allow_abbrev=False,

@@ -156,7 +156,7 @@
         "by_class": [
           {
             "name": "DC",
-            "groups": 35,
+            "clones": 35,
             "share": 0.3413317198212918,
             "ceiling": {
               "estimate": 0.5059736082669893,
@@ -168,7 +168,7 @@
           },
           {
             "name": "Ery",
-            "groups": 23,
+            "clones": 23,
             "share": 0.2942130519609741,
             "ceiling": {
               "estimate": 0.82377928595168,
@@ -180,7 +180,7 @@
           },
           {
             "name": "Mono",
-            "groups": 27,
+            "clones": 27,
             "share": 0.12201133258505033,
             "ceiling": {
               "estimate": -0.03298993839257869,
@@ -192,7 +192,7 @@
           },
           {
             "name": "Neu",
-            "groups": 23,
+            "clones": 23,
             "share": 0.1755411240820881,
             "ceiling": {
               "estimate": 0.6377155688571583,
@@ -206,7 +206,7 @@
         "all_pairs_by_class": [
           {
             "name": "DC",
-            "groups": 35,
+            "clones": 35,
             "share": 0.3413317198212918,
             "ceiling": {
               "estimate": 0.5059736082669893,
@@ -218,7 +218,7 @@
           },
           {
             "name": "Ery",
-            "groups": 23,
+            "clones": 23,
             "share": 0.2942130519609741,
             "ceiling": {
               "estimate": 0.82377928595168,
@@ -230,7 +230,7 @@
           },
           {
             "name": "Mono",
-            "groups": 27,
+            "clones": 27,
             "share": 0.12201133258505033,
             "ceiling": {
               "estimate": -0.03298993839257869,
@@ -242,7 +242,7 @@
           },
           {
             "name": "Neu",
-            "groups": 23,
+            "clones": 23,
             "share": 0.1755411240820881,
             "ceiling": {
               "estimate": 0.6377155688571583,
@@ -281,17 +281,17 @@
       "variants": [
         {
           "rule": "min2",
-          "groups": 19,
+          "clones": 19,
           "ceiling": null
         },
         {
           "rule": "min5",
-          "groups": 8,
+          "clones": 8,
           "ceiling": null
         },
         {
           "rule": "split_batch",
-          "groups": 56,
+          "clones": 56,
           "ceiling": {
             "estimate": 0.5475633654665124,
             "low": 0.40286296258895776,

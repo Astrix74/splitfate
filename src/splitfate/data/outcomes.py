@@ -1,4 +1,4 @@
-"""按组和分支整理结局，计算数值题的量纲和分支统计量。"""
+"""按克隆和分支整理结局，计算数值题的量纲和分支统计量。"""
 
 import math
 from dataclasses import dataclass, field
@@ -12,16 +12,16 @@ type _Branch = dict[str | float, list[float]]
 
 @dataclass
 class Outcomes:
-    """保存结局表名和各组分支，等全表读完后再计算分支统计量。"""
+    """保存结局表名和各克隆分支，等全表读完后再计算分支统计量。"""
 
     where: Location
-    groups: dict[str, dict[str, _Branch]] = field(default_factory=dict)
-    # 只有读完观测表后才知道哪些组参加计算。先为每组保留绝对值最大的一行。
+    clones: dict[str, dict[str, _Branch]] = field(default_factory=dict)
+    # 只有读完观测表后才知道哪些克隆参加计算。先为每个克隆保留绝对值最大的一行。
     peaks: dict[str, tuple[float, Location]] = field(default_factory=dict)
 
 
 def read_outcomes(table: Sheet) -> tuple[Outcomes, tuple[str, ...], bool]:
-    """按组和分支归集结局。是否能拆分由整张表的权重决定。"""
+    """按克隆和分支归集结局。是否能拆分由整张表的权重决定。"""
     numeric = "value" in table.columns
     if numeric == ("outcome" in table.columns):
         check_spelling(table.header, table.columns, ("outcome", "value"))
@@ -37,7 +37,7 @@ def read_outcomes(table: Sheet) -> tuple[Outcomes, tuple[str, ...], bool]:
     # 同一分支的记录可以交错出现。逐行维护极值，报错时可以指出刚刚越界的行。
     bounds: dict[tuple[str, str], tuple[float, float]] = {}
     for row in table.rows:
-        group = row.label("group")
+        clone = row.label("clone")
         name = row.label("branch")
         outcome: str | float
         if numeric:
@@ -53,20 +53,20 @@ def read_outcomes(table: Sheet) -> tuple[Outcomes, tuple[str, ...], bool]:
             )
         weighted |= weight != 1.0
         if "weight" in row.values:
-            key = group, name
+            key = clone, name
             low, high = bounds.get(key, (weight, weight))
             low, high = min(low, weight), max(high, weight)
             if high / low > 1e12 * (1 + 1e-9):
                 raise InputError(
-                    f"{row.where.zh}，weight 列在组 {group} 的分支 {name} 中最大与最小权重之比超过 1e12，请核对权重。",
-                    f"Check weight in {row.where.en} because the ratio of largest to smallest weight exceeds 1e12 in group {group}, branch {name}.",
+                    f"{row.where.zh}，weight 列在克隆 {clone} 的分支 {name} 中最大与最小权重之比超过 1e12，请核对权重。",
+                    f"Check weight in {row.where.en} because the ratio of largest to smallest weight exceeds 1e12 in clone {clone}, branch {name}.",
                 )
             bounds[key] = low, high
         if isinstance(outcome, float):
             peaks = outcomes.peaks
-            if group not in peaks or abs(outcome) > peaks[group][0]:
-                peaks[group] = abs(outcome), row.where
-        branches = outcomes.groups.setdefault(group, {})
+            if clone not in peaks or abs(outcome) > peaks[clone][0]:
+                peaks[clone] = abs(outcome), row.where
+        branches = outcomes.clones.setdefault(clone, {})
         branches.setdefault(name, {}).setdefault(outcome, []).append(weight)
     return outcomes, tuple(sorted(classes)), weighted
 
@@ -80,13 +80,13 @@ def class_proportions(branch: _Branch, classes: tuple[str, ...]) -> list[float]:
 
 
 def check_magnitude(value: float, limit: float, where: Location) -> None:
-    """结局和预测共用评估组的尺度，指出越界记录在原表中的位置。"""
+    """结局和预测共用评估克隆的尺度，指出越界记录在原表中的位置。"""
     if abs(value) > limit:
         raise InputError(
-            f"{where.zh}，value 列绝对值超过评估组变化幅度的 10 亿倍，差别太小，算不准。"
+            f"{where.zh}，value 列绝对值超过评估克隆变化幅度的 10 亿倍，差别太小，算不准。"
             "请先从所有结局和预测中减去同一个数。",
             f"In {where.en}, the magnitude in value exceeds a billion times the "
-            "variation of the scored groups. Please subtract the same number from all outcomes and predictions.",
+            "variation of the scored clones. Please subtract the same number from all outcomes and predictions.",
         )
 
 
@@ -95,10 +95,10 @@ def numeric_limit(outcomes: Outcomes, eligible: set[str], low: float, high: floa
     # 全部相同的结局已单独报错。先把结局缩放到 [0, 1]，避免极小的差别平方后变成零。
     scale = high - low
     records = []
-    for group in eligible:
-        branches = outcomes.groups[group]
+    for clone in eligible:
+        branches = outcomes.clones[clone]
         for branch in branches.values():
-            # 每组等权，组内每个分支等权，只有分支内的记录按表中权重分配。
+            # 每个克隆等权，克隆内每个分支等权，只有分支内的记录按表中权重分配。
             total = math.fsum(w for weights in branch.values() for w in weights)
             for value, weights in branch.items():
                 weight = math.fsum(weights) / total / len(branches)

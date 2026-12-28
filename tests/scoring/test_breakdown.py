@@ -39,15 +39,15 @@ def test_within_and_between_simulations() -> None:
     assert abs(np.mean(estimates)) < 0.02
 
 
-def test_split_uses_only_eligible_groups() -> None:
-    """正好 50 组合格时才拆分。另加不合格组不能改变分母，负的分支间差异要保留。"""
+def test_split_uses_only_eligible_clones() -> None:
+    """正好 50 个克隆合格时才拆分。另加不合格克隆不能改变分母，负的分支间差异要保留。"""
     counts = (np.array([[1, 1], [2, 2], [3, 3]]),) * 50
     sparse = (np.array([[1, 0], [3, 0]]),) * 12
     assert _split_counts(None, 200, 0) is None
     assert _split_counts(counts[:-1] + sparse, 200, 0) is None
     assert _split_counts((np.array([[2, 0], [3, 0]]),) * 50 + sparse, 200, 0) is None
     parts = _split_counts(counts + sparse, 200, 0)
-    assert parts is not None and parts.groups == 50
+    assert parts is not None and parts.clones == 50
     within = (1 + 2 / 3 + 3 / 5) / 3 / 0.5
     assert parts.within.estimate == pytest.approx(within, abs=1e-12)
     assert parts.between.estimate == pytest.approx(1 - within, abs=1e-12)
@@ -75,7 +75,7 @@ def test_numeric_repeated_records() -> None:
 
 
 def test_class_scores_against_record_pairs() -> None:
-    """分支数和记录数都不等。枚举跨组、同组的记录对，分别求每一类的总变异和未决定部分。"""
+    """分支数和记录数都不等。枚举跨克隆、同一克隆的记录对，分别求每一类的总变异和未决定部分。"""
     rng = np.random.default_rng(75)
     n = 24
     records = [[np.eye(3)[rng.integers(3, size=3 + j)] for j in range(2 + i % 3)] for i in range(n)]
@@ -120,8 +120,8 @@ def test_class_scores_against_record_pairs() -> None:
         assert abs(total.sum() * (1 - overall.entries[key].score.estimate) - loss.sum()) < 1e-12
 
 
-def test_binary_class_intervals_and_rare_groups() -> None:
-    """二元题两类使用相同的一批抽样，连误差范围也应与总成绩相同。第 20 个不同组才达到报告门槛。"""
+def test_binary_class_intervals_and_rare_clones() -> None:
+    """二元题两类使用相同的一批抽样，连误差范围也应与总成绩相同。第 20 个不同克隆才达到报告门槛。"""
     exam = example_exam()
     parts = by_class(exam.branches, exam.classes, exam.predictions, 2000, 7)
     overall = grade(exam.branches, exam.predictions, 2000, 7)
@@ -134,6 +134,6 @@ def test_binary_class_intervals_and_rare_groups() -> None:
     for n in (19, 20):
         data = np.eye(3)[[[0, 1]] * n + [[0, 0]] * 21]
         result = by_class(data, ("a", "b", "c"), {}, 50, 4)
-        assert [c.groups for c in result] == ([n + 21] if n == 19 else [n + 21, 20])
+        assert [c.clones for c in result] == ([n + 21] if n == 19 else [n + 21, 20])
         if n == 19:
             assert result[0].share == pytest.approx(0.5)

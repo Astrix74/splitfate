@@ -171,7 +171,7 @@
           "se": 0.027076273479225393
         },
         "undecided_parts": {
-          "groups": 458,
+          "clones": 458,
           "within": {
             "estimate": 0.1791547565000326,
             "low": 0.157079486767206,
@@ -194,7 +194,7 @@
         "by_class": [
           {
             "name": "Baso",
-            "groups": 69,
+            "clones": 69,
             "share": 0.18053997186993384,
             "ceiling": {
               "estimate": 0.7867500940863057,
@@ -267,7 +267,7 @@
           },
           {
             "name": "Mast",
-            "groups": 24,
+            "clones": 24,
             "share": 0.05116868460639289,
             "ceiling": {
               "estimate": 0.6079016046862031,
@@ -340,7 +340,7 @@
           },
           {
             "name": "Meg",
-            "groups": 24,
+            "clones": 24,
             "share": 0.06347074924864607,
             "ceiling": {
               "estimate": 0.8172530611728064,
@@ -413,7 +413,7 @@
           },
           {
             "name": "Monocyte",
-            "groups": 137,
+            "clones": 137,
             "share": 0.29326358386630835,
             "ceiling": {
               "estimate": 0.6744061797124539,
@@ -486,7 +486,7 @@
           },
           {
             "name": "Neutrophil",
-            "groups": 174,
+            "clones": 174,
             "share": 0.33939835010466696,
             "ceiling": {
               "estimate": 0.6481538501753061,
@@ -561,7 +561,7 @@
         "all_pairs_by_class": [
           {
             "name": "Baso",
-            "groups": 204,
+            "clones": 204,
             "share": 0.2092767298995678,
             "ceiling": {
               "estimate": 0.8121380298319625,
@@ -573,7 +573,7 @@
           },
           {
             "name": "Eos",
-            "groups": 40,
+            "clones": 40,
             "share": 0.012674041857622534,
             "ceiling": {
               "estimate": 0.27861424028945003,
@@ -585,7 +585,7 @@
           },
           {
             "name": "Erythroid",
-            "groups": 32,
+            "clones": 32,
             "share": 0.02103365228749611,
             "ceiling": {
               "estimate": 0.352052813171693,
@@ -597,7 +597,7 @@
           },
           {
             "name": "Mast",
-            "groups": 68,
+            "clones": 68,
             "share": 0.05025812211968032,
             "ceiling": {
               "estimate": 0.6624282199395546,
@@ -609,7 +609,7 @@
           },
           {
             "name": "Meg",
-            "groups": 75,
+            "clones": 75,
             "share": 0.07800888398194322,
             "ceiling": {
               "estimate": 0.7582343483431135,
@@ -621,7 +621,7 @@
           },
           {
             "name": "Monocyte",
-            "groups": 330,
+            "clones": 330,
             "share": 0.2749291941241905,
             "ceiling": {
               "estimate": 0.6828129718623277,
@@ -633,7 +633,7 @@
           },
           {
             "name": "Neutrophil",
-            "groups": 415,
+            "clones": 415,
             "share": 0.3237216418637009,
             "ceiling": {
               "estimate": 0.6780022775834273,
@@ -696,7 +696,7 @@
               "points": [
                 {
                   "fraction": 0.25,
-                  "groups": 281.1333333333333,
+                  "clones": 281.1333333333333,
                   "score": {
                     "estimate": 0.34999368327586666,
                     "low": 0.29461250779215414,
@@ -706,7 +706,7 @@
                 },
                 {
                   "fraction": 0.5,
-                  "groups": 562.5333333333333,
+                  "clones": 562.5333333333333,
                   "score": {
                     "estimate": 0.37768887362804704,
                     "low": 0.32106048465164466,
@@ -716,7 +716,7 @@
                 },
                 {
                   "fraction": 0.75,
-                  "groups": 843.8666666666667,
+                  "clones": 843.8666666666667,
                   "score": {
                     "estimate": 0.38308200587632046,
                     "low": 0.32357166468898046,
@@ -726,7 +726,7 @@
                 },
                 {
                   "fraction": 1.0,
-                  "groups": 1125.6,
+                  "clones": 1125.6,
                   "score": {
                     "estimate": 0.3811199451113432,
                     "low": 0.3212467092237621,
@@ -776,7 +776,7 @@
               "points": [
                 {
                   "fraction": 0.25,
-                  "groups": 281.1333333333333,
+                  "clones": 281.1333333333333,
                   "score": {
                     "estimate": 0.3043384973973684,
                     "low": 0.26346587820696915,
@@ -786,7 +786,7 @@
                 },
                 {
                   "fraction": 0.5,
-                  "groups": 562.5333333333333,
+                  "clones": 562.5333333333333,
                   "score": {
                     "estimate": 0.3375949099080141,
                     "low": 0.2955455709486288,
@@ -796,7 +796,7 @@
                 },
                 {
                   "fraction": 0.75,
-                  "groups": 843.8666666666667,
+                  "clones": 843.8666666666667,
                   "score": {
                     "estimate": 0.3495558283878738,
                     "low": 0.3055443371627794,
@@ -806,7 +806,7 @@
                 },
                 {
                   "fraction": 1.0,
-                  "groups": 1125.6,
+                  "clones": 1125.6,
                   "score": {
                     "estimate": 0.35611989565102287,
                     "low": 0.3112921359708409,
@@ -1079,7 +1079,7 @@
         {
           "column": "population",
           "value": "Lin-Kit+Sca1+",
-          "groups": 89,
+          "clones": 89,
           "ceiling": {
             "estimate": 0.7671098739688494,
             "low": 0.6713869726368538,
@@ -1152,7 +1152,7 @@
         {
           "column": "population",
           "value": "Lin-Kit+Sca1-",
-          "groups": 218,
+          "clones": 218,
           "ceiling": {
             "estimate": 0.6339288541547502,
             "low": 0.5682616946439825,
@@ -1225,7 +1225,7 @@
         {
           "column": "start_cells",
           "value": "1",
-          "groups": 193,
+          "clones": 193,
           "ceiling": {
             "estimate": 0.6886087787493262,
             "low": 0.6232683503279655,
@@ -1298,7 +1298,7 @@
         {
           "column": "start_cells",
           "value": "2",
-          "groups": 74,
+          "clones": 74,
           "ceiling": {
             "estimate": 0.6806870873558009,
             "low": 0.5502229040263671,
@@ -1371,7 +1371,7 @@
         {
           "column": "start_cells",
           "value": "3+",
-          "groups": 40,
+          "clones": 40,
           "ceiling": {
             "estimate": 0.6360376405242633,
             "low": 0.44601218585687485,
@@ -1445,7 +1445,7 @@
       "variants": [
         {
           "rule": "min2",
-          "groups": 458,
+          "clones": 458,
           "ceiling": {
             "estimate": 0.6706904138072777,
             "low": 0.6280034515885826,
@@ -1455,7 +1455,7 @@
         },
         {
           "rule": "min5",
-          "groups": 173,
+          "clones": 173,
           "ceiling": {
             "estimate": 0.6532749796065769,
             "low": 0.5872549287327924,
@@ -1465,7 +1465,7 @@
         },
         {
           "rule": "split_batch",
-          "groups": 785,
+          "clones": 785,
           "ceiling": {
             "estimate": 0.7077277784681599,
             "low": 0.6766162826072063,

@@ -75,7 +75,7 @@ def test_broken_inputs(tmp_path: Path) -> None:
         with pytest.raises(InputError) as error:
             load_study(write_study(tmp_path, text=text))
         check_bilingual_error(error, "cells.csv", "cell")
-        assert "group" not in error.value.en
+        assert "clone" not in error.value.en
     config = STUDY_CONFIG.replace("cells.csv", "cells.csv.gz") + QUESTION_CONFIG
     (tmp_path / "cells.csv.gz").write_bytes(gzip.compress(CELLS_CSV.encode())[:-5])
     with pytest.raises(InputError) as error:

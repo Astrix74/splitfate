@@ -54,7 +54,7 @@ def test_english_input_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]
     """英文调用只显示可操作的英文一句，错误既可能发生在解析参数，也可能发生在判卷。"""
     bench = HAND / "bench.toml"
     answer = tmp_path / "pred.csv"
-    answer.write_text("group,a,b\n1,0.8,0.3\n", encoding="utf-8")
+    answer.write_text("clone,a,b\n1,0.8,0.3\n", encoding="utf-8")
     bad = tmp_path / "invalid.toml"
     bad.write_bytes(b"name = \xff")
     cases = [

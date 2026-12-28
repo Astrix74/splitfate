@@ -65,5 +65,5 @@ def show(result: Result | StudyResult, lang: Language = "zh") -> None:
 def save(
     result: Result | StudyResult, folder: str | Path, html: bool = False, lang: Language = "zh"
 ) -> None:
-    """保存成绩和逐组明细，用同一套规则生成可选的网页。"""
+    """保存成绩和逐克隆明细，用同一套规则生成可选的网页。"""
     output.save(RULES, result, folder, html, lang)

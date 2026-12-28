@@ -132,7 +132,7 @@ def _conditions(page: Page, question: QuestionResult) -> None:
     dash = "-" if page.ascii else "—"
     values = {}
     for pair in pairs:
-        count = f"{pair.groups} 个" if zh else str(pair.groups)
+        count = f"{pair.clones} 个" if zh else str(pair.clones)
         value = points(pair.agreement.estimate) if pair.agreement else f"{dash} {count}"
         values[pair.first, pair.second] = values[pair.second, pair.first] = value
     page.add(
@@ -185,7 +185,7 @@ def _strata(page: Page, question: QuestionResult, names: dict[str, str], *, earl
         for layer in strata:
             if layer.column != column:
                 continue
-            row = [page.clean(layer.value), f"{layer.groups:,}"]
+            row = [page.clean(layer.value), f"{layer.clones:,}"]
             if layer.ceiling is None:
                 row.extend(["-"] * (len(names) + 1))
             else:
@@ -205,29 +205,29 @@ def _details(rules: ScoreRules, page: Page, question: QuestionResult) -> None:
         _conditions(page, question)
         return
     zh = page.zh
-    names = terminal.question(rules, page, result, study=True)
+    names = terminal.question(rules, page, result, study=True, branch=question.branch)
     _strata(page, question, names, early=True)
     if names and any(e.missed.estimate > rules.zero_tolerance for e in result.entries.values()):
         page.add(text(wording.UNEXPLAINED, zh))
     if question.variants:
         page.add()
         page.add(
-            "换一种筛法 · 全部成对组的上限"
+            "换一种筛法 · 全部成对克隆的上限"
             if zh
-            else "Alternative filters - ceiling for all paired groups",
+            else "Alternative filters - ceiling for all paired clones",
             bold=True,
         )
         for variant in question.variants:
             rule = text(wording.VARIANTS[variant.rule], zh)
-            count = f"{variant.groups} 组" if zh else f"{variant.groups} groups"
-            if not zh and variant.groups == 1:
-                count = "1 group"
+            count = f"{variant.clones} 个克隆" if zh else f"{variant.clones} clones"
+            if not zh and variant.clones == 1:
+                count = "1 clone"
             if variant.ceiling is not None:
                 ceiling = ("上限 " if zh else "ceiling ") + points(variant.ceiling.estimate)
             else:
-                ceiling = wording.missing_ceiling(variant.groups, zh)
+                ceiling = wording.missing_ceiling(variant.clones, zh)
             page.add(f"{rule}  {count}" + ("，" if zh else ", ") + ceiling)
-    controls(page, result, study=True)
+    controls(page, result)
     _strata(page, question, names, early=False)
 
 

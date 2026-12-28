@@ -12,17 +12,17 @@ from splitfate.types import Cells, Question, Study
 _FATE = Question("fate", "命运", "会变成什么？", "一起培养", (6,), "well")
 
 
-def _study(seed: int, groups: int = 120, shift: int = 0) -> Study:
+def _study(seed: int, clones: int = 120, shift: int = 0) -> Study:
     """每个克隆在第 2 天和两个孔各采两次。打散细胞后，只把第 6 天的条码错开。"""
     rng = np.random.default_rng(seed)
-    rows = rng.permutation(groups * 6)
+    rows = rng.permutation(clones * 6)
     ancestor = rows // 6
     well = np.array(["", "A", "B"])[rows % 6 // 2]
     late = well != ""
     batch = (ancestor % 2).astype(str)
     clone = ancestor.astype(str)
     clone[late] = np.roll(clone[late], shift)
-    features = rng.normal(size=(groups, 3))[ancestor] + rng.normal(0, 0.3, (len(rows), 3))
+    features = rng.normal(size=(clones, 3))[ancestor] + rng.normal(0, 0.3, (len(rows), 3))
     cells = Cells(
         rows.astype(str),
         clone,
@@ -149,9 +149,9 @@ def _truth(cells: Cells) -> tuple[float, float]:
     _, _, undecided = split_shares(branches, np.full((len(pairs), 2), 0.5))
     order = indices.argsort()
     fractions = []
-    for group in np.split(order, np.flatnonzero(np.diff(indices[order])) + 1):
-        left = ancestors[group[well[group] == 0]]
-        right = ancestors[group[well[group] == 1]]
+    for clone in np.split(order, np.flatnonzero(np.diff(indices[order])) + 1):
+        left = ancestors[clone[well[clone] == 0]]
+        right = ancestors[clone[well[clone] == 1]]
         if len(left) and len(right):
             fractions.append((left[:, None] != right).mean())
     return float(np.mean(fractions)), 1 - undecided
@@ -219,12 +219,12 @@ def test_three_branches() -> None:
     assert check.values == {"rate": 0.5, "overlap": 6, "phi": 17 / 24}
 
 
-def test_ties_and_odd_groups() -> None:
-    """每组三个细胞只凑一对。特征全相同时每一轮都平局，观察值也计入置换检验。"""
-    group = np.arange(300) // 3
+def test_ties_and_odd_clones() -> None:
+    """每个克隆三个细胞只凑一对。特征全相同时每一轮都平局，观察值也计入置换检验。"""
+    clone = np.arange(300) // 3
     cells = Cells(
         np.arange(300).astype(str),
-        group.astype(str),
+        clone.astype(str),
         np.full(300, 6.0),
         np.full(300, "a"),
         {"well": np.full(300, "A")},

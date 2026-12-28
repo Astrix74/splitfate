@@ -33,13 +33,13 @@ def test_view_modes(
     page = out / "report.html"
     assert main(["run", str(HAND / "bench.toml"), "--out", str(out), "--view", view]) == 0
     output = capsys.readouterr().out
-    assert (out / "result.json").is_file() and (out / "groups.csv").is_file()
+    assert (out / "result.json").is_file() and (out / "clones.csv").is_file()
     assert page.is_file() == ("report.html" in output) == (view != "terminal")
     if view == "web":
         assert output.splitlines() == [str(page)]
         render.assert_not_called()
     else:
-        assert "Scores" in output and "groups.csv" in output
+        assert "Scores" in output and "clones.csv" in output
     if tty and view != "terminal":
         browser.assert_called_once_with(page.resolve().as_uri())
     else:

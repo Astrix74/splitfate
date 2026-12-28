@@ -17,21 +17,21 @@ def _text(value: object) -> str:
     return value.decode("utf-8") if isinstance(value, bytes) else str(value)
 
 
-def _child(group: Any, key: str) -> Any:
+def _child(clone: Any, key: str) -> Any:
     """每次只开一级硬链接。整段路径交给 HDF5 会在检查前跟随中途的链接。"""
     if not key or key in (".", "..") or "/" in key or "\0" in key:
         raise ValueError
-    link = group.get(key, getlink=True)
+    link = clone.get(key, getlink=True)
     if link is None:
         raise KeyError(key)
     if isinstance(link, h5py.HardLink):
-        item = group[key]
+        item = clone[key]
         if isinstance(item, h5py.Group) or (
             isinstance(item, h5py.Dataset) and not item.is_virtual and not item.external
         ):
             return item
-    name = Path(group.file.filename).name
-    location = f"{name} {group.name.rstrip('/')}/{key}"
+    name = Path(clone.file.filename).name
+    location = f"{name} {clone.name.rstrip('/')}/{key}"
     raise InputError(
         f"{location} 不安全，请把数据保存在文件内，去掉外部链接、软链接、外部存储和虚拟数据集。",
         f"Store {location} in the file itself. Remove external links, soft links, external storage and virtual datasets.",
@@ -155,22 +155,22 @@ class Annotations:
 
     def embeddings(self) -> dict[str, tuple[int, int]]:
         """只查看稠密数值矩阵的维度，稀疏矩阵和数据框不能直接当特征。"""
-        group = self._coordinates()
-        if group is None:
+        clone = self._coordinates()
+        if clone is None:
             return {}
-        return {key: node.shape for key in group if _dense(node := _child(group, key))}
+        return {key: node.shape for key in clone if _dense(node := _child(clone, key))}
 
     def features(self, name: str) -> Array:
         """读取一份二维坐标。保留原行序，交给谱系表统一检查行数和有限值。"""
-        group = self._coordinates()
+        clone = self._coordinates()
         where = f"{self.name} obsm"
-        if group is None or name not in tuple(group):
+        if clone is None or name not in tuple(clone):
             choices = ", ".join(self.embeddings())
             raise InputError(
                 f"{where} 找不到 {name}，请核对可用坐标：{choices or '无'}。",
                 f"Unknown key {name} in {where}. Check available coordinates: {choices or 'none'}.",
             )
-        node = _child(group, name)
+        node = _child(clone, name)
         if not _dense(node):
             raise InputError(
                 f"{where}/{name} 不能用作特征，请提供稠密二维数值数组，不能使用稀疏矩阵或数据框。",

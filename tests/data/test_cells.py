@@ -78,11 +78,11 @@ repeats = 2
         3,
         2,
     )
-    np.testing.assert_array_equal(bench.outcomes["group"], ["01", "01", "01", "1", "1"])
+    np.testing.assert_array_equal(bench.outcomes["clone"], ["01", "01", "01", "1", "1"])
     np.testing.assert_array_equal(bench.outcomes["branch"], ["a", "a", "b", "a", "b"])
     np.testing.assert_array_equal(bench.outcomes["outcome"], ["B", "A", "A", "B", "A"])
     np.testing.assert_array_equal(start_cells(study, first), [0, 1, 3, 11])
-    np.testing.assert_array_equal(bench.observations["group"], ["01", "1", "3", "01"])
+    np.testing.assert_array_equal(bench.observations["clone"], ["01", "1", "3", "01"])
     np.testing.assert_array_equal(bench.observations["x1"], [0, 2, 6, 22])
     second = make_bench(study, numeric)
     assert second.observations is None and second.unit == "小时"

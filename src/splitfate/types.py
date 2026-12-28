@@ -7,7 +7,7 @@ from typing import Any, Literal, Protocol
 
 from numpy.typing import NDArray
 
-# 同一个接口会传递概率、组下标和掩码，具体形状和元素类型由各字段约定。
+# 同一个接口会传递概率、克隆下标和掩码，具体形状和元素类型由各字段约定。
 type Array = NDArray[Any]
 type Coordinates = Literal["unbarcoded", "early", "all", "fixed"]
 type Language = Literal["zh", "en"]
@@ -15,7 +15,7 @@ type Source = Literal["builtin", "model", "predictions", "walk", "fates"]
 # 顺序与 docs/specs/grading.md 一致。判卷只选一次结论，终端和网页按语言取对应的文字。
 type Conclusion = Literal["above_ceiling", "no_evidence", "room_to_improve", "near_ceiling"]
 type WarningCode = Literal[
-    "few_groups",
+    "few_clones",
     "rare_outcomes",
     "weighted",
     "few_replicates",
@@ -24,7 +24,7 @@ type WarningCode = Literal[
     "coordinate_leakage",
     "branch_order_unchecked",
     "branch_order_suspect",
-    "dominant_group",
+    "dominant_clone",
     "numeric_classes",
 ]
 # 体检的三个项目依次核对克隆编号是否对错行、个别文库是否异常、条码是否撞车。
@@ -69,22 +69,22 @@ class Bench:
 
 @dataclass(frozen=True)
 class Exam:
-    """检查完毕、可以直接判卷的数据。所有类别列和组行分别对齐 classes 和 groups。"""
+    """检查完毕、可以直接判卷的数据。所有类别列和克隆行分别对齐 classes 和 clones。"""
 
     classes: tuple[str, ...]  # 数值题为空，分支、记录和预测数组都没有类别这一维
-    groups: tuple[str, ...]  # 有结局的全部组，按编号排序
-    branches: tuple[Array, ...]  # 每组一个 [分支数, 类别数] 的比例数组，或一维的分支平均
+    clones: tuple[str, ...]  # 有结局的全部克隆，按编号排序
+    branches: tuple[Array, ...]  # 每个克隆一个 [分支数, 类别数] 的比例数组，或一维的分支平均
     records: tuple[Array, ...] | None  # 同形的计数数组，只要有非单位权重就为 None
     spreads: tuple[Array, ...] | None  # 数值题各分支的加权总体方差，类别题为 None
-    branch_names: tuple[tuple[str, ...], ...]  # 与各组分支逐行对应
-    rows: Array  # 每条观测在 groups 中的整数下标，从 0 开始
+    branch_names: tuple[tuple[str, ...], ...]  # 与各克隆分支逐行对应
+    rows: Array  # 每条观测在 clones 中的整数下标，从 0 开始
     features: Array  # [观测数, 特征数]，无观测表时为 [0, 0]
-    predictions: Mapping[str, Array]  # 逐组预测，评估组以外为 NaN
-    graded: Array  # [组数] 的布尔掩码
-    # 这些组在读表时已被滤掉，判卷时不能再从数组推回数量。
+    predictions: Mapping[str, Array]  # 逐克隆预测，评估克隆以外为 NaN
+    graded: Array  # [克隆数] 的布尔掩码
+    # 这些克隆在读表时已被滤掉，判卷时不能再从数组推回数量。
     unmatched_observations: int = 0
     ignored_predictions: Mapping[str, int] = field(default_factory=dict)
-    # 读表时留下两类不匹配的组号供 check 定位，成绩单仍只记录数量。
+    # 读表时留下两类不匹配的克隆编号供 check 定位，成绩单仍只记录数量。
     unobserved_pair_examples: tuple[str, ...] = ()
     unmatched_observation_examples: tuple[str, ...] = ()
 
@@ -93,7 +93,7 @@ class Model(Protocol):
     """每折只接触该折的训练样本，预测时按观测行返回各类概率或一个数。"""
 
     def fit(self, X: Array, Y: Array, weight: Array, /) -> object:
-        """用特征、组均值和每条观测的权重训练，调用方忽略返回值。"""
+        """用特征、克隆均值和每条观测的权重训练，调用方忽略返回值。"""
         ...
 
     def predict(self, X: Array, /) -> Array:
@@ -106,7 +106,7 @@ type ModelFactory = Callable[[], Model]
 
 @dataclass(frozen=True)
 class Interval:
-    """报告一个估计值、按组抽样的 95% 区间和同批抽样的标准误。"""
+    """报告一个估计值、按克隆抽样的 95% 区间和同批抽样的标准误。"""
 
     estimate: float
     low: float
@@ -116,13 +116,13 @@ class Interval:
 
 @dataclass(frozen=True)
 class Scores:
-    """同批评估组上，一份答卷的判卷结果。与基准的差按每次抽样配对计算。"""
+    """同批评估克隆上，一份答卷的判卷结果。与基准的差按每次抽样配对计算。"""
 
     score: Interval
     missed: Interval
     versus_baseline: Interval
     versus_walk: Interval | None  # 与校准后的随机游走配对比较，没有这份答卷时留空
-    accuracy: float | None  # 类别题中取预测概率最大那一类的实际占比，再对组平均
+    accuracy: float | None  # 类别题中取预测概率最大那一类的实际占比，再对克隆平均
     typical_error: float | None  # 数值题中以原单位表示的均方根误差
 
 
@@ -136,31 +136,31 @@ class TypicalErrors:
 
 @dataclass(frozen=True)
 class Grade:
-    """一次配对抽样得到的公共指标和各份成绩，保留逐组数据供组装成绩单。"""
+    """一次配对抽样得到的公共指标和各份成绩，保留逐克隆数据供组装成绩单。"""
 
     ceiling: Interval
     undecided: Interval
     entries: Mapping[str, Scores]  # 第一份为基准，没有答卷时为空
     typical_errors: TypicalErrors | None
-    agreements: Array  # 每组的分支一致率，数值题为 1 − 同组差异 / 总变异
-    clues: Mapping[str, Array]  # 每份答卷一组线索分数，越高越值得检查该组
+    agreements: Array  # 每个克隆的分支一致率，数值题为 1 − 同一克隆差异 / 总变异
+    clues: Mapping[str, Array]  # 每份答卷的线索分数，越高越值得检查该克隆
 
 
 @dataclass(frozen=True)
 class UndecidedParts:
-    """在各分支都有多条记录的成对组上，区分分支内混合和分支间差异。"""
+    """在各分支都有多条记录的成对克隆上，区分分支内混合和分支间差异。"""
 
-    groups: int
+    clones: int
     within: Interval
     between: Interval
 
 
 @dataclass(frozen=True)
 class LearningPoint:
-    """学习曲线上的一档，组数取各折实际参与训练的组数的平均值。"""
+    """学习曲线上的一档，克隆数取各折实际参与训练的克隆数的平均值。"""
 
     fraction: float
-    groups: float
+    clones: float
     score: Interval
 
 
@@ -183,22 +183,22 @@ class Entry(Scores):
 
 @dataclass(frozen=True)
 class Counts:
-    """记录本题的各类组数，包括读表时忽略的组。"""
+    """记录本题的各类克隆数，包括读表时忽略的克隆。"""
 
     graded: int
     training: int
-    pairs: int  # 全部成对组，包括没有观测的组
-    single: int  # 只有一个分支的组
-    unobserved_pairs: int  # 有观测表时，成对组中缺少观测的组
+    pairs: int  # 全部成对克隆，包括没有观测的克隆
+    single: int  # 只有一个分支的克隆
+    unobserved_pairs: int  # 有观测表时，成对克隆中缺少观测的克隆
     unmatched_observations: int
     ignored_predictions: Mapping[str, int]
 
 
 @dataclass(frozen=True)
-class GroupResult:
-    """一个评估组的明细，供网页挑选线索和导出逐组表。类别题按 classes 排列，数值题每个元组只有一个数。"""
+class CloneResult:
+    """一个评估克隆的明细，供网页挑选线索和导出逐克隆表。类别题按 classes 排列，数值题每个元组只有一个数。"""
 
-    group: str
+    clone: str
     branches: Mapping[str, tuple[float, ...]]  # 分支名到结局比例或分支平均
     agreement: float
     forecasts: Mapping[str, tuple[float, ...]]  # 答卷名到预测
@@ -244,7 +244,7 @@ class InputFile:
 
 @dataclass(frozen=True)
 class Result:
-    """一次判卷的全部成绩和复现信息。逐组明细另存。"""
+    """一次判卷的全部成绩和复现信息。逐克隆明细另存。"""
 
     software: Mapping[str, str]
     bench: BenchInfo
@@ -256,15 +256,15 @@ class Result:
     undecided: Interval
     undecided_parts: UndecidedParts | None
     all_pairs_ceiling: Interval
-    by_class: tuple["ClassShare", ...]  # 评估组上的逐类上限和成绩
-    all_pairs_by_class: tuple["ClassShare", ...]  # 全部成对组上的逐类上限
-    rare_classes: tuple[str, ...]  # 出现在不足 20 个评估组中的类别
+    by_class: tuple["ClassShare", ...]  # 评估克隆上的逐类上限和成绩
+    all_pairs_by_class: tuple["ClassShare", ...]  # 全部成对克隆上的逐类上限
+    rare_classes: tuple[str, ...]  # 出现在不足 20 个评估克隆中的类别
     adjusted: Interval | None  # 扣除环境差异后的参考上限，不参与计分
-    shuffled: "Shuffled | None"  # 在每个分支名内打乱组号的对照
+    shuffled: "Shuffled | None"  # 在每个分支名内打乱克隆的对照
     typical_errors: TypicalErrors | None
     entries: Mapping[str, Entry]
     warnings: tuple[WarningCode, ...]
-    groups: tuple[GroupResult, ...]
+    clones: tuple[CloneResult, ...]
     schema_version: Literal[3] = 3
 
 
@@ -335,7 +335,7 @@ class ClassShare:
     """一种类型的上限和各份答卷的得分，见 docs/specs/scoring.md。"""
 
     name: str
-    groups: int  # 出现过这一类的组数
+    clones: int  # 出现过这一类的克隆数
     share: float  # 占总变异的份额
     ceiling: Interval
     scores: Mapping[str, Interval]  # 只算上限时为空
@@ -352,11 +352,11 @@ class Shuffled:
 
 @dataclass(frozen=True)
 class Stratum:
-    """一层克隆的上限和得分，不足 20 组时 ceiling 为 None。"""
+    """一层克隆的上限和得分，不足 20 个克隆时 ceiling 为 None。"""
 
     column: str
     value: str
-    groups: int
+    clones: int
     ceiling: Interval | None
     scores: Mapping[str, Interval]
 
@@ -366,7 +366,7 @@ class Variant:
     """换一种筛法后的上限，用来看结论是否依赖怎样选细胞。"""
 
     rule: VariantRule
-    groups: int
+    clones: int
     ceiling: Interval | None
 
 
@@ -376,7 +376,7 @@ class ConditionPair:
 
     first: str
     second: str
-    groups: int
+    clones: int
     agreement: Interval | None
 
 
@@ -390,7 +390,7 @@ class QuestionResult:
     strata: tuple[Stratum, ...] = ()
     variants: tuple[Variant, ...] = ()
     conditions: tuple[ConditionPair, ...] = ()
-    branch: str | None = None  # 给网页的分支值补上原列名，不改变逐组表或汇总格式。
+    branch: str | None = None  # 为成绩单提供分支名称，不改变逐克隆表或汇总格式。
 
 
 @dataclass(frozen=True)
@@ -426,7 +426,7 @@ def day_label(value: float) -> str:
 
 @dataclass(frozen=True)
 class ScoreRules:
-    """判卷与成绩单共用同一组判零和稀少类别规则，展示时不再另定阈值。"""
+    """判卷与成绩单共用同一套判零和稀少类别规则，展示时不再另定阈值。"""
 
     zero_tolerance: float
     sparse_outcomes: Callable[[int, int], bool]

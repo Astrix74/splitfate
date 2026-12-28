@@ -26,12 +26,12 @@ def test_main_numbers_and_reproduction() -> None:
         settings={**r.settings, "seed": 123, "draws": 5000},
     )
     page = render(RULES, r, "zh", 80, False)
-    assert "60 个起点，每个起点 2 份结局，共 120 份" in page and r.bench.shared in page
+    assert "60 个克隆，每个克隆 2 个分支，共 120 份结局" in page and r.bench.shared in page
     assert "40.6" in page and "[20.0, 59.1]" in page
     a, b, c = score_bars(page)
     assert "logistic" in a and "20.8" in a and "[14.6, 25.0]" in a and a.endswith("19.8")
     assert "forest" in b and "32.7" in b and b.endswith("7.9")
-    assert "跟着试抽猜" in c and "35.7" in c and c.endswith("4.9")
+    assert "按荧光预测" in c and "35.7" in c and c.endswith("4.9")
     assert "起点决定不了 59.4" in page and "分支内混合 39.6" in page and "分支间差异 19.8" in page
     assert "4.2  [3.1, 5.4]" in page and "提醒" not in page
     assert "splitfate 1.2.3  种子 123  抽样 5000 次" in page.splitlines()[-1]
@@ -68,13 +68,13 @@ def test_scores_on_both_sides_of_scale() -> None:
 
 
 def test_ceiling_only_and_unequal_branches() -> None:
-    """一组有三份结局时总数随之改变，没有答卷不能推荐模型或打印空表。"""
+    """一个克隆有三份结局时总数随之改变，没有答卷不能推荐模型或打印空表。"""
     p = single_result()
-    g = p.groups[0]
-    groups = (replace(g, branches={**g.branches, "C": (1.0, 0.0)}), *p.groups[1:])
-    p = replace(p, entries={}, groups=groups, warnings=("weighted",), undecided_parts=None)
+    g = p.clones[0]
+    clones = (replace(g, branches={**g.branches, "C": (1.0, 0.0)}), *p.clones[1:])
+    p = replace(p, entries={}, clones=clones, warnings=("weighted",), undecided_parts=None)
     page = render(RULES, p, "zh", 80, False)
-    assert "2-3 份结局，共 121 份" in page
+    assert "2-3 个分支，共 121 份结局" in page
     assert "起点上限" in page and "没有提交答卷" in page and "权重" in page
     assert not score_bars(page) and "训练量" not in page and "分支内混合" not in page
 
@@ -84,7 +84,7 @@ def test_wording_agrees_with_web(lang: Language) -> None:
     """两种排版逐条核对结论、警告和学习涨幅，换行和 HTML 标记以外不得改写。"""
     a = single_result()
     codes: tuple[WarningCode, ...] = (
-        "few_groups",
+        "few_clones",
         "weighted",
         "few_replicates",
         "branch_order_unchecked",
@@ -145,7 +145,7 @@ def test_score_guide_and_negative_between(lang: Language) -> None:
 def test_uncertainty_when_start_determines_everything(lang: Language, definition: str) -> None:
     """上限是满分时仍可解释“起点决定不了”的含义，不能断言一定存在这种差异。"""
     bench = load_bench(Path(__file__).parents[1] / "data/hand/bench.toml")
-    outcomes = {"group": list("aabb"), "branch": list("1212"), "outcome": list("xxyy")}
+    outcomes = {"clone": list("aabb"), "branch": list("1212"), "outcome": list("xxyy")}
     result = run(replace(bench, outcomes=outcomes))
     assert result.ceiling.estimate == 1
     assert definition in report.render(RULES, result, lang)
@@ -155,8 +155,8 @@ def test_uncertainty_when_start_determines_everything(lang: Language, definition
 @pytest.mark.parametrize(
     ("lang", "detail"), [("zh", "不必与上面的总数相等"), ("en", "may differ from the total above")]
 )
-def test_breakdown_explains_different_groups(lang: Language, detail: str) -> None:
-    """拆分会另外筛选有重复记录的组，不能要求它们的和等于主表总分。"""
+def test_breakdown_explains_different_clones(lang: Language, detail: str) -> None:
+    """拆分会另外筛选有重复记录的克隆，不能要求它们的和等于主表总分。"""
     page = render(RULES, single_result(), lang, 80, False)
     assert "".join(detail.split()) in "".join(page.split())
 
@@ -166,15 +166,16 @@ def test_breakdown_explains_different_groups(lang: Language, detail: str) -> Non
 )
 def test_zero_tolerance_in_notes(value: float, negative: bool) -> None:
     """终端和网页只为超出判词容差的负上限解释原因，零附近不提示截断或零线。"""
-    r = single_result()
-    p = r
+    result = single_result()
     zero = Interval(0, 0, 0, 0)
     limit = Interval(value, value, value, 0)
-    entry = replace(p.entries["forest"], score=zero, missed=limit, conclusion="no_evidence")
-    p = replace(
-        p, ceiling=limit, entries={"forest": entry}, undecided=replace(zero, estimate=1 - value)
+    entry = replace(result.entries["forest"], score=zero, missed=limit, conclusion="no_evidence")
+    result = replace(
+        result,
+        ceiling=limit,
+        entries={"forest": entry},
+        undecided=replace(zero, estimate=1 - value),
     )
-    result = p
     page = render(RULES, result, "zh", 80, False)
     web = report.render(RULES, result, "zh")
     assert ("图形只画" in page) == negative
@@ -187,13 +188,12 @@ def test_zero_tolerance_in_notes(value: float, negative: bool) -> None:
 @pytest.mark.parametrize(("lang", "note"), [("zh", "未核验"), ("en", "unverified")])
 def test_one_prediction_source_line(lang: Language, note: str) -> None:
     """多份外来答卷共用一行来源说明，只交模型时这一行消失。"""
-    r = negative_result()
+    result = negative_result()
     for external in (True, False):
-        p = r
-        entries = {"forest": p.entries["forest"]}
+        entries = {"forest": result.entries["forest"]}
         if external:
-            entries.update(dict.fromkeys(["trial", "other"], p.entries["跟着试抽猜"]))
-        text = render(RULES, replace(p, entries=entries), lang, 60, False)
+            entries.update(dict.fromkeys(["trial", "other"], result.entries["按荧光预测"]))
+        text = render(RULES, replace(result, entries=entries), lang, 60, False)
         lines = [line for line in text.splitlines() if note in line]
         assert len(lines) == int(external)
         if external:
@@ -251,12 +251,11 @@ def test_bench_controls_and_tracks() -> None:
     ordinary = single_result()
     page = render(RULES, ordinary, "zh", 80, False)
     assert "克隆编号相同的细胞来自同一祖先" in page and "只学早期细胞" not in page
-    assert page.index("█") < page.index("每种类型") < page.index("打乱组号")
+    assert page.index("█") < page.index("每种类型") < page.index("打乱克隆")
     assert "扣除环境差异后的上限" in page and "0.50%" in page
     result = study_result().questions[0].result
-    point = result
-    entries = {**point.entries, "提交方法": replace(point.entries["walk"], source="fates")}
-    page = render(RULES, replace(point, entries=entries), "zh", 80, False)
+    entries = {**result.entries, "提交方法": replace(result.entries["walk"], source="fates")}
+    page = render(RULES, replace(result, entries=entries), "zh", 80, False)
     assert (
         page.index("只学早期细胞")
         < page.index("logistic")

@@ -44,7 +44,7 @@ uv run splitfate check data/study.toml
 uv run splitfate run data/study.toml --view both --out out/culture
 ```
 
-研究汇总保存在 `study.json`。预测题的逐克隆结果在 `groups-<key>.csv`，加 `--view web` 或 `--view both` 会把所有题的成绩和条件对照写进同一份离线网页 `report.html`，打开后按 `P` 即可演示。多道题中只算一道时用 `--question` 选取它的 `key`。提交预测表、逐细胞命运表或导出分组时一次只选一道题。
+研究汇总保存在 `study.json`。预测题的逐克隆结果在 `clones-<key>.csv`，加 `--view web` 或 `--view both` 会把所有题的成绩和条件对照写进同一份离线网页 `report.html`，打开后按 `P` 即可演示。多道题中只算一道时用 `--question` 选取它的 `key`。提交预测表、逐细胞命运表或导出分组时一次只选一道题。
 
 ## 两张通用表
 
@@ -52,10 +52,10 @@ uv run splitfate run data/study.toml --view both --out out/culture
 
 | 文件 | 列和内容 |
 |---|---|
-| [结局表](../../benches/quickstart/outcomes.csv) | 每行一条记录。`group` 是克隆，`branch` 是孔。类别填 `outcome`，数值填 `value`，二选一。可用 `weight` 指定权重 |
-| [观测表](../../benches/quickstart/observations.csv) | 每行一个早期细胞。`group` 以外的列全部作为数值特征交给模型。省去 `observations` 仍可估上限和评外部预测表 |
+| [结局表](../../benches/quickstart/outcomes.csv) | 每行一条记录。`clone` 是克隆，`branch` 是孔。类别填 `outcome`，数值填 `value`，二选一。可用 `weight` 指定权重 |
+| [观测表](../../benches/quickstart/observations.csv) | 每行一个早期细胞。`clone` 以外的列全部作为数值特征交给模型。省去 `observations` 仍可估上限和评外部预测表 |
 
-同一分支有多条记录时，类别题计算各类比例，数值题计算均值和方差。若要分别比较不同采样日，请每天各出一道题。结局、观测、预测表都不能带 `time` 列。单题输出为 `result.json`、`groups.csv` 和可选的 `report.html`。完整字段见[通用表规格](../specs/bench.md)。
+同一分支有多条记录时，类别题计算各类比例，数值题计算均值和方差。若要分别比较不同采样日，请每天各出一道题。结局、观测、预测表都不能带 `time` 列。单题输出为 `result.json`、`clones.csv` 和可选的 `report.html`。完整字段见[通用表规格](../specs/bench.md)。
 
 ## 已有 AnnData 对象
 

@@ -31,7 +31,7 @@ class _OfflinePage(HTMLParser):
 
 
 def test_all_input_surfaces_are_plain_text() -> None:
-    """把标签放入试题、答卷、组、分支、类别、文件和复现设置，确保没有请求入口。"""
+    """把标签放入试题、答卷、克隆、分支、类别、文件和复现设置，确保没有请求入口。"""
     result = negative_result()
     payload = '<img src=x onerror="1"> & \''
     bench = replace(
@@ -43,23 +43,19 @@ def test_all_input_surfaces_are_plain_text() -> None:
         license="license" + payload,
     )
     name = "answer" + payload
-    p = result
     g = replace(
-        p.groups[0],
-        group="group" + payload,
+        result.clones[0],
+        clone="clone" + payload,
         branches={"branch" + payload: (0.75, 0.25)},
         forecasts={name: (0.5, 0.5)},
         clues={name: 1.0},
     )
     result = replace(
-        p,
-        groups=(g,),
-        classes=("class" + payload, "red"),
-        entries={name: p.entries["logistic"]},
-        counts=replace(p.counts, ignored_predictions={"ignored" + payload: 3}),
-    )
-    result = replace(
         result,
+        clones=(g,),
+        classes=("class" + payload, "red"),
+        entries={name: result.entries["logistic"]},
+        counts=replace(result.counts, ignored_predictions={"ignored" + payload: 3}),
         bench=bench,
         inputs=(InputFile("file" + payload, "hash" + payload, 1),),
         settings={"setting" + payload: "value" + payload},
@@ -76,7 +72,7 @@ def test_all_input_surfaces_are_plain_text() -> None:
         "source",
         "license",
         "answer",
-        "group",
+        "clone",
         "branch",
         "class",
         "file",
@@ -101,7 +97,7 @@ def test_study_sections(lang: Language) -> None:
     assert "-14.8 <small>[-22.0, -8.0]" in page
     assert page.count(">参照<" if lang == "zh" else ">reference<") == 2
     assert ("条码撞车 · 成熟类型" if lang == "zh" else "Barcode collisions · 成熟类型") in page
-    assert ("不足 20 组，未计算" if lang == "zh" else "fewer than 20 groups") in page
+    assert ("不足 20 个克隆，未计算" if lang == "zh" else "fewer than 20 clones") in page
     assert re.findall(r'<div class="entry" data-entry="([^"]+)"', page) == [
         "logistic",
         "forest",

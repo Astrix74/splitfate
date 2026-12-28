@@ -23,23 +23,23 @@ def show_conclusions(page: Page, point: Result, names: dict[str, str]) -> None:
 
 
 def show_breakdown(rules: ScoreRules, page: Page, point: Result) -> None:
-    """列出可用的拆分和参与拆分的样本数，解释它们与整批评估组的差别。"""
+    """列出可用的拆分和参与拆分的样本数，解释它们与整批评估克隆的差别。"""
     zh = page.zh
     if split := point.undecided_parts:
         page.add()
         page.add("起点决定不了的部分" if zh else "Sources of uncertainty", bold=True)
         page.add(
-            "从同一起点重复一次，就是一个分支。拆分按每个分支都有重复记录的组另算，两项之和不必与上面的总数相等。"
+            "同一克隆在不同孔、培养或小鼠中的后代分别构成一个分支。拆分按每个分支都有重复记录的克隆另算，两项之和不必与上面的总数相等。"
             if zh
-            else "Each repeat from one start is a separate branch. This breakdown uses only groups with repeated records in every branch, so the sum may differ from the total above.",
+            else "Each repeat from one clone is a separate branch. This breakdown uses only clones with repeated records in every branch, so the sum may differ from the total above.",
             indent=2,
         )
         a, b = wording.points(split.within.estimate), wording.points(split.between.estimate)
         page.add(
             (
-                f"{split.groups} 个起点  分支内混合 {a}  分支间差异 {b}"
+                f"{split.clones} 个克隆  分支内混合 {a}  分支间差异 {b}"
                 if zh
-                else f"{split.groups} starts  Within branches {a}  Between {b}"
+                else f"{split.clones} clones  Within branches {a}  Between {b}"
             ),
             indent=2,
         )
@@ -75,7 +75,7 @@ def show_gains(page: Page, point: Result, names: dict[str, str]) -> None:
 
 
 def show_comparison(page: Page, point: Result, names: dict[str, str]) -> None:
-    """同一批组上与两个参照分别作差，区间沿用判卷时的配对抽样结果。"""
+    """同一批克隆上与两个参照分别作差，区间沿用判卷时的配对抽样结果。"""
     if not any(e.versus_walk is not None for e in point.entries.values()):
         return
     page.add()
@@ -135,12 +135,12 @@ def show_classes(rules: ScoreRules, page: Page, point: Result, names: dict[str, 
         page.add(wording.class_share(bool(point.rare_classes), zh))
         page.table(headers, rows)
     warning = wording.class_warning(
-        rules, ((page.clean(c.name), c.groups) for c in point.by_class), point.counts.graded, zh
+        rules, ((page.clean(c.name), c.clones) for c in point.by_class), point.counts.graded, zh
     )
     if warning:
         page.add(warning)
     if point.rare_classes:
-        label = "不足 20 组的类型" if zh else "Classes in fewer than 20 groups"
+        label = "不足 20 个克隆的类型" if zh else "Classes in fewer than 20 clones"
         page.items(
             label + "  ",
             map(page.clean, point.rare_classes),
@@ -148,7 +148,7 @@ def show_classes(rules: ScoreRules, page: Page, point: Result, names: dict[str, 
         )
 
 
-def controls(page: Page, point: Result, *, study: bool) -> None:
+def controls(page: Page, point: Result) -> None:
     """只在做了对照时列出参照数字，明确打乱的是对应关系，得分仍用原始上限。"""
     zh = page.zh
     if not (point.shuffled or point.adjusted or point.counts.unobserved_pairs):
@@ -156,7 +156,7 @@ def controls(page: Page, point: Result, *, study: bool) -> None:
     page.add()
     if point.counts.unobserved_pairs:
         pairs = point.counts.pairs
-        label = f"全部 {pairs} 个成对组的上限" if zh else f"Ceiling for all {pairs} paired groups"
+        label = f"全部 {pairs} 个成对克隆的上限" if zh else f"Ceiling for all {pairs} paired clones"
         page.add(
             f"{label}  {wording.points(point.all_pairs_ceiling.estimate)}  {span(point.all_pairs_ceiling.low, point.all_pairs_ceiling.high)}"
         )
@@ -167,9 +167,7 @@ def controls(page: Page, point: Result, *, study: bool) -> None:
             f"{label}  {wording.points(adjusted.estimate)}  {span(adjusted.low, adjusted.high)}  {ref}"
         )
     if shuffled := point.shuffled:
-        label = "打乱克隆" if study else "打乱组号"
-        if not zh:
-            label = "Shuffle clones" if study else "Shuffle groups"
+        label = "打乱克隆" if zh else "Shuffle clones"
         count = page.clean(point.settings["shuffles"]) if "shuffles" in point.settings else ""
         if count:
             label += f" {count} 次" if zh else f" {count} times"

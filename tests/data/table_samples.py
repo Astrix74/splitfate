@@ -16,7 +16,7 @@ from tests.data.paths import HAND
 type TableColumns = dict[str, Sequence[object]]
 
 BENCH_CONFIG = (HAND / "bench.toml").read_text(encoding="utf-8")
-OUTCOME_HEADER = "group,branch,outcome\n"
+OUTCOME_HEADER = "clone,branch,outcome\n"
 PAIRED_ROWS = "01,A,a\n01,B,a\n1,A,b\n1,B,b\n"
 
 
@@ -41,9 +41,9 @@ def check_error(error: pytest.ExceptionInfo[InputError], *parts: str) -> None:
 
 
 def compare_exams(actual: Exam, expected: Exam) -> None:
-    """逐项比较两份试卷，包括变长的分支数组以及评估组以外的空预测。"""
-    assert (actual.groups, actual.classes) == (
-        expected.groups,
+    """逐项比较两份试卷，包括变长的分支数组以及评估克隆以外的空预测。"""
+    assert (actual.clones, actual.classes) == (
+        expected.clones,
         expected.classes,
     )
     assert actual.branch_names == expected.branch_names

@@ -113,28 +113,32 @@ def test_shared_ruler(value: float, top: float) -> None:
 
 
 def test_branch_labels() -> None:
-    """谱系题显示原列名和值，独立试题给数字加上分支说明，列名按纯文本处理。"""
+    """谱系题按实验显示分支名称和值，独立试题给数字加上分支说明，列名按纯文本处理。"""
     point = single_result()
-    pair = replace(point.groups[0], branches={"1": (1.0, 0.0), "2": (0.0, 1.0)})
-    point = replace(point, groups=(pair,))
+    pair = replace(point.clones[0], branches={"1": (1.0, 0.0), "2": (0.0, 1.0)})
+    point = replace(point, clones=(pair,))
     for zh, label in [(True, "分支"), (False, "Branch")]:
         assert f"<span>{label} 1</span><span>{label} 2</span>" in outcomes(point, zh)
-        assert "<span>well 1</span><span>well 2</span>" in outcomes(point, zh, branch="well")
+        for field, name in [("well", "孔"), ("culture", "培养"), ("mouse", "小鼠")]:
+            unit = name if zh else field.title()
+            assert f"<span>{unit} 1</span><span>{unit} 2</span>" in outcomes(
+                point, zh, branch=field
+            )
         assert "&lt;x&gt; 1" in outcomes(point, zh, branch="<x>")
 
 
 def test_outcome_sample_and_order() -> None:
-    """超过四百组时保留一致程度最高与最低的行，数值题用点和线代替比例。"""
+    """超过四百克隆时保留一致程度最高与最低的行，数值题用点和线代替比例。"""
     point = single_result()
-    groups = tuple(replace(point.groups[0], group=f"g<{i}", agreement=i / 800) for i in range(801))
-    chart = ET.fromstring(outcomes(replace(point, groups=groups), True))
+    clones = tuple(replace(point.clones[0], clone=f"g<{i}", agreement=i / 800) for i in range(801))
+    chart = ET.fromstring(outcomes(replace(point, clones=clones), True))
     rows = chart.findall(".//svg[@class='samples']/svg")
-    assert len(rows) == 400 and "400 组" in chart.findtext("p")
+    assert len(rows) == 400 and "400 个克隆" in chart.findtext("p")
     assert rows[0].get("data-tip").startswith("g<800 ") and rows[-1].get("data-tip").startswith(
         "g<0 "
     )
     assert sum(row.get("tabindex") == "0" for row in rows) == 1
-    numeric = replace(groups[0], branches={"A": (-2.0,), "B": (12.0,)})
-    dots = ET.fromstring(outcomes(replace(point, classes=(), groups=(numeric,)), False))
+    numeric = replace(clones[0], branches={"A": (-2.0,), "B": (12.0,)})
+    dots = ET.fromstring(outcomes(replace(point, classes=(), clones=(numeric,)), False))
     assert len(dots.findall(".//circle")) == 2 and dots.find(".//line") is not None
     assert "A · -2.0 / B · 12.0" in dots.findtext(".//title")

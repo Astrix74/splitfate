@@ -26,7 +26,7 @@ def _answer(point: Result, zh: bool) -> str:
     """先用一句话解释最高分意味着什么，暂不引入读者还没见过的术语。"""
     if not point.entries:
         return (
-            f"起点上限估计为 {points(point.ceiling.estimate)} 分。这次没有答卷，只看同一起点的重复结局有多一致。"
+            f"起点上限估计为 {points(point.ceiling.estimate)} 分。这次没有答卷，只看同一克隆的重复结局有多一致。"
             if zh
             else f"The estimated ceiling is {points(point.ceiling.estimate)}. No predictions were submitted."
         )
@@ -40,14 +40,10 @@ def _answer(point: Result, zh: bool) -> str:
 
 
 def _ceiling(point: Result, zh: bool) -> str:
-    """把共用条件紧挨上限放置，区分主结果与包含缺观测组的补充估计。"""
+    """把共用条件紧挨上限放置，区分主结果与包含缺观测克隆的补充估计。"""
     n = point.counts
     heading = "起点上限" if zh else "Ceiling"
-    label = (
-        f"每个起点算一组，共评估 {n.graded} 组"
-        if zh
-        else f"{n.graded} groups scored, one per starting point"
-    )
+    label = f"共评估 {n.graded} 个克隆" if zh else f"{n.graded} clones scored"
     shared = "共同条件" if zh else "Shared conditions"
     best = ""
     if point.entries:
@@ -57,10 +53,10 @@ def _ceiling(point: Result, zh: bool) -> str:
             f'<div class="best"><b>{top}'
             f"</b><strong>{points(score.estimate)}</strong><small>{span(score.low, score.high)}</small></div>"
         )
-    # 两批组相同时，补充结果只放在页尾的明细里，避免读者把相同的数字当成两种上限。
+    # 两批克隆相同时，补充结果只放在页尾的明细里，避免读者把相同的数字当成两种上限。
     pairs = ""
     if n.graded != n.pairs:
-        all_pairs = "全部成对组" if zh else "All groups with repeated outcomes"
+        all_pairs = "全部成对克隆" if zh else "All clones with repeated outcomes"
         pairs = f" · {all_pairs} ({n.pairs}) · {heading} {estimate(point.all_pairs_ceiling)}"
     return (
         '<div class="limit">'
@@ -143,7 +139,7 @@ def _question(
 def _navigation_link(
     rules: ScoreRules, q: QuestionResult, i: int, name: str, cols: tuple[str, ...], zh: bool
 ) -> str:
-    """将本题的提醒、组数和最高分排成一行，点击后直达题目。"""
+    """将本题的提醒、克隆数和最高分排成一行，点击后直达题目。"""
     values = ["—", "—", "—"]
     marker = tip = ""
     if q.result:
@@ -175,7 +171,7 @@ def _navigation_link(
 
 
 def _study(rules: ScoreRules, result: StudyResult, zh: bool) -> str:
-    """多题先用带页内链接的总览定位，单题直接进入问题。条件对照不虚构评估组总数或上限。"""
+    """多题先用带页内链接的总览定位，单题直接进入问题。条件对照不虚构评估克隆总数或上限。"""
     study = result.study
     multiple = len(result.questions) > 1
     days = ("、" if zh else ", ").join(map(day_label, study.days))

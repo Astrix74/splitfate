@@ -77,12 +77,12 @@ def test_order_and_values() -> None:
     offsets = [page.index(item) for item in order]
     assert offsets == sorted(offsets)
     assert "35.7  walk_fit" in page and "40.1  [19.7, 59.6]" in page
-    assert "训练组校准" in page and "打乱克隆 200 次" in page
+    assert "训练克隆校准" in page and "打乱克隆 200 次" in page
     assert "标准差 10.9" in page and "0.50%" in page
     assert "同一条件的不同重复" in page and "— 11 个" in page
     assert "标准    40.1     40.6" in page and "加因子  40.6" in page
     assert "result.json" not in page and page.count("splitfate ") == 1
-    assert "groups-fate.csv" in page and "groups-conditions" not in page
+    assert "clones-fate.csv" in page and "clones-conditions" not in page
     assert re.search(r"培养条件\s+见条件对照\s+-\s+-", page)
     assert "各类上限按份额加权平均，就是总上限，得分也是这样。" in page
     assert re.search(r"logistic +参照 +-14.8", page)
@@ -109,7 +109,7 @@ def test_condition_overview_and_headers(lang: Language) -> None:
     for q in questions:
         assert summary.count(q.name) == 2 and q.key not in summary
     assert summary.count("见条件对照" if lang == "zh" else "See condition comparison") == 2
-    assert "groups-" not in page and "study.json" in page
+    assert "clones-" not in page and "study.json" in page
     assert re.search(r"full .*\n +cocktail", page)
     assert "full…" not in page and "…3" in page and "…4" in page
     assert all(label in page.split("— 11")[-1] for label in labels[2:4])
@@ -117,7 +117,7 @@ def test_condition_overview_and_headers(lang: Language) -> None:
 
 
 def test_long_check_name_and_missing_ceilings() -> None:
-    """长题名在体检里完整换行。样本太少与满 20 组仍无变异要分开说明。"""
+    """长题名在体检里完整换行。样本太少与满 20 个克隆仍无变异要分开说明。"""
     study = study_result()
     fate = replace(
         study.questions[0],
@@ -132,8 +132,8 @@ def test_long_check_name_and_missing_ceilings() -> None:
     )
     checks = page.split("题目")[0]
     assert fate.name in "".join(checks.split()) and "fate" not in checks
-    assert "每个分支至少 2 个细胞" in page and "19 组，不足 20 组，未计算" in page
-    assert "20 组，结局没有差异，未计算" in page
+    assert "每个分支至少 2 个细胞" in page and "19 个克隆，不足 20 个克隆，未计算" in page
+    assert "20 个克隆，结局没有差异，未计算" in page
     assert "加权平均用的是全部类型" in page
     assert all(_width(line) <= 80 for line in page.splitlines())
 
@@ -193,13 +193,12 @@ def test_only_ceiling_and_rare_classes() -> None:
     study = study_result()
     fate = study.questions[0]
     result = fate.result
-    point = result
-    point = replace(
-        point, entries={}, by_class=(), rare_classes=point.classes, adjusted=None, shuffled=None
+    result = replace(
+        result, entries={}, by_class=(), rare_classes=result.classes, adjusted=None, shuffled=None
     )
-    fate = replace(fate, result=point, strata=(), variants=())
+    fate = replace(fate, result=result, strata=(), variants=())
     page = render(RULES, replace(study, questions=(fate,)), "zh", 80, False)
-    assert "起点上限" in page and "不足 20 组的类型" in page and page.count("粒细胞") == 1
+    assert "起点上限" in page and "不足 20 个克隆的类型" in page and page.count("粒细胞") == 1
     for absent in (
         "最高得分",
         "差距从哪里来",

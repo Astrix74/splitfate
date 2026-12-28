@@ -36,16 +36,16 @@ def paired(study: Study, first: Result, second: Result, method: str) -> dict[str
     question = next(q for q in study.questions if q.key == "fate")
     bench = make_bench(study, question)
     assert isinstance(bench.outcomes, dict)
-    groups = {row.group for row in first.groups}
-    if groups != {row.group for row in second.groups} or first.classes != second.classes:
+    clones = {row.clone for row in first.clones}
+    if clones != {row.clone for row in second.clones} or first.classes != second.classes:
         raise ValueError("两套坐标的评估克隆或结局类型不同，无法配对。")
-    keep = np.isin(bench.outcomes["group"], list(groups))
+    keep = np.isin(bench.outcomes["clone"], list(clones))
     outcomes = {key: values[keep] for key, values in bench.outcomes.items()}
     predictions = {
         name: {
-            "group": [row.group for row in point.groups],
+            "clone": [row.clone for row in point.clones],
             **{
-                label: [row.forecasts[method][i] for row in point.groups]
+                label: [row.forecasts[method][i] for row in point.clones]
                 for i, label in enumerate(point.classes)
             },
         }
@@ -147,7 +147,7 @@ def walk_diagnostic(study: Study, original: Result) -> dict[str, object]:
     shifted = rescore(study, features, walk=True)
     mono = original.classes.index("Mono")
     observed = [
-        np.mean([branch[mono] for branch in row.branches.values()]) for row in original.groups
+        np.mean([branch[mono] for branch in row.branches.values()]) for row in original.clones
     ]
     return {
         **neighbors,
@@ -157,9 +157,9 @@ def walk_diagnostic(study: Study, original: Result) -> dict[str, object]:
                 "score": asdict(shifted.entries[method].score),
                 "shifted_minus_original": paired(study, original, shifted, method),
                 "mono_original": float(
-                    np.mean([g.forecasts[method][mono] for g in original.groups])
+                    np.mean([g.forecasts[method][mono] for g in original.clones])
                 ),
-                "mono_shifted": float(np.mean([g.forecasts[method][mono] for g in shifted.groups])),
+                "mono_shifted": float(np.mean([g.forecasts[method][mono] for g in shifted.clones])),
             }
             for method in ("walk", "walk_fit")
         },

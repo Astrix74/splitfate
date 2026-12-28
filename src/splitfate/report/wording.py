@@ -44,27 +44,27 @@ _WARNINGS: dict[str, tuple[WarningTarget, str, str]] = {
             "This can inflate scores without affecting the ceiling. Check coordinates."
         ),
     ),
-    "few_groups": (
+    "few_clones": (
         "ceiling",
-        "评估组不足 50 个，误差范围可能很宽。",
-        "Fewer than 50 groups qualify for scoring. The estimates may be imprecise.",
+        "评估克隆不足 50 个，误差范围可能很宽。",
+        "Fewer than 50 clones qualify for scoring. The estimates may be imprecise.",
     ),
     "rare_outcomes": (
         "ceiling",
         (
-            "出现过少见结局的组不足 20 个，或不足 50 个且不到评估组的五分之一。"
-            "起点上限和误差范围可能很不准，范围也可能过窄。请增加组数。"
+            "出现过少见结局的克隆不足 20 个，或不足 50 个且不到评估克隆的五分之一。"
+            "起点上限和误差范围可能很不准，范围也可能过窄。请增加克隆数。"
         ),
         (
-            "Less common outcomes occur in fewer than 20 groups, or in fewer than 50 groups "
-            "and less than one fifth of all scored groups. The ceiling and its interval may be "
-            "unreliable, and the interval may be too narrow. Add more groups."
+            "Less common outcomes occur in fewer than 20 clones, or in fewer than 50 clones "
+            "and less than one fifth of all scored clones. The ceiling and its interval may be "
+            "unreliable, and the interval may be too narrow. Add more clones."
         ),
     ),
-    "dominant_group": (
+    "dominant_clone": (
         "ceiling",
-        "有一组占总差异的四分之一以上，上限可能偏高，误差范围可能偏窄。请检查这组数值，结局跨好几个数量级时，先取对数再出题。",
-        "One group accounts for over a quarter of the variation. The ceiling may be too high and intervals too narrow. Check that group, and take logs first if outcomes span several orders of magnitude.",
+        "有一个克隆占总差异的四分之一以上，上限可能偏高，误差范围可能偏窄。请检查这个克隆的数值，结局跨好几个数量级时，先取对数再出题。",
+        "One clone accounts for over a quarter of the variation. The ceiling may be too high and intervals too narrow. Check that clone, and take logs first if outcomes span several orders of magnitude.",
     ),
     "numeric_classes": (
         "ceiling",
@@ -78,13 +78,13 @@ _WARNINGS: dict[str, tuple[WarningTarget, str, str]] = {
     ),
     "few_replicates": (
         "ceiling",
-        "每个分支都有至少两条记录的组不足 50 个，无法拆分起点决定不了的部分。",
-        "Fewer than 50 groups had at least two records in every branch, too few to break down uncertainty.",
+        "每个分支都有至少两条记录的克隆不足 50 个，无法拆分起点决定不了的部分。",
+        "Fewer than 50 clones had at least two records in every branch, too few to break down uncertainty.",
     ),
     "split_unstable": (
         "ceiling",
-        "符合拆分条件的组数值变化太小，无法可靠地区分分支内混合和分支间差异。",
-        "Outcomes vary too little among eligible groups to reliably separate variation within and between branches.",
+        "符合拆分条件的克隆数值变化太小，无法可靠地区分分支内混合和分支间差异。",
+        "Outcomes vary too little among eligible clones to reliably separate variation within and between branches.",
     ),
     "walk_unavailable": (
         "scores",
@@ -93,8 +93,8 @@ _WARNINGS: dict[str, tuple[WarningTarget, str, str]] = {
     ),
     "branch_order_unchecked": (
         "ceiling",
-        "使用相同分支名称的组太少，没有检查各分支的条件是否相同。",
-        "Too few groups used the same branch labels to check for systematic differences.",
+        "使用相同分支名称的克隆太少，没有检查各分支的条件是否相同。",
+        "Too few clones used the same branch labels to check for systematic differences.",
     ),
     "branch_order_suspect": (
         "ceiling",
@@ -120,12 +120,12 @@ UNCERTAIN = (
     "Uncertain means the variation that can remain even with identical, fully known starts.",
 )
 INTERVAL = (
-    "方括号内是 95% 误差范围，只反映换一批评估组的波动，不含重新训练带来的变化。",
-    "Brackets show 95% intervals. They reflect variation in which groups were scored, without retraining the model.",
+    "方括号内是 95% 误差范围，只反映换一批评估克隆的波动，不含重新训练带来的变化。",
+    "Brackets show 95% intervals. They reflect variation in which clones were scored, without retraining the model.",
 )
 NEGATIVE = (
-    "同一起点的结果比随机配对的结果差别还大，所以算出的上限为负。这个数不能当作真正的上限。",
-    "Outcomes from the same start differed more than expected by chance. The resulting negative estimate is not a meaningful limit.",
+    "同一克隆的结果比随机配对的结果差别还大，所以算出的上限为负。这个数不能当作真正的上限。",
+    "Outcomes from the same clone differed more than expected by chance. The resulting negative estimate is not a meaningful limit.",
 )
 GAIN = ("训练量从 75% 增至 100% 的涨幅", "Gain from 75% to 100% of training data")
 
@@ -133,10 +133,10 @@ GAIN = ("训练量从 75% 增至 100% 的涨幅", "Gain from 75% to 100% of trai
 def scale(numeric: bool, zh: bool) -> str:
     """按题型解释零分对应的猜法，提醒读者上限也是估计值。"""
     if zh:
-        guess = "每次都猜平均值" if numeric else "每组都猜总体比例"
+        guess = "每次都猜平均值" if numeric else "每个克隆都猜总体比例"
         return (
             f"分数衡量预测误差减少了多少，不能当作命中率。长期看，{guess}得 0 分，完全猜中得 100 分。"
-            "起点上限假设克隆编号相同的细胞来自同一祖先。估计上限时假设能看清整个起点，模型只能看观测。上限由重复结局估计，有误差，答卷偶尔略高也正常。"
+            "起点上限假设克隆编号相同的细胞来自同一祖先。上限对应看清整个起点时的预测水平，模型只能看观测。上限由重复结局估计，有误差，答卷偶尔略高也正常。"
         )
     guess = "the mean" if numeric else "the overall mix"
     return (
@@ -234,8 +234,8 @@ VARIANTS = {
     "split_batch": ("同名按批次拆分", "Separate matching names across batches"),
 }
 WALK = (
-    "walk 沿相似细胞随机游走，walk_fit 用训练组校准它给出的概率。",
-    "walk follows similar cells at random. walk_fit calibrates its probabilities on training groups.",
+    "walk 沿相似细胞随机游走，walk_fit 用训练克隆校准它给出的概率。",
+    "walk follows similar cells at random. walk_fit calibrates its probabilities on training clones.",
 )
 LATE_CELLS = (
     "无条码细胞中可能混有漏测条码的后代，无法排除间接影响。",
@@ -257,13 +257,13 @@ UNEXPLAINED = ("其余差距未能归因。", "The rest of the gap remains unexp
 def class_warning(
     rules: ScoreRules, counts: Iterable[tuple[str, int]], total: int, zh: bool
 ) -> str:
-    """只列出逐类表中已有估计且样本占比偏低的类型。未达 20 组的类型另列。"""
-    names = [name for name, groups in counts if rules.sparse_outcomes(groups, total)]
+    """只列出逐类表中已有估计且样本占比偏低的类型。未达 20 个克隆的类型另列。"""
+    names = [name for name, clones in counts if rules.sparse_outcomes(clones, total)]
     if not names:
         return ""
     if zh:
-        return f"{'、'.join(names)} 出现的组数较少，误差范围可能过窄。"
-    return f"Few groups include {', '.join(names)}. Their intervals may be too narrow."
+        return f"{'、'.join(names)} 出现的克隆数较少，误差范围可能过窄。"
+    return f"Few clones include {', '.join(names)}. Their intervals may be too narrow."
 
 
 def class_share(partial: bool, zh: bool) -> str:
@@ -283,10 +283,10 @@ def class_share(partial: bool, zh: bool) -> str:
     return guide
 
 
-def missing_ceiling(groups: int, zh: bool) -> str:
-    """筛选后没有上限时，区分组数不够和结局相同这两种原因。"""
-    if groups < 20:
-        return "不足 20 组，未计算" if zh else "not calculated (fewer than 20 groups)"
+def missing_ceiling(clones: int, zh: bool) -> str:
+    """筛选后没有上限时，区分克隆数不够和结局相同这两种原因。"""
+    if clones < 20:
+        return "不足 20 个克隆，未计算" if zh else "not calculated (fewer than 20 clones)"
     return "结局没有差异，未计算" if zh else "not calculated (identical outcomes)"
 
 
@@ -295,7 +295,7 @@ def track_titles(sources: Mapping[str, str], zh: bool, study: bool) -> dict[str,
     if not study and not any(source in ("walk", "fates") for source in sources.values()):
         return {}
     early = (
-        "只学早期细胞 · 用训练组的早期特征和已知结局"
+        "只学早期细胞 · 用训练克隆的早期特征和已知结局"
         if zh
         else "Early cells only - train on early features and known outcomes"
     )

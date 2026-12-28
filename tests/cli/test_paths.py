@@ -34,17 +34,17 @@ def test_output_options(
     assert main(args + (["--view", "both"] if tty else [])) == 0
     output = capsys.readouterr()
     assert output.out.startswith("Scores\n") and output.out.isascii() and not output.err
-    assert "result.json" in output.out and "groups.csv" in output.out
+    assert "result.json" in output.out and "clones.csv" in output.out
     _, result, lang, width, actual_color = render.call_args.args
     assert render.call_count == 1 and (lang, width, actual_color) == ("en", 90, color)
-    assert result.warnings.count("few_groups") == 1
+    assert result.warnings.count("few_clones") == 1
     page = tmp_path / "report.html"
     assert page.exists() == tty and ("report.html" in output.out) == tty
     if tty:
         html = page.read_text(encoding="utf-8")
         assert (
             '<html lang="en">' in html
-            and html.count("Fewer than 50 groups qualify for scoring") == 1
+            and html.count("Fewer than 50 clones qualify for scoring") == 1
         )
 
 

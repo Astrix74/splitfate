@@ -45,9 +45,9 @@ def sensitivity(study: Study, fate: Result, path: Path) -> dict[str, object]:
     aligned = values[[index[cell] for cell in cells.cell]]
     day2 = replace(study, cells=replace(cells, features=aligned), inputs=())
     original: dict[str, list[str] | list[float]] = {
-        "group": [g.group for g in fate.groups],
+        "clone": [g.clone for g in fate.clones],
         **{
-            name: [g.forecasts["logistic"][i] for g in fate.groups]
+            name: [g.forecasts["logistic"][i] for g in fate.clones]
             for i, name in enumerate(fate.classes)
         },
     }
@@ -87,15 +87,15 @@ def fatescore(study: Study, point: Result) -> dict[str, int | float]:
 
     # 本题只有两个终点类型，walk 已对每个早期细胞给出两类内的概率，再在克隆内取平均。
     column = point.classes.index("Neutrophil")
-    groups = [g for g in point.groups if g.group in labels]
-    target = [labels[g.group] for g in groups]
+    clones = [g for g in point.clones if g.clone in labels]
+    target = [labels[g.clone] for g in clones]
     if len(set(target)) < 2:
         raise ValueError("符合 fatescore 筛法的评估克隆不足两类，无法计算 AUROC。")
-    scores = [g.forecasts["walk"][column] for g in groups]
+    scores = [g.forecasts["walk"][column] for g in clones]
     return {
         "eligible": len(labels),
         "eligible_neutrophil": sum(labels.values()),
-        "groups": len(groups),
+        "clones": len(clones),
         "neutrophil": sum(target),
         "auroc": float(roc_auc_score(target, scores)),
     }

@@ -165,7 +165,7 @@ def cells_from_sheet(
         raise input_error(
             sheet.rows[first].where,
             f"{key} 列疑似用文字表示缺失，可能把无条码的细胞算成同一个克隆。请核对并在配置顶层填写 {example}。",
-            f"Column {key} may group unbarcoded cells into a single clone. Check the labels and set {example} at the top level.",
+            f"Column {key} may clone unbarcoded cells into a single clone. Check the labels and set {example} at the top level.",
         )
     cells = Cells(
         labels(source["cell"], required=True),
@@ -285,11 +285,11 @@ def load_features(path: Path, cells: Cells, inputs: list[InputFile]) -> Array:
         (counts.keys() - names, "多出", "extra"),
     ]
     zh, en = [], []
-    for group, label, english in problems:
-        if group:
-            sample = sample_ids(group)
-            zh.append(f"{label} {len(group)} 个编号（{sample}）")
-            en.append(f"{len(group)} {english} IDs ({sample})")
+    for clone, label, english in problems:
+        if clone:
+            sample = sample_ids(clone)
+            zh.append(f"{label} {len(clone)} 个编号（{sample}）")
+            en.append(f"{len(clone)} {english} IDs ({sample})")
     if zh:
         raise InputError(
             f"{path.name} 的 cell 列{'，'.join(zh)}，请与谱系表逐一对应。",

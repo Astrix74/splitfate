@@ -123,7 +123,7 @@ class Row:
         return value
 
     def probabilities(self, classes: Sequence[str], *, cell: bool) -> list[float]:
-        """逐组答卷和逐细胞命运表使用相同的非负性和求和检查，按各自的表头提示改法。"""
+        """逐克隆答卷和逐细胞命运表使用相同的非负性和求和检查，按各自的表头提示改法。"""
         values = []
         for name in classes:
             value = self.number(name)
@@ -189,6 +189,11 @@ def check_spelling(
         for name in columns:
             clean = "".join(name.split()).lower()
             if clean == key or (not features and _one_edit(clean, key)):
+                if key == "time":
+                    raise InputError(
+                        f"{header.zh}，{name} 列疑似 time 的拼写错误。请每天各出一道题并去掉该列。",
+                        f"Column {name} in {header.en} may be a misspelling of time. Make a separate question for each day and remove that column.",
+                    )
                 raise InputError(
                     f"{header.zh}，{name} 列疑似拼写错误，请核对是否应为 {key}。",
                     f"Check the spelling of column {name} in {header.en}. Did you mean {key}?",
@@ -215,6 +220,11 @@ def _check_header(header: Location, columns: tuple[str, ...], required: tuple[st
                 f"Rename the duplicate column {name} in {header.en} so all column names are unique.",
             )
         seen.add(name)
+    if required[0] == "clone" and "time" in seen:
+        raise InputError(
+            f"{header.zh}，不支持 time 列。请每天各出一道题，并从每张表中去掉 time 列。",
+            f"The time column in {header.en} is not supported. Make a separate question for each day and remove time from each table.",
+        )
     check_spelling(header, columns, required)
     for name in required:
         if name not in seen:
@@ -297,7 +307,7 @@ def _memory_table(source: Columns, role: Location, required: tuple[str, ...]) ->
 
 
 def read_sheet(
-    source: Table, role: Location, inputs: list[InputFile], *extra: str, identifier: str = "group"
+    source: Table, role: Location, inputs: list[InputFile], *extra: str, identifier: str = "clone"
 ) -> Sheet:
     """每张表都必须有指定的编号列和数据。内存表没有文件指纹，报错时以用途区分。"""
     required = (identifier, *extra)
@@ -305,11 +315,6 @@ def read_sheet(
         table = _csv_table(Path(source), required, inputs)
     else:
         table = _memory_table(source, role, required)
-    if identifier == "group" and "time" in table.columns:
-        raise InputError(
-            f"{table.header.zh}，不支持 time 列。请每天各出一道题，并从每张表中去掉 time 列。",
-            f"The time column in {table.header.en} is not supported. Make a separate question for each day and remove time from each table.",
-        )
     if not table.rows:
         raise InputError(
             f"{table.name.zh}，{identifier} 列没有数据，请至少填写一行。",

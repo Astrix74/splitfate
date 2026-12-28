@@ -12,25 +12,25 @@ from ..types import (
 )
 from .shares import (
     bootstrap_interval,
+    clone_statistics,
     different_pairs,
-    group_statistics,
     sample_means,
     score_ratios,
 )
 
 
 def graded_deviation(exam: Exam) -> float:
-    """从数值试卷的评估组还原原单位的 √M，分支检验和拆分均以此为参照。"""
+    """从数值试卷的评估克隆还原原单位的 √M，分支检验和拆分均以此为参照。"""
     assert exam.spreads is not None
     indices = np.flatnonzero(exam.graded)
-    groups = group_statistics(
+    clones = clone_statistics(
         [exam.branches[i] for i in indices], [exam.spreads[i] for i in indices]
     )
-    return groups.deviation() * groups.scale
+    return clones.deviation() * clones.scale
 
 
 def split_undecided(exam: Exam, draws: int, seed: int) -> UndecidedParts | None:
-    """在全部成对组中筛出每个分支都有重复记录的组，单独估计分支内混合和分支间差异。"""
+    """在全部成对克隆中筛出每个分支都有重复记录的克隆，单独估计分支内混合和分支间差异。"""
     if exam.records is None:
         return None
     sizes = [r.reshape(len(r), -1).sum(axis=1) for r in exam.records]
@@ -39,12 +39,12 @@ def split_undecided(exam: Exam, draws: int, seed: int) -> UndecidedParts | None:
         return None
     branches = [exam.branches[i] for i in indices]
     spreads = None if exam.spreads is None else [exam.spreads[i] for i in indices]
-    groups = group_statistics(branches, spreads)
-    if not np.any(groups.variance) and np.all(groups.means == groups.means[0]):
+    clones = clone_statistics(branches, spreads)
+    if not np.any(clones.variance) and np.all(clones.means == clones.means[0]):
         return None
     if exam.spreads is not None:
-        deviation = groups.deviation() * groups.scale
-        # 读表已逐条核对过原始结局。只有拆分组的变化幅度更小时，才需要更紧的上界。
+        deviation = clones.deviation() * clones.scale
+        # 读表已逐条核对过原始结局。只有拆分克隆的变化幅度更小时，才需要更紧的上界。
         # 汇总后只剩均值和方差，m 条等权记录偏离均值最多 √((m−1)v)。
         if deviation < 1e-46 or (
             deviation < graded_deviation(exam)
@@ -64,10 +64,10 @@ def split_undecided(exam: Exam, draws: int, seed: int) -> UndecidedParts | None:
         if exam.spreads is None:
             different = different_pairs(exam.records[i].astype(float)) / (size * (size - 1))
         else:
-            different = exam.spreads[i] / groups.scale / groups.scale * size / (size - 1)
+            different = exam.spreads[i] / clones.scale / clones.scale * size / (size - 1)
             different.sort()
         mixtures.append(different.mean())
-    _, (undecided, within) = score_ratios(groups, [np.asarray(mixtures)], draws, seed)
+    _, (undecided, within) = score_ratios(clones, [np.asarray(mixtures)], draws, seed)
     return UndecidedParts(
         len(indices), bootstrap_interval(within), bootstrap_interval(undecided - within)
     )
@@ -80,7 +80,7 @@ def by_class(
     draws: int,
     seed: int,
 ) -> tuple[ClassShare, ...]:
-    """按评估组或全部成对组拆开类别题。每类只计自己的损失，稀有类别仍参与总变异。"""
+    """按评估克隆或全部成对克隆拆开类别题。每类只计自己的损失，稀有类别仍参与总变异。"""
     if not classes:
         return ()
     p = np.concatenate(branches, dtype=float)
@@ -96,7 +96,7 @@ def by_class(
     y = sums / sizes[:, None]
     z = rest / sizes[:, None]
     appeared = np.count_nonzero(y, axis=0)
-    # 不同分支中，前一个属于本类而后一个属于其他类的概率为 π_k − A_k 的组内项。
+    # 不同分支中，前一个属于本类而后一个属于其他类的概率为 π_k − A_k 的克隆内项。
     across = (sums * rest - np.add.reduceat(p * other, starts, axis=0)) / (sizes * (sizes - 1))[
         :, None
     ]

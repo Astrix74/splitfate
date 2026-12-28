@@ -168,25 +168,30 @@ def _reading_notes(
         page.add(wording.text(wording.UNCERTAIN, page.zh))
 
 
-def _header(page: Page, result: Result, study: bool) -> None:
-    """先交代问题和重复次数。按实际评估组数分支，不把同一分支的多条记录当作重复。"""
+def _header(page: Page, result: Result, study: bool, branch: str | None) -> None:
+    """先交代问题和重复次数。按实际评估克隆数分支，不把同一分支的多条记录当作重复。"""
     zh = page.zh
     title = page.clean(result.bench.question)
     if page.ascii and not result.bench.question.isascii():
         title = "How much can we predict from the start?"
     page.add(title, bold=True)
-    branches = [len(g.branches) for g in result.groups]
-    starts = result.counts.graded
-    summary = f"{starts} 个起点" if zh else f"{starts} starting points"
+    branches = [len(g.branches) for g in result.clones]
+    count = result.counts.graded
+    summary = f"{count} 个克隆" if zh else f"{count} clones"
     if branches:
         total = sum(branches)
         low, high = min(branches), max(branches)
         per = str(low) if low == high else f"{low}-{high}"
-        summary += (
-            f"，每个起点 {per} 份结局，共 {total} 份"
-            if zh
-            else f", {per} outcomes per start, {total} in total"
-        )
+        if zh:
+            unit = {"well": "个孔", "culture": "份培养", "mouse": "只小鼠"}.get(
+                branch or "", "个分支"
+            )
+            summary += f"，每个克隆 {per} {unit}，共 {total} 份结局"
+        else:
+            unit = {"well": "wells", "culture": "cultures", "mouse": "mice"}.get(
+                branch or "", "branches"
+            )
+            summary += f", {per} {unit} per clone, {total} outcomes in total"
     page.add(summary)
     # 类别名称与份额放在同一张表中，避免在成绩条前再列一遍长名单。
     if result.bench.unit:
@@ -201,10 +206,12 @@ def _header(page: Page, result: Result, study: bool) -> None:
     page.add()
 
 
-def question(rules: ScoreRules, page: Page, result: Result, *, study: bool) -> dict[str, str]:
+def question(
+    rules: ScoreRules, page: Page, result: Result, *, study: bool, branch: str | None = None
+) -> dict[str, str]:
     """先画上限和成绩条，再解释差距与训练量。后续分层与对照沿用同一份答卷简称。"""
     names = page.names(result.entries, max(9, min(20, page.width // 5)))
-    _header(page, result, study)
+    _header(page, result, study, branch)
     _single(rules, page, result, names, study)
     if errors := result.typical_errors:
         unit = result.bench.unit
@@ -236,7 +243,7 @@ def question(rules: ScoreRules, page: Page, result: Result, *, study: bool) -> d
 
 
 def footer(page: Page, result: Result | StudyResult) -> None:
-    """整份成绩只打印一次复现参数和文件名，条件对照没有逐组数据。"""
+    """整份成绩只打印一次复现参数和文件名，条件对照没有逐克隆数据。"""
     zh = page.zh
     page.add()
     if isinstance(result, StudyResult) and not any(q.result for q in result.questions):
@@ -247,17 +254,17 @@ def footer(page: Page, result: Result | StudyResult) -> None:
         )
     else:
         page.add(
-            "完整分数、误差范围和逐组明细见结果文件。"
+            "完整分数、误差范围和逐克隆明细见结果文件。"
             if zh
-            else "See the result files for all scores, intervals and individual groups."
+            else "See the result files for all scores, intervals and individual clones."
         )
     version = page.clean(result.software["splitfate"])
     seed, draws = page.clean(result.settings["seed"]), page.clean(result.settings["draws"])
     settings = f"种子 {seed}  抽样 {draws} 次" if zh else f"seed {seed}  {draws} resamples"
-    files = "result.json  groups.csv"
+    files = "result.json  clones.csv"
     if isinstance(result, StudyResult):
-        groups = [f"groups-{page.clean(q.key)}.csv" for q in result.questions if q.result]
-        files = "  ".join(["study.json", *groups])
+        clones = [f"clones-{page.clean(q.key)}.csv" for q in result.questions if q.result]
+        files = "  ".join(["study.json", *clones])
     footer = f"splitfate {version}  {settings}  {files}"
     if display_width(footer) > page.width:
         short = f"种子{seed} 抽样{draws}次" if zh else f"seed {seed} {draws} draws"
@@ -269,6 +276,6 @@ def render(rules: ScoreRules, result: Result, lang: Language, width: int, color:
     """生成独立试题的成绩单，按输出设备选择颜色和字符集。"""
     page = Page(lang, width, color)
     question(rules, page, result, study=False)
-    controls(page, result, study=False)
+    controls(page, result)
     footer(page, result)
     return "\n".join(page.lines)

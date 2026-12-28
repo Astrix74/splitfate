@@ -34,7 +34,7 @@ def _study(rows: list[tuple[str, str, str, str]], question: Question = _FATE) ->
 
 
 def test_reused_model_between_questions(monkeypatch: pytest.MonkeyPatch) -> None:
-    """第二题少一个克隆，八组的留出折改变。轮用两个旧模型会把第一题的答案带进第二题。"""
+    """第二题少一个克隆，八个克隆的留出折改变。轮用两个旧模型会把第一题的答案带进第二题。"""
     monkeypatch.setattr("splitfate.grading.analysis.CLASSIFIERS", {})
     rows = []
     for i in range(20):
@@ -57,11 +57,11 @@ def test_reused_model_between_questions(monkeypatch: pytest.MonkeyPatch) -> None
             self.known: dict[float, np.ndarray] = {}
 
         def fit(self, x: np.ndarray, y: np.ndarray, weight: np.ndarray) -> None:
-            """把本折训练组的答案加入记忆。"""
+            """把本折训练克隆的答案加入记忆。"""
             self.known.update(zip(x[:, 0], y, strict=True))
 
         def predict(self, x: np.ndarray) -> np.ndarray:
-            """只按已有记忆回答留出组。"""
+            """只按已有记忆回答留出克隆。"""
             return np.array([self.known.get(v, [0.5, 0.5]) for v in x[:, 0]])
 
     reuse = cycle([Memory(), Memory()])
@@ -70,7 +70,7 @@ def test_reused_model_between_questions(monkeypatch: pytest.MonkeyPatch) -> None
 
 
 def test_walk_excludes_tagged_late_cells_and_held_answers(monkeypatch: pytest.MonkeyPatch) -> None:
-    """实算游走和校准。逐位检查改一组的结局、全换晚期特征和打乱类型时各自不该改变的部分。"""
+    """实算游走和校准。逐位检查改一个克隆的结局、全换晚期特征和打乱类型时各自不该改变的部分。"""
     study = replace(
         load_study(QUICKSTART / "study.toml"),
         folds=3,
@@ -94,7 +94,7 @@ def test_walk_excludes_tagged_late_cells_and_held_answers(monkeypatch: pytest.Mo
     monkeypatch.setattr("splitfate.grading.forecasts.cross_fit", trained)
 
     def forecasts(data: Cells) -> dict[str, dict[str, tuple[float, ...]]]:
-        """核对两次拟合的折号和训练组，并按组取出预测。"""
+        """核对两次拟合的折号和训练克隆，并按克隆取出预测。"""
         report = run_study(replace(study, cells=data), learning_curve=False)
         result = report.questions[0].result
         assert result is not None
@@ -104,7 +104,7 @@ def test_walk_excludes_tagged_late_cells_and_held_answers(monkeypatch: pytest.Mo
         assert trained.call_count == calibrated.call_count == graph.call_count
         exam, factory, folds, seed = calibrated.call_args.args
         original = trained.call_args.args
-        np.testing.assert_array_equal(folds, fold_numbers(exam.groups, 3, 2, 7))
+        np.testing.assert_array_equal(folds, fold_numbers(exam.clones, 3, 2, 7))
         np.testing.assert_array_equal(folds, original[2])
         np.testing.assert_array_equal(exam.rows, original[0].rows)
         assert seed == original[3] == 7 and factory is CLASSIFIERS["logistic"]
@@ -112,7 +112,7 @@ def test_walk_excludes_tagged_late_cells_and_held_answers(monkeypatch: pytest.Mo
         np.testing.assert_array_equal(features, cells.features[allowed])
         assert len(starts) == early.sum() and len(ends) == (~early & ~tagged).sum()
         assert classes == ("A", "B", "C") and set(codes) == {-1, 0, 1, 2}
-        return {row.group: row.forecasts for row in result.groups}
+        return {row.clone: row.forecasts for row in result.clones}
 
     first = forecasts(cells)
     labels = cells.type.copy()
@@ -130,7 +130,7 @@ def test_walk_excludes_tagged_late_cells_and_held_answers(monkeypatch: pytest.Mo
 
 
 def test_fate_tables_and_inputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """预先交卷可覆盖训练组，忽略只有观测的组。按原预测取平均，校准的特征仍应一行一个细胞。"""
+    """预先交卷可覆盖训练克隆，忽略只有观测的克隆。按原预测取平均，校准的特征仍应一行一个细胞。"""
     study = replace(load_study(QUICKSTART / "study.toml"), folds=2, repeats=1)
     cells = study.cells
     answer = tmp_path / "cells.csv"
@@ -174,15 +174,15 @@ def test_fate_tables_and_inputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     np.testing.assert_array_equal(
         np.unique(exam.features[:, 1]), np.log(np.array([0.25, 0.5]) + 1e-6)
     )
-    for row in result.groups:
-        fraction = (np.flatnonzero(cells.clone[indices] == row.group) % 2).mean()
+    for row in result.clones:
+        fraction = (np.flatnonzero(cells.clone[indices] == row.clone) % 2).mean()
         assert row.forecasts["mine"] == pytest.approx(
             (0.75 * (1 - fraction), 0.25 + 0.25 * fraction, 0.5 * fraction)
         )
 
 
 def test_strata_keep_held_predictions(monkeypatch: pytest.MonkeyPatch) -> None:
-    """每层二十个评估组。第一层的两孔完全相同，第二层全部相反，另有一组只报数量。"""
+    """每层二十个评估克隆。第一层的两孔完全相同，第二层全部相反，另有一个克隆只报数量。"""
     rows = []
     for i in range(41):
         rows.extend([(str(i), "", "", "")] * (1 if i < 20 else 2 if i < 40 else 4))
@@ -196,19 +196,19 @@ def test_strata_keep_held_predictions(monkeypatch: pytest.MonkeyPatch) -> None:
     assert model.call_count == 2
     assert "walk_unavailable" in question.result.warnings
     strata = {(s.column, s.value): s for s in question.strata}
-    assert [s.groups for s in question.strata] == [20, 21, 20, 20, 1]
+    assert [s.clones for s in question.strata] == [20, 21, 20, 20, 1]
     one = strata["start_cells", "1"]
     two = strata["start_cells", "2"]
     small = strata["start_cells", "3+"]
     assert strata["other", "a"].ceiling == one.ceiling
-    # 第一层二十组各猜一半，损失 1/2，两个不同组异类的概率为 10/19。
+    # 第一层二十个克隆各猜一半，损失 1/2，两个不同克隆异类的概率为 10/19。
     assert one.ceiling.estimate == 1 and one.scores["half"].estimate == pytest.approx(1 / 20)
     assert two.ceiling.estimate == -1 and two.scores["half"].estimate == 0
     assert small.ceiling is None and not small.scores
 
 
 def test_variants_use_all_pairs(monkeypatch: pytest.MonkeyPatch) -> None:
-    """同名克隆在两批的结局相反。先去掉小孔可保留前二十组，分批后各批内部则完全一致。"""
+    """同名克隆在两批的结局相反。先去掉小孔可保留前二十个克隆，分批后各批内部则完全一致。"""
     rows = []
     for i in range(21):
         if i < 2:
@@ -226,9 +226,9 @@ def test_variants_use_all_pairs(monkeypatch: pytest.MonkeyPatch) -> None:
     answer = run_study(study, walk=False).questions[0]
     assert answer.result.counts.graded == 2
     two, five, split = answer.variants
-    assert (two.rule, two.groups, two.ceiling.estimate) == ("min2", 20, 0)
-    assert (five.rule, five.groups, five.ceiling) == ("min5", 0, None)
-    assert (split.rule, split.groups, split.ceiling.estimate) == ("split_batch", 41, 1)
+    assert (two.rule, two.clones, two.ceiling.estimate) == ("min2", 20, 0)
+    assert (five.rule, five.clones, five.ceiling) == ("min5", 0, None)
+    assert (split.rule, split.clones, split.ceiling.estimate) == ("split_batch", 41, 1)
 
 
 def test_condition_pairs() -> None:
@@ -246,10 +246,10 @@ def test_condition_pairs() -> None:
     question = report.questions[0]
     assert question.result is None and not question.variants and not question.strata
     pairs = {(p.first, p.second): p for p in question.conditions}
-    assert pairs["A", "D"].groups == 1 and pairs["A", "D"].agreement is None
+    assert pairs["A", "D"].clones == 1 and pairs["A", "D"].agreement is None
     assert len(pairs) == 10 and pairs["A", "A"].agreement.estimate == pytest.approx(-1)
-    assert pairs["A", "C"].groups == 7 and pairs["A", "C"].agreement is None
-    assert pairs["B", "B"].agreement is None and pairs["B", "B"].groups == 0
+    assert pairs["A", "C"].clones == 7 and pairs["A", "C"].agreement is None
+    assert pairs["B", "B"].agreement is None and pairs["B", "B"].clones == 0
     x = np.array([[0.75, 0.25], [0.25, 0.75]] * 10)
     z = np.eye(2)[np.arange(20) % 2]
     different = ~np.eye(20, dtype=bool)
@@ -261,7 +261,7 @@ def test_condition_pairs() -> None:
 @pytest.mark.parametrize("fault", ["shift", "collisions", "environment"])
 def test_faults(tmp_path: Path, fault: str) -> None:
     """错行必须停止，轻度撞车只提醒，孔间差异由判卷后的分支检查和打乱对照揭示。"""
-    study = load_study(write_study(tmp_path, 0, groups=400, fault=fault))
+    study = load_study(write_study(tmp_path, 0, clones=400, fault=fault))
     q = replace(study.questions[0], start_days=(), strata=())
     report = run_study(replace(study, questions=(q,)))
     early, late, _, collisions = report.checks
@@ -319,30 +319,30 @@ def test_name_conflicts(name: str) -> None:
 
 
 def test_numeric_stratum_and_minimum() -> None:
-    """一层内二十组各有两孔，每孔五个数。均值预测全对，误差只剩同一孔内的方差。"""
+    """一层内二十个克隆各有两孔，每孔五个数。均值预测全对，误差只剩同一孔内的方差。"""
     rows = []
     for i in range(20):
         for well in ("A", "B"):
             rows.extend((str(i), well, "X", str(i % 2 + j)) for j in range(5))
     question = replace(_FATE, outcome="other", strata=("well",))
     study = _study(rows, question)
-    answer = {"group": np.arange(20), "value": np.arange(20) % 2 + 2}
+    answer = {"clone": np.arange(20), "value": np.arange(20) % 2 + 2}
     result = run_study(study, predictions={"mean": answer}).questions[0]
     assert not result.result.classes
     assert "walk_unavailable" not in result.result.warnings
-    # 孔内方差为 2，组均值各有一半相差 1。两孔同分布，预测损失等于同组差异。
+    # 孔内方差为 2，克隆均值各有一半相差 1。两孔同分布，预测损失等于同一克隆差异。
     expected = 1 - 2 / (2 + 0.25 * 20 / 19)
     (level,) = result.strata
-    assert level.value == "A" and level.groups == 20
+    assert level.value == "A" and level.clones == 20
     assert level.scores["mean"].estimate == pytest.approx(expected)
     assert level.ceiling.estimate == pytest.approx(expected)
-    assert all(v.groups == 20 and v.ceiling == level.ceiling for v in result.variants)
+    assert all(v.clones == 20 and v.ceiling == level.ceiling for v in result.variants)
     with pytest.raises(InputError, match="start_days"):
         run_study(study, fates={"x": {}})
 
 
 def test_row_order_and_missing_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
-    """保留无结局观测、缺观测的成对组和全空分层列，倒排细胞后所有成绩和抽样都应逐位一致。"""
+    """保留无结局观测、缺观测的成对克隆和全空分层列，倒排细胞后所有成绩和抽样都应逐位一致。"""
     rows = []
     for i in range(24):
         if i < 22:
@@ -364,7 +364,7 @@ def test_row_order_and_missing_outcomes(monkeypatch: pytest.MonkeyPatch) -> None
     actual = run_study(study, learning_curve=False)
     assert actual == run_study(replace(study, cells=reversed_cells), learning_curve=False)
     question = actual.questions[0]
-    assert [(s.column, s.groups) for s in question.strata] == [("start_cells", 22)]
+    assert [(s.column, s.clones) for s in question.strata] == [("start_cells", 22)]
     point = question.result
     assert (point.counts.unmatched_observations, point.counts.unobserved_pairs) == (1, 2)
     assert point.entries["walk"].source == point.entries["walk_fit"].source == "walk"
@@ -374,7 +374,7 @@ def test_walk_and_fit_stay_below_expression_limit(tmp_path: Path) -> None:
     """各方法只能利用表达，用多个独立样本的均分核对表达的信息上限。"""
     scores = []
     for seed in range(3):
-        study = load_study(write_study(tmp_path, seed, groups=400))
+        study = load_study(write_study(tmp_path, seed, clones=400))
         report = run_study(replace(study, folds=2, repeats=1), learning_curve=False)
         entries = report.questions[0].result.entries
         scores.append(

@@ -67,12 +67,12 @@ def test_overview_notices(lang: Language) -> None:
     assert q.result
     p = q.result
     study = replace(
-        study, questions=(replace(q, result=replace(p, warnings=("few_groups",))), other)
+        study, questions=(replace(q, result=replace(p, warnings=("few_clones",))), other)
     )
     zh = lang == "zh"
     html = report.render(RULES, study, lang)
     nav = _section(html, "overview").split("<nav>")[1]
-    message = wording.warning("few_groups", zh)
+    message = wording.warning("few_clones", zh)
     assert nav.count("! 提醒" if zh else "! Note") == 1 and message in nav
     plain = overview.render(RULES, study, lang, 140, False)
     assert ("[提醒] 成熟类型" if zh else "[Note] 成熟类型") in plain

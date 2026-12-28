@@ -1,4 +1,4 @@
-"""从重复结局计算起点上限和每份答卷的得分，再按组配对抽样。公式见 docs/specs/scoring.md。"""
+"""从重复结局计算起点上限和每份答卷的得分，再按克隆配对抽样。公式见 docs/specs/scoring.md。"""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -26,8 +26,8 @@ def different_pairs(rows: Array) -> Array:
 
 
 @dataclass(frozen=True)
-class _Groups:
-    """将分支归并成组均值、组内方差 D 和同组差异 U。数值题另保留还原单位所需的平移量和尺度。"""
+class _Clones:
+    """将分支归并成克隆均值、克隆内方差 D 和同一克隆差异 U。数值题另保留还原单位所需的平移量和尺度。"""
 
     means: Array
     variance: Array
@@ -45,50 +45,50 @@ class _Groups:
         return 0.0 if error < self.deviation() * 1e-9 else error * self.scale
 
     def loss(self, forecast: Array) -> Array:
-        """每条记录的平方误差等于预测到组均值的平方距离加上组内方差。"""
+        """每条记录的平方误差等于预测到克隆均值的平方距离加上克隆内方差。"""
         f = np.asarray(forecast, dtype=float)
         if f.shape != self.means.shape:
-            raise ValueError("每组需要一份预测，形状须与组平均一致。")
+            raise ValueError("每个克隆需要一份预测，形状须与克隆平均一致。")
         if self.center is not None:
             f = (f - self.center) / self.scale
         delta = (f - self.means).reshape(len(f), -1)
         return np.asarray((delta**2).sum(axis=1) + self.variance)
 
 
-def categorical_groups(p: Array, starts: Array, sizes: Array) -> _Groups:
-    """按各组的首行下标合并类别比例，原始结局和打乱后的结局共用同一公式。"""
+def categorical_clones(p: Array, starts: Array, sizes: Array) -> _Clones:
+    """按各克隆的首行下标合并类别比例，原始结局和打乱后的结局共用同一公式。"""
     sums = np.add.reduceat(p, starts, axis=0)
     y = sums / sizes[:, None]
-    # 从全组异类对中扣除同一分支内的异类对，只剩跨分支的不一致。
+    # 从全克隆异类对中扣除同一分支内的异类对，只剩跨分支的不一致。
     diagonal = np.add.reduceat(different_pairs(p), starts)
     difference = (different_pairs(sums) - diagonal) / (sizes * (sizes - 1))
-    return _Groups(y, different_pairs(y), difference)
+    return _Clones(y, different_pairs(y), difference)
 
 
-def numeric_groups(
+def numeric_clones(
     p: Array, v: Array, starts: Array, sizes: Array, center: float, scale: float
-) -> _Groups:
-    """将已换算到同一尺度的分支均值和方差合并，打乱对照也按组等权计算。"""
+) -> _Clones:
+    """将已换算到同一尺度的分支均值和方差合并，打乱对照也按克隆等权计算。"""
     y = np.add.reduceat(p, starts) / sizes
     within = np.add.reduceat(v, starts) / sizes
     squared = np.add.reduceat((p - np.repeat(y, sizes)) ** 2, starts)
-    return _Groups(y, within + squared / sizes, within + squared / (sizes - 1), center, scale)
+    return _Clones(y, within + squared / sizes, within + squared / (sizes - 1), center, scale)
 
 
-def group_statistics(branches: Sequence[Array], spreads: Sequence[Array] | None) -> _Groups:
+def clone_statistics(branches: Sequence[Array], spreads: Sequence[Array] | None) -> _Clones:
     """先对分支等权汇总。类别用异类对直接算方差，既保留极小概率，也保持原来的求和顺序。"""
     sizes = np.array([len(p) for p in branches])
     if len(sizes) < 2 or np.any(sizes < 2):
-        raise ValueError("计算起点上限至少需要两组，每组至少要有两个分支。")
+        raise ValueError("计算起点上限至少需要两个克隆，每个克隆至少要有两个分支。")
     starts = sizes.cumsum() - sizes
     if np.ndim(branches[0]) == 2 and spreads is None:
         p = np.concatenate(branches, dtype=float)
-        return categorical_groups(p, starts, sizes)
+        return categorical_clones(p, starts, sizes)
 
     if any(np.ndim(b) != 1 for b in branches) or (
         spreads is not None and [np.shape(v) for v in spreads] != [(b,) for b in sizes]
     ):
-        raise ValueError("数值题的分支平均和方差须逐组对应，每组各用一维数组。")
+        raise ValueError("数值题的分支平均和方差须逐克隆对应，每个克隆各用一维数组。")
     # 平均和方差各自独立求和，固定顺序使分支改名不改变末位。
     p = np.concatenate([np.sort(b) for b in branches], dtype=float)
     v = (
@@ -103,18 +103,18 @@ def group_statistics(branches: Sequence[Array], spreads: Sequence[Array] | None)
     center = float(origin + (np.add.reduceat(p - origin, starts) / sizes).mean())
     p -= center
     scale = max(float(np.abs(p).max()), sqrt(float(v.max()))) or 1.0
-    return numeric_groups(p / scale, v / scale / scale, starts, sizes, center, scale)
+    return numeric_clones(p / scale, v / scale / scale, starts, sizes, center, scale)
 
 
 def largest_share(branches: Sequence[Array], spreads: Sequence[Array]) -> float:
-    """计算单个评估组占未修正总差异的最大比例，供检查试题和判卷时提醒异常值。"""
-    groups = group_statistics(branches, spreads)
-    contributions = (groups.means - groups.means.mean()) ** 2 + groups.variance
+    """计算单个评估克隆占未修正总差异的最大比例，供检查试题和判卷时提醒异常值。"""
+    clones = clone_statistics(branches, spreads)
+    contributions = (clones.means - clones.means.mean()) ** 2 + clones.variance
     return float(contributions.max() / contributions.sum())
 
 
 def sample_means(columns: list[Array], draws: int, seed: int) -> Array:
-    """对所有统计量用同一批组下标。第 0 列是原样本，其余每列是一次重抽样。"""
+    """对所有统计量用同一批克隆下标。第 0 列是原样本，其余每列是一次重抽样。"""
     n = len(columns[0])
     means = np.empty((len(columns), draws + 1))
     means[:, 0] = [column.mean() for column in columns]
@@ -130,18 +130,18 @@ def sample_means(columns: list[Array], draws: int, seed: int) -> Array:
 
 
 def score_ratios(
-    groups: _Groups, values: list[Array], draws: int = 0, seed: int = 0
+    clones: _Clones, values: list[Array], draws: int = 0, seed: int = 0
 ) -> tuple[float, Array]:
-    """用总变异 T 归一化同组差异和每项损失，另返回原样本的 T 供逐组计算。"""
-    y = groups.means
-    columns = [groups.variance, groups.difference, *values]
-    if groups.center is None:
+    """用总变异 T 归一化同一克隆差异和每项损失，另返回原样本的 T 供逐克隆计算。"""
+    y = clones.means
+    columns = [clones.variance, clones.difference, *values]
+    if clones.center is None:
         # 类别的边际方差由各类比例唯一确定，沿用异类对计数。
         means = sample_means([*y.T, *columns], draws, seed)
         marginal = different_pairs(means[: y.shape[1]].T)
         tolerance = 0.0
     else:
-        # 数值的边际方差等于平均组内方差加组平均的方差。舍入导致的微小残差按零处理。
+        # 数值的边际方差等于平均克隆内方差加克隆平均的方差。舍入导致的微小残差按零处理。
         means = sample_means([y, y**2, *columns], draws, seed)
         marginal = means[2] + (means[1] - means[0] ** 2)
         tolerance = 1e-12
@@ -189,14 +189,14 @@ def split_shares(
     values = np.concatenate(branches)
     f = np.asarray(f)
     if f.ndim != values.ndim:
-        raise ValueError("每组需要一份预测，形状须与组平均一致。")
+        raise ValueError("每个克隆需要一份预测，形状须与克隆平均一致。")
     _check_share_values(values, "分支")
     _check_share_values(f, "预测")
     # 直接调用时没有读表阶段的量纲检查，极端值可能在平移、平方或相除时溢出。
     try:
         with np.errstate(over="raise", invalid="raise", divide="raise"):
-            groups = group_statistics(branches, spreads)
-            _, (undecided, relative_loss) = score_ratios(groups, [groups.loss(f)])
+            clones = clone_statistics(branches, spreads)
+            _, (undecided, relative_loss) = score_ratios(clones, [clones.loss(f)])
             score = 1 - relative_loss[0]
             parts = float(score), float(1 - undecided[0] - score), float(undecided[0])
             if np.isfinite(parts).all():
@@ -214,35 +214,35 @@ def grade(
     spreads: Sequence[Array] | None = None,
     walk: str | None = None,
 ) -> Grade:
-    """在同一批评估组上给全部答卷计分，以第一份为基准。没有答卷时仍计算起点上限。"""
-    groups = group_statistics(branches, spreads)
-    losses = [groups.loss(f) for f in forecasts.values()]
-    total, ratios = score_ratios(groups, losses, draws, seed)
+    """在同一批评估克隆上给全部答卷计分，以第一份为基准。没有答卷时仍计算起点上限。"""
+    clones = clone_statistics(branches, spreads)
+    losses = [clones.loss(f) for f in forecasts.values()]
+    total, ratios = score_ratios(clones, losses, draws, seed)
     undecided = ratios[0]
     ceiling = 1 - undecided
     scores = 1 - ratios[1:]
     reference = scores[list(forecasts).index(walk)] if walk is not None else None
 
-    # 类别保留一致概率，数值用同一分母换算到分数尺度，使逐组平均等于上限。
+    # 类别保留一致概率，数值用同一分母换算到分数尺度，使逐克隆平均等于上限。
     errors = None
-    if groups.center is None:
-        agreements = 1 - groups.difference
+    if clones.center is None:
+        agreements = 1 - clones.difference
     else:
-        agreements = 1 - groups.difference / total
+        agreements = 1 - clones.difference / total
         errors = TypicalErrors(
-            groups.typical_error(total), groups.typical_error(groups.difference.mean())
+            clones.typical_error(total), clones.typical_error(clones.difference.mean())
         )
     entries = {}
     clues = {}
     for (name, f), loss, score in zip(forecasts.items(), losses, scores, strict=True):
         accuracy = typical_error = None
         if errors is None:
-            y = groups.means
+            y = clones.means
             clues[name] = agreements - (f * y).sum(axis=1)
             accuracy = float(y[np.arange(len(y)), np.argmax(f, axis=1)].mean())
         else:
-            clues[name] = (loss - groups.difference) / total
-            typical_error = groups.typical_error(loss.mean())
+            clues[name] = (loss - clones.difference) / total
+            typical_error = clones.typical_error(loss.mean())
         entries[name] = Scores(
             score=bootstrap_interval(score),
             missed=bootstrap_interval(ceiling - score),

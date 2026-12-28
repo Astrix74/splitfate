@@ -2,7 +2,7 @@
 
 ## 负责什么
 
-从早期观测或逐细胞概率得到每个评估组的留出预测。样本资格与比较见[判卷](grading.md)，损失与误差范围见[计分](scoring.md)。
+从早期观测或逐细胞概率得到每个评估克隆的留出预测。样本资格与比较见[判卷](grading.md)，损失与误差范围见[计分](scoring.md)。
 
 ## 输入和输出
 
@@ -11,15 +11,15 @@
 | **只学早期细胞** | 训练克隆的早期特征和命运 | 晚期细胞的类型和特征 | `logistic`、`ridge`、`forest`、以模型方式提交的答卷 |
 | **看得到晚期细胞** | 上一行的全部，加上**没有条码**的晚期细胞的特征和类型 | 带条码的晚期细胞 | 随机游走，以及以 `--fates` 提交的方法 |
 
-自定义模型由无参工厂创建。`fit(X, Y, weight)` 的 X 为观测 × 特征，weight 每行一个权重。类别 Y 为观测 × 类别的比例，数值 Y 为一维组均值。按位置调用 `fit`，忽略返回值。`predict(X)` 返回对应行数与标签形状的数组。
+自定义模型由无参工厂创建。`fit(X, Y, weight)` 的 X 为观测 × 特征，weight 每行一个权重。类别 Y 为观测 × 类别的比例，数值 Y 为一维克隆均值。按位置调用 `fit`，忽略返回值。`predict(X)` 返回对应行数与标签形状的数组。
 
-逐细胞命运表为 CSV，`cell` 后每类一列。`--fates 名字=文件` 同时产生直接答卷和后缀 `_fit` 的校准答卷。逐组表见[通用表](bench.md)。
+逐细胞命运表为 CSV，`cell` 后每类一列。`--fates 名字=文件` 同时产生直接答卷和后缀 `_fit` 的校准答卷。逐克隆表见[通用表](bench.md)。
 
 ### 内置方法
 
 | 名称 | 规格 |
 |---|---|
-| `logistic` | 标准化加 L2 逻辑回归，`alpha` 为 `C` 的倒数，`C` 从 `0.001, 0.01, 0.1, 1` 中选，在训练折内部按组做 3 折、以预测损失最小为准，相同时取较小的 `C` |
+| `logistic` | 标准化加 L2 逻辑回归，`alpha` 为 `C` 的倒数，`C` 从 `0.001, 0.01, 0.1, 1` 中选，在训练折内部按克隆做 3 折、以预测损失最小为准，相同时取较小的 `C` |
 | `ridge` | 标准化加 L2 线性回归，正则强度从 `1000, 100, 10, 1` 中选，与 `logistic` 的四档相同，选法也相同，相同时取较强的一档 |
 | `forest` | 400 棵树的随机森林，`min_samples_leaf=10`，`random_state=0`，类别题用分类树，数值题用回归树 |
 
@@ -31,21 +31,21 @@
 
 ## 必须满足的规则
 
-- **MOD-01** 有观测时类别题自动加入 `logistic` 和 `forest`，数值题加入 `ridge` 和 `forest`。无观测不训练。 `test_default_files_and_additional_entry`、`test_numeric_model_table_and_curve`、`test_no_observations_or_no_training_groups`
-- **MOD-02** 按组名排序后用种子打乱，均衡分折。先按组和特征排序观测，行序不改变预测。 `test_folds_follow_names`、`test_reproducibility_and_holdout`
-- **MOD-03** 留出整组，预测先平均同组各行，再平均各轮。独立按相同折号交表与交模型得分相同。 `test_training_and_prediction_rows`、`test_manual_submission`、`test_numeric_model_table_and_curve`
+- **MOD-01** 有观测时类别题自动加入 `logistic` 和 `forest`，数值题加入 `ridge` 和 `forest`。无观测不训练。 `test_default_files_and_additional_entry`、`test_numeric_model_table_and_curve`、`test_no_observations_or_no_training_clones`
+- **MOD-02** 按克隆名排序后用种子打乱，均衡分折。先按克隆和特征排序观测，行序不改变预测。 `test_folds_follow_names`、`test_reproducibility_and_holdout`
+- **MOD-03** 留出整个克隆，预测先平均同一克隆各行，再平均各轮。独立按相同折号交表与交模型得分相同。 `test_training_and_prediction_rows`、`test_manual_submission`、`test_numeric_model_table_and_curve`
 - **MOD-04** 每折新建模型，跨折或跨题复用实例报错。 `test_reused_model_instances`、`test_rotating_slotted_models`、`test_reused_model_between_questions`
-- **MOD-05** 单改留出组的结局不改变该组预测。 `test_reproducibility_and_holdout`、`test_regression_holdout_and_noise`
-- **MOD-06** 标准化和选参仅用训练折，内层同分时选较强正则。 `test_scaling_stays_inside_each_fold`、`test_two_groups_tie`、`test_ridge_two_group_tie`
-- **MOD-07** 同组训练观测均分单位权重。分类器按类别展开观测再乘该类比例，森林预测固定单线程。 `test_training_and_prediction_rows`、`test_forest_proportions_and_prediction_order`
+- **MOD-05** 单改留出克隆的结局不改变该克隆预测。 `test_reproducibility_and_holdout`、`test_regression_holdout_and_noise`
+- **MOD-06** 标准化和选参仅用训练折，内层同分时选较强正则。 `test_scaling_stays_inside_each_fold`、`test_two_clones_tie`、`test_ridge_two_clone_tie`
+- **MOD-07** 同一克隆训练观测均分单位权重。分类器按类别展开观测再乘该类比例，森林预测固定单线程。 `test_training_and_prediction_rows`、`test_forest_proportions_and_prediction_order`
 - **MOD-08** 训练缺席类概率为零，只有一类就恒猜这一类。 `test_single_class_and_missing_column`
 - **MOD-09** 模型返回行数、维度或概率不合规时指明答卷，能定位时给出预测行。 `test_invalid_predictions`、`test_invalid_numeric_predictions`、`test_prediction_error_identifies_entry_and_row`
-- **MOD-10** 学习曲线只按整组抽训练样本，向下取整且至少一组。评估组不变，先平均重复预测再计分。 `test_learning_curve_samples_whole_groups`、`test_learning_curve`
+- **MOD-10** 学习曲线只按整个克隆抽训练样本，向下取整且至少一个克隆。评估克隆不变，先平均重复预测再计分。 `test_learning_curve_samples_whole_clones`、`test_learning_curve`
 - **MOD-11** 游走图只含全部起点日细胞和无条码结局日细胞。后者中命中题面类别名单的作终点。保持名单不变时，改带条码晚期特征或调换标签不影响预测。 `test_walk_excludes_tagged_late_cells_and_held_answers`、`test_class_list_and_days`
 - **MOD-12** 有早期特征的类别预测题默认参加 `walk`，无可用终点时跳过并提示 `walk_unavailable`。 `test_no_terminal_types`、`test_strata_keep_held_predictions`
 - **MOD-13** 游走按上述图求吸收概率，重复坐标和边界平局不受行序影响，断开的点也有预测。 `test_three_cells`、`test_tied_edges_against_random_draws`、`test_order_and_ties`、`test_duplicate_and_disconnected_cells`
-- **MOD-14** 逐细胞表仅用于类别预测题，按编号和类别对齐，覆盖训练与评估组全部早期细胞。缺行或不满足[概率要求](bench.md)时报错。 `test_read_fates`、`test_fate_errors`、`test_fates_require_prediction_question`
-- **MOD-15** 直接答卷取同组平均。校准用逐细胞概率加 1e-6 后取对数，按逻辑回归相同分组留出训练，游走也交两份。 `test_fate_tables_and_inputs`、`test_held_out_clone`
+- **MOD-14** 逐细胞表仅用于类别预测题，按编号和类别对齐，覆盖训练与评估克隆全部早期细胞。缺行或不满足[概率要求](bench.md)时报错。 `test_read_fates`、`test_fate_errors`、`test_fates_require_prediction_question`
+- **MOD-15** 直接答卷取同一克隆平均。校准用逐细胞概率加 1e-6 后取对数，按逻辑回归相同分组留出训练，游走也交两份。 `test_fate_tables_and_inputs`、`test_held_out_clone`
 - **MOD-16** 与内置名、自动生成的 `_fit` 名或其他答卷重名时，读表前拒绝。 `test_name_conflicts`、`test_duplicate_names`
 - **MOD-17** 独立方法脚本只读标准格式，先剔除带条码晚期细胞。限量抽样保留全部带条码早期细胞。 `test_isolation_and_submission`、`test_sample_keeps_all_required_cells`、`test_unsupported_input_format`
 - **MOD-18** 纯噪声观测的分类模拟中，内置答卷得分不超过 0.03。 `test_noise`

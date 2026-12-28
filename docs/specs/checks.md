@@ -32,9 +32,9 @@ o      = 不管批次，在 e、f 两边都出现的名字数
 
 ## 必须满足的规则
 
-- **CHK-01** 每天每文库按克隆随机配对，每细胞最多用一次，奇数剩一个。最多取 2,000 对，倒排行序不改变结果。 `test_order_and_limit`、`test_ties_and_odd_groups`
+- **CHK-01** 每天每文库按克隆随机配对，每细胞最多用一次，奇数剩一个。最多取 2,000 对，倒排行序不改变结果。 `test_order_and_limit`、`test_ties_and_odd_clones`
 - **CHK-02** 没有坐标时忽略无类型记录，参照只用带条码细胞。没有文库列时同一天合看。 `test_types_and_missing_barcodes`、`test_order_and_limit`
-- **CHK-03** 文库内打乱编号 200 次，保持克隆大小，用不低于实测的次数加一再除以 201 得 p。每天至少 100 对且 p ≥ 0.01 时停止。 `test_ties_and_odd_groups`、`test_shift`
+- **CHK-03** 文库内打乱编号 200 次，保持克隆大小，用不低于实测的次数加一再除以 201 得 p。每天至少 100 对且 p ≥ 0.01 时停止。 `test_ties_and_odd_clones`、`test_shift`
 - **CHK-04** 每天不足 100 对，或只能比类型且参照同类率至少 95%，相似度记未检查。 `test_library`、`test_types_and_missing_barcodes`
 - **CHK-05** 文库至少 40 对且姐妹更近概率低于 55% 时单独提醒，哪怕当天未检查。 `test_library`
 - **CHK-06** 在结局日全部带条码细胞上按题估计撞车。没有跨批可比对或两边无重名时未检查。 `test_collision_scope`、`test_three_branches`

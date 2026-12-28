@@ -5,7 +5,7 @@ from collections.abc import Callable
 from html import escape
 from math import floor, log10
 
-from ..types import GroupResult, Interval, Result
+from ..types import CloneResult, Interval, Result
 from . import wording
 from .wording import points, span
 
@@ -127,10 +127,10 @@ _COLORS = 12
 _SAMPLE = 400
 
 
-def _mix(group: GroupResult, classes: tuple[str, ...], columns: int) -> tuple[str, str]:
+def _mix(clone: CloneResult, classes: tuple[str, ...], columns: int) -> tuple[str, str]:
     """一列一个分支，用同样的分母画满各列，文字保留分支名称和每种非零比例。"""
     shapes, labels = [], []
-    for j, (name, values) in enumerate(group.branches.items()):
+    for j, (name, values) in enumerate(clone.branches.items()):
         parts = []
         left = 0.0
         for i, (label, value) in enumerate(zip(classes, values, strict=True)):
@@ -145,49 +145,54 @@ def _mix(group: GroupResult, classes: tuple[str, ...], columns: int) -> tuple[st
     return "".join(shapes), " / ".join(labels)
 
 
-def _dots(group: GroupResult, low: float, high: float) -> tuple[str, str]:
-    """数值题把同组各分支的均值用线相连，点的颜色按分支次序固定。"""
+def _dots(clone: CloneResult, low: float, high: float) -> tuple[str, str]:
+    """数值题把同一克隆各分支的均值用线相连，点的颜色按分支次序固定。"""
     xs = [
-        2 + 96 * (v[0] - low) / (high - low) if high > low else 50 for v in group.branches.values()
+        2 + 96 * (v[0] - low) / (high - low) if high > low else 50 for v in clone.branches.values()
     ]
     line = f'<line x1="{min(xs)}%" x2="{max(xs)}%" y1="50%" y2="50%"/>'
     dots = "".join(
         f'<circle class="c{i % _COLORS}" cx="{x}%" cy="50%" r="2.6"/>' for i, x in enumerate(xs)
     )
-    labels = " / ".join(f"{escape(k)} · {v[0]}" for k, v in group.branches.items())
+    labels = " / ".join(f"{escape(k)} · {v[0]}" for k, v in clone.branches.items())
     return line + dots, labels
 
 
 def _branch_labels(
-    groups: list[GroupResult], branch: str | None, total: int, zh: bool
+    clones: list[CloneResult], branch: str | None, total: int, zh: bool
 ) -> tuple[tuple[str, ...], str, str]:
-    """按各组实际的分支名选择列标题，注明省略的组数。"""
-    n = len(groups)
-    branch_names = max((tuple(g.branches) for g in groups), key=len)
-    constant = all(tuple(g.branches) == branch_names for g in groups)
+    """按各克隆实际的分支名选择列标题，注明省略的克隆数。"""
+    n = len(clones)
+    branch_names = max((tuple(g.branches) for g in clones), key=len)
+    constant = all(tuple(g.branches) == branch_names for g in clones)
     cols = len(branch_names)
-    # 名称不统一时，列序仅表示每组内的次序，各组原值保留在浮层里。
+    # 名称不统一时，列序仅表示每个克隆内的次序，各克隆原值保留在浮层里。
     prefix = "分支" if zh else "Branch"
+    if branch in ("well", "culture", "mouse"):
+        prefix = (
+            {"well": "孔", "culture": "培养", "mouse": "小鼠"}[branch] if zh else branch.title()
+        )
+    elif constant and branch:
+        prefix = branch
     branches = tuple(
-        f"{branch or prefix} {name}" if constant else f"{prefix} {i}"
-        for i, name in enumerate(branch_names, 1)
+        f"{prefix} {name if constant else i}" for i, name in enumerate(branch_names, 1)
     )
     heading = (
-        ("同一起点的两份结局" if cols == 2 else "同一起点的多份结局")
+        ("同一克隆的两份结局" if cols == 2 else "同一克隆的多份结局")
         if zh
         else (
-            "Two outcomes from the same start"
+            "Two outcomes from the same clone"
             if cols == 2
-            else "Repeated outcomes from the same start"
+            else "Repeated outcomes from the same clone"
         )
     )
     caption = (
-        f"每行一个起点，越靠上，各分支的结局越一致。共 {total:,} 组。"
+        f"每行一个克隆，越靠上，各分支的结局越一致。共 {total:,} 个克隆。"
         if zh
-        else f"Each row is one start. The closest matches are at the top. {total:,} groups in all."
+        else f"Each row is one clone. The closest matches are at the top. {total:,} clones in all."
     )
     if total > n:
-        caption += f"图中等距选取了 {n} 组。" if zh else f" Showing {n} evenly spaced groups."
+        caption += f"图中等距选取了 {n} 个克隆。" if zh else f" Showing {n} evenly spaced clones."
     return branches, heading, caption
 
 
@@ -198,22 +203,22 @@ def outcomes(
     unit: str | None = None,
     branch: str | None = None,
 ) -> str:
-    """按一致程度从高到低排列评估组。大样本等距选取含首尾的 400 组，只缩减图面。"""
-    groups = sorted(point.groups, key=lambda g: (-g.agreement, tuple(g.branches.values()), g.group))
-    total = len(groups)
+    """按一致程度从高到低排列评估克隆。大样本等距选取含首尾的 400 个克隆，只缩减图面。"""
+    clones = sorted(point.clones, key=lambda g: (-g.agreement, tuple(g.branches.values()), g.clone))
+    total = len(clones)
     if not total:
         return ""
     if total > _SAMPLE:
-        groups = [groups[round(i * (total - 1) / (_SAMPLE - 1))] for i in range(_SAMPLE)]
-    n = len(groups)
-    branches, heading, caption = _branch_labels(groups, branch, total, zh)
+        clones = [clones[round(i * (total - 1) / (_SAMPLE - 1))] for i in range(_SAMPLE)]
+    n = len(clones)
+    branches, heading, caption = _branch_labels(clones, branch, total, zh)
     cols = len(branches)
     if point.classes:
         axis = "".join(f"<span>{escape(s)}</span>" for s in branches)
         colors = point.classes
         low = high = 0.0
     else:
-        values = [v[0] for g in groups for v in g.branches.values()]
+        values = [v[0] for g in clones for v in g.branches.values()]
         low, high = min(values), max(values)
         if unit:
             caption += f" {'单位' if zh else 'Unit'} · {escape(unit)}"
@@ -226,9 +231,9 @@ def outcomes(
     label = "一致率" if zh else "Agreement"
     if not point.classes:
         label = "一致得分" if zh else "Agreement score"
-    for i, g in enumerate(groups):
+    for i, g in enumerate(clones):
         shapes, desc = _mix(g, point.classes, cols) if point.classes else _dots(g, low, high)
-        tip = f"{escape(g.group)} · {label} {points(g.agreement)}{'%' if point.classes else ''} / {desc}"
+        tip = f"{escape(g.clone)} · {label} {points(g.agreement)}{'%' if point.classes else ''} / {desc}"
         # 每行都是独立的 SVG 视口，键盘只需进入图一次就能上下查看各行。
         rows.append(
             f'<svg y="{100 * i / n:.6f}%" height="{100 / n:.6f}%" tabindex="{-1 if i else 0}" '

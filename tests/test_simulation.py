@@ -70,25 +70,25 @@ def _records(table: dict[str, Array]) -> tuple[Array, Array]:
     names = np.unique(table["clone"][table["clone"] != ""])
     counts = np.zeros((len(names), 2, 3), dtype=int)
     eligible = (table["clone"] != "") & np.isin(table["type"], ["A", "B", "C"])
-    groups = np.searchsorted(names, table["clone"][eligible])
+    clones = np.searchsorted(names, table["clone"][eligible])
     wells = table["well"][eligible].astype(int) - 1
     labels = np.searchsorted(["A", "B", "C"], table["type"][eligible])
-    np.add.at(counts, (groups, wells, labels), 1)
+    np.add.at(counts, (clones, wells, labels), 1)
     return names, counts
 
 
 def _forecast(folder: Path, name: str, names: Array) -> Array:
-    """按条码取答卷，不依赖写入的组次序。"""
+    """按条码取答卷，不依赖写入的克隆次序。"""
     with (folder / f"{name}.csv").open(encoding="utf-8", newline="") as file:
         reader = csv.reader(file)
-        assert next(reader) == ["group", "A", "B", "C"]
-        rows = {group: list(map(float, values)) for group, *values in reader}
+        assert next(reader) == ["clone", "A", "B", "C"]
+        rows = {clone: list(map(float, values)) for clone, *values in reader}
     assert set(rows) == set(names)
-    return np.array([rows[group] for group in names])
+    return np.array([rows[clone] for clone in names])
 
 
 def _score(counts: Array, forecasts: Array) -> Array:
-    """把 docs/specs/scoring.md 的两孔参考实现按组向量化，同时给多份答卷计分。"""
+    """把 docs/specs/scoring.md 的两孔参考实现按克隆向量化，同时给多份答卷计分。"""
     paired = (counts.sum(axis=2) > 0).all(axis=1)
     records = counts[paired]
     p = records / records.sum(axis=2, keepdims=True)
@@ -192,10 +192,10 @@ def test_walk_score_and_excluded_cells(tmp_path: Path) -> None:
         return fate_probabilities(values[allowed], start, late, outcome, tuple(labels))
 
     probabilities = predict()
-    group = np.searchsorted(names, table["clone"][early & tagged])
+    clone = np.searchsorted(names, table["clone"][early & tagged])
     forecast = np.zeros((len(names), 3))
-    np.add.at(forecast, group, probabilities[tagged[early]])
-    forecast /= np.bincount(group)[:, None]
+    np.add.at(forecast, clone, probabilities[tagged[early]])
+    forecast /= np.bincount(clone)[:, None]
     _, score = _score(counts, forecast[None])
     assert 0 < score <= simulation.exact_scores()["seen_only"] + 0.04
     values[~allowed] = np.random.default_rng(1).normal(0, 1e4, size=values[~allowed].shape)
@@ -205,9 +205,9 @@ def test_walk_score_and_excluded_cells(tmp_path: Path) -> None:
 
 def test_small_study_and_reproducibility(tmp_path: Path) -> None:
     """小研究按克隆数缩放，换目录仍逐字节相同，换语言只影响题目和类型的写法。"""
-    first = simulation.write_study(tmp_path / "first", 0, groups=120)
-    second = simulation.write_study(tmp_path / "second", 0, groups=120)
-    english = simulation.write_study(tmp_path / "english", 0, "en", groups=120)
+    first = simulation.write_study(tmp_path / "first", 0, clones=120)
+    second = simulation.write_study(tmp_path / "second", 0, clones=120)
+    english = simulation.write_study(tmp_path / "english", 0, "en", clones=120)
     assert english.read_text(encoding="utf-8").isascii()
     assert sum(file.stat().st_size for file in first.parent.iterdir()) <= 200_000
     for file in first.parent.iterdir():

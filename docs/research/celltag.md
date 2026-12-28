@@ -10,7 +10,7 @@
 
 [主问题](../../benches/celltag/culture/study.toml)保留 Mono、Neutro、Baso/Eos/Mast、Ery/Meg、Lym、pDC、Ccr7_DC 七类成熟结局。另一题加入 MPP、MPP/GMP、MEP 三类未成熟细胞。两题都排除 `uns` 和 `Unk_1` 至 `Unk_3`，但这些细胞有克隆编号就仍按带条码处理。早期观测不按细胞类型筛选。
 
-分别在全部成对组、评估组检查每份至少两个细胞时的变化。只就主问题 `fate` 比较已发表的方法，种子 0，保留全部带条码的早期细胞。见[来源、已知问题和复算](../../benches/celltag/README.md)。
+分别在全部成对克隆、评估克隆检查每份至少两个细胞时的变化。只就主问题 `fate` 比较已发表的方法，种子 0，保留全部带条码的早期细胞。见[来源、已知问题和复算](../../benches/celltag/README.md)。
 
 ## 方法能看到哪些信息
 
