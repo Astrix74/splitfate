@@ -66,7 +66,7 @@ Both [LARRY](benches/larry/README.md) and [CellTag-multi](benches/celltag/README
 
 <!-- /splitfate:mouse-scores -->
 
-Compare scores only within a column because each experiment has its own zero point (predicting the overall mix) and ceiling. In each experiment, the four methods that use late cells directly shared a sample of 9,000 cells and used only training clones for calibration. The intervals come from resampling clones and leave out the effect of which cells were sampled, which can be large. On CellTag-multi, the uncalibrated walk scored -20.0 with [all eligible cells](benches/celltag/results/culture.json) and -61.8 with this sample. The human melanoma experiments had no usable early measurements, so we could estimate only the ceiling.
+Compare scores only within a column because each experiment has its own zero point (predicting the overall mix) and ceiling. In each experiment, the four methods that use late cells directly shared a sample of 9,000 cells and used only training clones for calibration. The intervals come from resampling clones and leave out the effect of which cells were sampled, which can be large. On CellTag-multi, the uncalibrated walk scored -20.0 with [all eligible cells](benches/celltag/results/culture.json) and -61.8 with this sample. The report excerpt at the top of this page also uses all eligible cells, so its LARRY walk scores differ from the table. The human melanoma experiments had no usable early measurements, so we could estimate only the ceiling.
 
 ## Do descendants of the same human melanoma cell reach the same state after treatment?
 
