@@ -55,6 +55,9 @@
 - **MOD-22** 内外层训练折分别识别常数特征，按训练常量居中、尺度取 1，避免加权方差舍入成负数。没有常数列时标准化结果逐位不变。 `test_constant_features`、`test_scaling_without_constants`
 - **MOD-23** 两套培养实验都用种子 0、1、2、3、4 各抽 9,000 个细胞。逐次保存输入指纹、全部答卷和区间，按克隆配对比较校准后与逻辑回归、校准后与校准游走、直接使用与原始游走。首页沿用种子 0。五次共用克隆和分折，不合并、不平均。 `test_sampling_report`、`test_sampling_record`
 
+- **MOD-24** [网络研究](../research/network.md)用公开模型接口交卷。按连续行的权重恢复克隆，内层三折分别标准化，按克隆平均概率的平方误差选参数。比例标签只展开正权重行，训练缺席类补零。 `test_inner_clones`、`test_clone_loss`、`test_network_scaling`、`test_expansion`、`test_missing_classes`
+- **MOD-25** 网络按固定种子交五份答卷和一份平均概率答卷。改变留出克隆的结局不改变它的预测。汇总逐折入选次数、得分和相对逻辑回归、森林、校准游走的配对分差。 `test_network_holdout`、`test_network_report`
+
 ## 关键参数和来源
 
 分折默认值见[配置](bench.md)。学习曲线默认开启，训练量为 25%、50%、75%、100%，各跑 3 次。树数、正则候选、近邻数与跳转率为项目设定。已发表方法的版本和参数见[脚本索引](../../methods/README.md)。
