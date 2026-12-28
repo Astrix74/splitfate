@@ -178,3 +178,32 @@ def test_reject_bad_probabilities(
         run(lambda states: np.tile(row, (states.n_start, 1)))
     assert error.value.code == 2
     assert not output.exists()
+
+
+@pytest.mark.parametrize("source", ["unbarcoded", "early", "fixed", "all"])
+def test_coordinates_do_not_change_inputs(tmp_path: Path, source: str) -> None:
+    """坐标来源只作说明，不能改变方法看到的细胞、特征和结局。"""
+    path = _study(tmp_path)
+    before, *labels = read_study(path, "fate")
+    path.write_text(f'coordinates = "{source}"\n' + path.read_text())
+    after, *actual = read_study(path, "fate")
+    assert actual == labels
+    np.testing.assert_array_equal(after.features, before.features)
+    np.testing.assert_array_equal(after.day, before.day)
+    np.testing.assert_array_equal(after.outcome, before.outcome)
+
+
+@pytest.mark.parametrize(
+    "field",
+    ['columns = {day="time"}', 'days = {"Day 2"=2}', 'missing = ["NA"]', "cells.h5ad", "cells.tsv"],
+)
+def test_unsupported_input_format(tmp_path: Path, field: str) -> None:
+    """核心能处理的新格式在独立脚本需先整理，不能忽略配置或误报未知字段。"""
+    path = _study(tmp_path)
+    text = path.read_text()
+    path.write_text(field + "\n" + text if "=" in field else text.replace("cells.csv.gz", field))
+    with pytest.raises(ValueError) as error:
+        read_study(path, "fate")
+    assert "不认识" not in str(error.value)
+    for name in ("cell", "clone", "day", "type", "CSV", ".npz"):
+        assert name in str(error.value)

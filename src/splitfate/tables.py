@@ -7,10 +7,10 @@ import math
 import re
 import tomllib
 import zlib
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field, fields
 from decimal import Decimal, InvalidOperation
-from hashlib import sha256
+from hashlib import file_digest
 from itertools import zip_longest
 from operator import ne
 from pathlib import Path, PureWindowsPath
@@ -42,35 +42,45 @@ class Location(NamedTuple):
     en: str
 
 
-def read_bytes(path: Path) -> bytes:
-    """读出原始文件供表格和特征共用，无法读取时只显示文件名。"""
+def fingerprint(path: Path, rows: int) -> InputFile:
+    """按原始字节分块计算文件指纹，避免在内存中另存一份大文件。"""
     try:
-        if not path.is_file():
-            raise FileNotFoundError
-        return path.read_bytes()
-    except (OSError, ValueError) as exc:
+        with path.open("rb") as stream:
+            return InputFile(path.name, file_digest(stream, "sha256").hexdigest(), rows)
+    except OSError as exc:
         raise InputError(
-            f"{path.name} 文件不存在或无法读取，请检查路径和读取权限。",
-            f"Check the path and permissions for {path.name}, which could not be read.",
+            f"{path.name} 无法计算指纹，请检查文件和读取权限。",
+            f"Check the file and read permissions for {path.name}. Its fingerprint could not be computed.",
         ) from exc
 
 
-def read_text(path: Path) -> tuple[bytes, str]:
-    """用原始字节算指纹，解析文字前先按扩展名解压并去掉 UTF-8 签名。"""
-    raw = read_bytes(path)
+def _text_lines(path: Path) -> Iterator[str]:
+    """逐行解压和解码。保留解码失败的字节到分行后再报错，避免预读缓冲区造成行号偏差。"""
     try:
-        data = gzip.decompress(raw) if path.suffix.lower() == ".gz" else raw
-        return raw, data.decode("utf-8-sig")
-    except (OSError, EOFError, zlib.error) as exc:
+        if not path.is_file():
+            raise FileNotFoundError
+        with (
+            gzip.open(path, "rb") if path.suffix.lower() == ".gz" else path.open("rb") as binary,
+            io.TextIOWrapper(
+                binary, encoding="utf-8-sig", errors="surrogateescape", newline=""
+            ) as stream,
+        ):
+            for number, line in enumerate(stream, 1):
+                if re.search(r"[\udc80-\udcff]", line):
+                    raise InputError(
+                        f"{path.name} 第 {number} 行编码错误，请另存为 UTF-8。",
+                        f"Fix the encoding error on line {number} of {path.name} by saving the file as UTF-8.",
+                    )
+                yield line
+    except (gzip.BadGzipFile, EOFError, zlib.error) as exc:
         raise InputError(
             f"{path.name} 无法解压，请检查 gzip 文件是否完整。",
             f"Check that {path.name} is a complete gzip file. It could not be decompressed.",
         ) from exc
-    except UnicodeDecodeError as exc:
-        line = len(exc.object[: exc.start + 1].splitlines())
+    except OSError as exc:
         raise InputError(
-            f"{path.name} 第 {line} 行编码错误，请另存为 UTF-8。",
-            f"Fix the encoding error on line {line} of {path.name} by saving the file as UTF-8.",
+            f"{path.name} 文件不存在或无法读取，请检查路径和读取权限。",
+            f"Check the path and permissions for {path.name}, which could not be read.",
         ) from exc
 
 
@@ -180,7 +190,7 @@ def read_config(path: str | Path, kind: str) -> tuple[Path, Config, dict[str, An
             f"Check the path to {config.name} because its folder cannot be resolved.",
         ) from exc
     file = path_inside(folder, config.name, Location(f"{config.name}，配置文件", config.name), kind)
-    _, text = read_text(file)
+    text = "".join(_text_lines(file))
     lines = text.splitlines()
     try:
         data = tomllib.loads(text)
@@ -368,15 +378,16 @@ def _check_header(header: Location, columns: tuple[str, ...], required: tuple[st
 
 def _csv_table(path: Path, required: tuple[str, ...], inputs: list[InputFile]) -> Sheet:
     """表头算第 1 行。空行保留行号，引号内的换行和表格软件一样算同一行。"""
-    raw, text = read_text(path)
-    reader = csv.reader(io.StringIO(text, newline=""), strict=True)
+    reader = csv.reader(_text_lines(path), strict=True)
     name = Location(path.name, path.name)
-    header = Location(f"{path.name} 第 1 行", f"{path.name}, line 1") if text else name
     rows = []
     line = 0
     columns: tuple[str, ...] = ()
     try:
         columns = tuple(next(reader, ()))
+        header = (
+            Location(f"{path.name} 第 1 行", f"{path.name}, line 1") if reader.line_num else name
+        )
         line = 1
         _check_header(header, columns, required)
         for cells in reader:
@@ -395,7 +406,7 @@ def _csv_table(path: Path, required: tuple[str, ...], inputs: list[InputFile]) -
             f"{path.name} 第 {line + 1} 行，CSV 格式错误，请检查引号和分隔符。",
             f"Check quotes and separators to fix invalid CSV in {path.name} on line {line + 1}.",
         ) from exc
-    inputs.append(InputFile(path.name, sha256(raw).hexdigest(), len(rows)))
+    inputs.append(fingerprint(path, len(rows)))
     return Sheet(name, header, columns, rows)
 
 

@@ -1,19 +1,19 @@
 """读入并核对谱系研究，按题目取出观测和结局，再把逐细胞答卷对齐到相同的观测行。"""
 
-import io
+import json
 import math
 import re
 import zlib
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import fields, replace
-from hashlib import sha256
 from pathlib import Path
 from typing import Any, get_args
 from zipfile import BadZipFile
 
 import numpy as np
 
+from .h5ad import open_h5ad
 from .tables import (
     Config,
     InputError,
@@ -22,17 +22,22 @@ from .tables import (
     Sheet,
     check_setting,
     check_spelling,
+    fingerprint,
     path_inside,
-    read_bytes,
     read_config,
     read_sheet,
 )
-from .types import Array, Bench, Cells, CheckCode, InputFile, Question, Study, Table
+from .types import Array, Bench, Cells, CheckCode, Coordinates, InputFile, Question, Study, Table
 
 _CORE = ("cell", "clone", "day", "type")
 _LISTS = ("start_days", "fate_days", "keep", "drop", "strata")
 _MEMORY = Location("内存谱系表", "the in-memory lineage table")
-_STUDY_FIELDS = {f.name for f in fields(Study)} - {"inputs"} | {"features"}
+_STUDY_FIELDS = {f.name for f in fields(Study)} - {"inputs"} | {
+    "features",
+    "columns",
+    "days",
+    "missing",
+}
 _QUESTION_FIELDS = {f.name for f in fields(Question)}
 
 
@@ -67,6 +72,12 @@ def _settings(data: Mapping[str, Any], config: Config) -> None:
             key in ("library", "batch", "source", "license") and data[key] is None
         ):
             check_setting(key, data[key], config.where(key))
+    if data.get("coordinates") not in (None, *get_args(Coordinates.__value__)):
+        raise _error(
+            config.where("coordinates"),
+            "坐标来源不明，请填写 unbarcoded、early、all 或 fixed。",
+            "Specify the coordinate source as unbarcoded, early, all or fixed.",
+        )
     accepted = data.get("accepted", {})
     where = config.where("accepted")
     if not isinstance(accepted, Mapping):
@@ -203,6 +214,10 @@ def _check_placement(data: dict[str, Any], config: Config) -> None:
         "same_start": '"Same clone"',
         "cells": '"cells.csv"',
         "features": '"features.npz"',
+        "coordinates": '"unbarcoded"',
+        "columns": '{ clone = "clone_id" }',
+        "days": '{ "Day 2" = 2 }',
+        "missing": '["NA"]',
         "library": '"library"',
         "batch": '"batch"',
         "accepted": "{}",
@@ -280,19 +295,111 @@ def _check_names(where: Location, columns: tuple[str, ...], requested: Sequence[
         )
 
 
-def _from_sheet(sheet: Sheet, columns: Sequence[str]) -> Cells:
-    """读取四列必填信息及被引用的文字列。允许未注释、没有条码或暂时用不到的字段留空。"""
-    _check_names(sheet.header, sheet.columns, columns)
+def missing_label(label: str) -> bool:
+    """识别常见的文字占位符。只在 init 建议写入，正式读表始终以用户的清单为准。"""
+    return label.casefold() in {"nan", "na", "n/a", "<na>", "none", "null", "unassigned"}
 
-    def labels(key: str) -> Array:
+
+def _mapping(
+    data: dict[str, Any], config: Config
+) -> tuple[dict[str, str], dict[str, float] | None, list[str]]:
+    """先验证原列名、日期字典和缺失写法，取数后 Study 只保留统一的细胞表。"""
+    columns = data.pop("columns", {})
+    where = config.where("columns")
+    if not isinstance(columns, dict):
+        raise _error(where, "请用表格指定原列名。", "Map each field to a column name in a table.")
+    for key, value in columns.items():
+        if key not in _CORE[1:]:
+            raise _error(
+                where,
+                f"不能映射 {key}，请只指定 clone、day 和 type 的原列名。",
+                f"Remove {key}. Only clone, day and type may be mapped.",
+            )
+        check_setting(key, value, where)
+    missing = data.pop("missing", [])
+    if not isinstance(missing, list):
+        raise _error(
+            config.where("missing"),
+            "请用数组列出表示缺失的文字。",
+            "List missing labels in an array.",
+        )
+    for item in missing:
+        check_setting("missing", item, config.where("missing"))
+    days = data.pop("days", None)
+    if days is not None:
+        where = config.where("days")
+        if not isinstance(days, dict):
+            raise _error(
+                where, "请用表格把采样日写法对应到数字。", "Map day labels to numbers in a table."
+            )
+        for label, day in days.items():
+            if not label.strip() or type(day) not in (int, float):
+                raise _error(
+                    where,
+                    f"请把采样日 {label!r} 对应到有限数字，日期名不能为空。",
+                    f"Map a non-empty day label to a finite number. Check {label!r}.",
+                )
+            days[label] = Row(where, {label: day}).number(label)
+    return {key: columns.get(key, key) for key in _CORE}, days, missing
+
+
+def _from_sheet(
+    sheet: Sheet,
+    columns: Sequence[str],
+    *,
+    names: Mapping[str, str] | None = None,
+    days: Mapping[str, float] | None = None,
+    missing: Sequence[str] = (),
+) -> Cells:
+    """用原列名定位错误。采样日按完整字典转换，只有克隆和类型两列应用缺失清单。"""
+    source = names or {key: key for key in _CORE}
+    _check_names(sheet.header, sheet.columns, [*source.values(), *columns])
+
+    def labels(key: str, *, required: bool = False) -> Array:
         """文字列不转成数字，保留编号开头的零。"""
-        return np.array([row.label(key, optional=key != "cell") for row in sheet.rows])
+        return np.array([row.label(key, optional=not required) for row in sheet.rows])
 
+    clone = labels(source["clone"])
+    kinds = labels(source["type"])
+    if missing:
+        for values in (clone, kinds):
+            values[np.isin(values, missing)] = ""
+    undeclared = {v for v in np.unique(clone).tolist() if missing_label(v)}
+    if undeclared:
+        first = next(i for i, value in enumerate(clone) if value in undeclared)
+        example = "missing = " + json.dumps([*missing, *sorted(undeclared)], ensure_ascii=False)
+        key = source["clone"]
+        raise _error(
+            sheet.rows[first].where,
+            f"{key} 列疑似用文字表示缺失，可能把无条码的细胞算成同一个克隆。请核对并在配置顶层填写 {example}。",
+            f"Column {key} may group unbarcoded cells into a single clone. Check the labels and set {example} at the top level.",
+        )
+    day = source["day"]
+    if days is None:
+        try:
+            dates = np.array([row.number(day) for row in sheet.rows])
+        except InputError as exc:
+            raise InputError(
+                f"{exc.zh} 若采样日是文字，请在配置顶层用 days 映射到数字。",
+                f"{exc.en} For text labels, map them to numbers in days at the top level.",
+            ) from exc
+    else:
+        raw = labels(day, required=True)
+        unknown = sorted(set(raw.tolist()) - days.keys())
+        if unknown:
+            first = int(np.isin(raw, unknown).argmax())
+            choices = ", ".join(unknown)
+            raise _error(
+                sheet.rows[first].where,
+                f"{day} 列有未转换的采样日，请在 days 中补上 {choices}。",
+                f"Add mappings in days for the following labels in column {day}: {choices}.",
+            )
+        dates = np.array([days[value] for value in raw], dtype=float)
     cells = Cells(
-        labels("cell"),
-        labels("clone"),
-        np.array([row.number("day") for row in sheet.rows]),
-        labels("type"),
+        labels(source["cell"], required=True),
+        clone,
+        dates,
+        kinds,
         {key: labels(key) for key in columns},
     )
     _check_ids(cells.cell, sheet)
@@ -394,9 +501,8 @@ def _sample_ids(ids: set[str]) -> str:
 
 def _load_features(path: Path, cells: Cells, inputs: list[InputFile]) -> Array:
     """只允许不依赖 pickle 的 NumPy 压缩包。核对两套编号后，按谱系表的次序取回各行特征。"""
-    raw = read_bytes(path)
     try:
-        archive = np.load(io.BytesIO(raw), allow_pickle=False)
+        archive = np.load(path, allow_pickle=False)
         if not isinstance(archive, np.lib.npyio.NpzFile):
             raise TypeError
         with archive:
@@ -431,7 +537,7 @@ def _load_features(path: Path, cells: Cells, inputs: list[InputFile]) -> Array:
             f"Column cell in {path.name} has {', '.join(en)}. Match each lineage cell exactly once.",
         )
     features = _features(values, len(ids), path.name)
-    inputs.append(InputFile(path.name, sha256(raw).hexdigest(), len(ids)))
+    inputs.append(fingerprint(path, len(ids)))
     index = {key: i for i, key in enumerate(ids.tolist())}
     return features[[index[key] for key in cells.cell]]
 
@@ -525,13 +631,13 @@ def load_study(path: str | Path) -> Study:
     _check_placement(data, config)
     config.check_fields(data, _STUDY_FIELDS, ("name", "same_start", "cells", "questions"))
     _settings(data, config)
-    paths = {}
-    for key in ("cells", "features"):
-        if key in data:
-            value = data.pop(key)
-            where = config.where(key)
-            check_setting(key, value, where)
-            paths[key] = path_inside(folder, value, where, "study")
+    names, days, missing = _mapping(data, config)
+    source = data.pop("cells")
+    check_setting("cells", source, config.where("cells"))
+    path = path_inside(folder, source, config.where("cells"), "study")
+    features = data.pop("features", None)
+    if features is not None:
+        check_setting("features", features, config.where("features"))
     entries = data.pop("questions")
     configs = _question_config(config, len(entries))
     keys: set[str] = set()
@@ -545,11 +651,29 @@ def load_study(path: str | Path) -> Study:
             )
         questions.append(_question(entry, section, keys))
     inputs: list[InputFile] = []
-    sheet = read_sheet(paths["cells"], _MEMORY, inputs, *_CORE[1:], identifier="cell")
     columns = _references(questions, data.get("library"), data.get("batch"))
-    cells = _from_sheet(sheet, columns)
-    if "features" in paths:
-        cells = replace(cells, features=_load_features(paths["features"], cells, inputs))
+    if path.suffix.lower() == ".h5ad":
+        role = Location(f"{path.name} 的 obs", f"obs in {path.name}")
+        with open_h5ad(path) as obs:
+            names["cell"] = obs.index
+            requested = list(dict.fromkeys([*names.values(), *columns]))
+            _check_names(role, (obs.index, *obs.columns), requested)
+            sheet = read_sheet(
+                {key: obs.column(key) for key in requested}, role, inputs, identifier=obs.index
+            )
+            matrix = obs.features(features) if features is not None else None
+        inputs.append(fingerprint(path, len(sheet.rows)))
+    else:
+        sheet = read_sheet(path, _MEMORY, inputs, identifier="cell")
+        matrix = None
+    cells = _from_sheet(sheet, columns, names=names, days=days, missing=missing)
+    if matrix is not None:
+        cells = replace(
+            cells, features=_features(matrix, len(cells.cell), f"{path.name} obsm/{features}")
+        )
+    elif features is not None:
+        feature_path = path_inside(folder, features, config.where("features"), "study")
+        cells = replace(cells, features=_load_features(feature_path, cells, inputs))
     study = Study(cells=cells, questions=tuple(questions), inputs=tuple(inputs), **data)
     _validate(study, configs, sheet)
     return study
