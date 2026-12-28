@@ -135,10 +135,11 @@ def test_network_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, small_g
             assert delta["low"] < delta["high"]
 
 
-def test_network_record() -> None:
-    """把锁定的参数、内置答卷和文中的分差逐项对回 LARRY 的程序输出。"""
+@pytest.mark.parametrize(("dataset", "label"), [("larry", "2"), ("celltag", "神经网络")])
+def test_network_record(dataset: str, label: str) -> None:
+    """把锁定的参数、内置答卷和文中的分差逐项对回两套实验的程序输出。"""
     root = Path(__file__).parents[1]
-    folder = root / "benches/larry/results"
+    folder = root / f"benches/{dataset}/results"
     original = json.loads((folder / "culture.json").read_bytes())
     report = json.loads((folder / "network.json").read_bytes())
     assert report["inputs"] == original["inputs"]
@@ -162,7 +163,7 @@ def test_network_record() -> None:
     for params, candidate in zip(network.GRID, candidates, strict=True):
         assert candidate == {**asdict(params), "selected": candidate["selected"]}
     text = (root / "docs/research/network.md").read_text()
-    row = "| 2 |"
+    row = f"| {label} |"
     for field in ("score", "versus_baseline", "versus_forest", "versus_walk"):
         interval = report["entries"]["network"][field]
         estimate, low, high = (100 * interval[k] for k in ("estimate", "low", "high"))

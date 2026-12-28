@@ -21,3 +21,4 @@
 - 收录 [LARRY 三个实验](benches/larry/README.md)的汇总与复算步骤，以及 [CellRank、CoSpar 和最优传输](methods/README.md)的独立脚本。首页总表比较了它们在 LARRY 和 CellTag-multi 两项培养实验主问题上的得分。
 - 加入 [CellTag-multi 小鼠血细胞培养](benches/celltag/README.md)。提供文库对应关系、两种结局筛法、每份至少两个细胞的对照，以及与 LARRY 的比较和复算步骤。
 - 加入 [FateMap 人类黑色素瘤细胞](benches/fatemap/README.md)。比较两种细胞系用药后和一种细胞系未用药时的状态上限，另列不同分类方式、标志基因表达和跨实验条码核对结果。
+- 加入[神经网络与逻辑回归的比较](docs/research/network.md)。先公开规则和配方，再到 CellTag-multi 上只运行一次，两者分不出高下。

@@ -1,0 +1,473 @@
+{
+  "study": {
+    "name": "CellTag-multi，小鼠血细胞培养",
+    "source": "Jindal 等，Nature Biotechnology（2024），doi:10.1038/s41587-023-01931-4，GSE216606，doi:10.6084/m9.figshare.26367055.v1",
+    "license": "克隆表和 GEO 记录未注明数据许可证。Figshare 的 DOI 登记为 CC BY 4.0，条目 API 的许可字段为空。",
+    "cells": 82784,
+    "clones": 5970,
+    "days": [
+      2.5,
+      5.0
+    ]
+  },
+  "software": {
+    "splitfate": "0.1.0",
+    "python": "3.12.13",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.10.0"
+  },
+  "settings": {
+    "seed": 0,
+    "folds": 5,
+    "repeats": 5,
+    "draws": 2000,
+    "permutations": 1000,
+    "shuffles": 200,
+    "learning_curve": false,
+    "fractions": [
+      0.25,
+      0.5,
+      0.75,
+      1.0
+    ],
+    "learning_repeats": 3,
+    "walk": true
+  },
+  "inputs": [
+    {
+      "name": "cells.csv.gz",
+      "sha256": "00f53091b696d43ce75ce4468af5ce3d4c58580aabb23acd6d5c81e05cbd0031",
+      "rows": 82784
+    },
+    {
+      "name": "features.npz",
+      "sha256": "5cca902556c8839d4c6e92bb3bd03b27f04605b1d843795f265f8371511daba6",
+      "rows": 82784
+    }
+  ],
+  "recipe": {
+    "model": "MLPClassifier",
+    "activation": "tanh",
+    "solver": "adam",
+    "learning_rate_init": 0.03,
+    "shuffle": false,
+    "early_stopping": false,
+    "batch_size": "full",
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "inner_seed": 0,
+    "inner_folds": 3,
+    "selection": "squared_error_of_clone_mean_probabilities"
+  },
+  "candidates": [
+    {
+      "width": 16,
+      "alpha": 20.0,
+      "epochs": 36,
+      "selected": 0
+    },
+    {
+      "width": 16,
+      "alpha": 20.0,
+      "epochs": 64,
+      "selected": 0
+    },
+    {
+      "width": 32,
+      "alpha": 20.0,
+      "epochs": 36,
+      "selected": 0
+    },
+    {
+      "width": 32,
+      "alpha": 20.0,
+      "epochs": 64,
+      "selected": 5
+    },
+    {
+      "width": 16,
+      "alpha": 10.0,
+      "epochs": 36,
+      "selected": 5
+    },
+    {
+      "width": 16,
+      "alpha": 10.0,
+      "epochs": 64,
+      "selected": 1
+    },
+    {
+      "width": 32,
+      "alpha": 10.0,
+      "epochs": 36,
+      "selected": 13
+    },
+    {
+      "width": 32,
+      "alpha": 10.0,
+      "epochs": 64,
+      "selected": 1
+    }
+  ],
+  "graded": 382,
+  "ceiling": {
+    "estimate": 0.4821595995093796,
+    "low": 0.4053078089053533,
+    "high": 0.5535349556170567,
+    "se": 0.03819433438930297
+  },
+  "entries": {
+    "logistic": {
+      "score": {
+        "estimate": 0.29363442585629185,
+        "low": 0.22060148136033084,
+        "high": 0.35700986881799873,
+        "se": 0.03419848198054367
+      },
+      "missed": {
+        "estimate": 0.18852517365308774,
+        "low": 0.12873262807048536,
+        "high": 0.2501011171694524,
+        "se": 0.03117469801144501
+      },
+      "versus_baseline": {
+        "estimate": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "se": 0.0
+      },
+      "versus_walk": {
+        "estimate": 0.04498423808825924,
+        "low": 0.011930790631680215,
+        "high": 0.07982852517350673,
+        "se": 0.01731004767030233
+      },
+      "accuracy": 0.7923630100300136,
+      "typical_error": null,
+      "source": "builtin",
+      "learning_curve": null,
+      "conclusion": "room_to_improve"
+    },
+    "forest": {
+      "score": {
+        "estimate": 0.2819502558663606,
+        "low": 0.221574370407299,
+        "high": 0.33345809058748166,
+        "se": 0.028443023847844345
+      },
+      "missed": {
+        "estimate": 0.200209343643019,
+        "low": 0.14383916518210177,
+        "high": 0.2571981025884964,
+        "se": 0.029319224571060416
+      },
+      "versus_baseline": {
+        "estimate": -0.01168416998993127,
+        "low": -0.03347210994525175,
+        "high": 0.012936432085759803,
+        "se": 0.011329553153960692
+      },
+      "versus_walk": {
+        "estimate": 0.03330006809832797,
+        "low": 0.0040029020014470725,
+        "high": 0.06473947863976112,
+        "se": 0.015442491542047592
+      },
+      "accuracy": 0.7886658854559256,
+      "typical_error": null,
+      "source": "builtin",
+      "learning_curve": null,
+      "conclusion": "room_to_improve"
+    },
+    "network": {
+      "score": {
+        "estimate": 0.2930562092320135,
+        "low": 0.22030313106751262,
+        "high": 0.35632568509564283,
+        "se": 0.034127503219258296
+      },
+      "missed": {
+        "estimate": 0.1891033902773661,
+        "low": 0.12997648379924118,
+        "high": 0.25138740784675356,
+        "se": 0.03130997650776783
+      },
+      "versus_baseline": {
+        "estimate": -0.0005782166242783715,
+        "low": -0.010083089181518253,
+        "high": 0.009800373050204408,
+        "se": 0.005105965245590603
+      },
+      "versus_walk": {
+        "estimate": 0.04440602146398087,
+        "low": 0.011405764116780927,
+        "high": 0.07961574599137389,
+        "se": 0.017264122336367864
+      },
+      "accuracy": 0.7936064655273958,
+      "typical_error": null,
+      "source": "model",
+      "learning_curve": null,
+      "conclusion": "room_to_improve",
+      "versus_forest": {
+        "estimate": 0.011105953365652899,
+        "low": -0.010845863317573885,
+        "high": 0.03248669153889597,
+        "se": 0.010933998641468164
+      }
+    },
+    "seed_0": {
+      "score": {
+        "estimate": 0.29190736604533196,
+        "low": 0.21920489199623147,
+        "high": 0.354513925558114,
+        "se": 0.034168219647938716
+      },
+      "missed": {
+        "estimate": 0.19025223346404763,
+        "low": 0.13092831090884824,
+        "high": 0.2518111136074486,
+        "se": 0.0311969094284749
+      },
+      "versus_baseline": {
+        "estimate": -0.0017270598109598856,
+        "low": -0.012922376187752188,
+        "high": 0.0098606442002337,
+        "se": 0.005797166013886712
+      },
+      "versus_walk": {
+        "estimate": 0.04325717827729936,
+        "low": 0.010047263354362651,
+        "high": 0.07894199598142865,
+        "se": 0.017326384676353182
+      },
+      "accuracy": 0.7915776697158775,
+      "typical_error": null,
+      "source": "model",
+      "learning_curve": null,
+      "conclusion": "room_to_improve",
+      "versus_forest": {
+        "estimate": 0.009957110178971385,
+        "low": -0.012605363391397869,
+        "high": 0.03166649526144265,
+        "se": 0.011133107194581595
+      }
+    },
+    "seed_1": {
+      "score": {
+        "estimate": 0.2911035588667378,
+        "low": 0.21783406983396444,
+        "high": 0.3550630320595918,
+        "se": 0.03451258500531862
+      },
+      "missed": {
+        "estimate": 0.1910560406426418,
+        "low": 0.13115563463822288,
+        "high": 0.25332678878933573,
+        "se": 0.03148714717027468
+      },
+      "versus_baseline": {
+        "estimate": -0.0025308669895540703,
+        "low": -0.012442480208745828,
+        "high": 0.00812488492057371,
+        "se": 0.005348667210923497
+      },
+      "versus_walk": {
+        "estimate": 0.04245337109870517,
+        "low": 0.00896546760404687,
+        "high": 0.0776436442016676,
+        "se": 0.017278614156671326
+      },
+      "accuracy": 0.795569816312736,
+      "typical_error": null,
+      "source": "model",
+      "learning_curve": null,
+      "conclusion": "room_to_improve",
+      "versus_forest": {
+        "estimate": 0.0091533030003772,
+        "low": -0.013892231169628061,
+        "high": 0.03146704572366256,
+        "se": 0.01143436572189942
+      }
+    },
+    "seed_2": {
+      "score": {
+        "estimate": 0.2941886604250792,
+        "low": 0.22117255542573472,
+        "high": 0.35661251081263756,
+        "se": 0.03409775340437856
+      },
+      "missed": {
+        "estimate": 0.1879709390843004,
+        "low": 0.12777631529449687,
+        "high": 0.24882090098248022,
+        "se": 0.031127452705003156
+      },
+      "versus_baseline": {
+        "estimate": 0.0005542345687873373,
+        "low": -0.009918727730328092,
+        "high": 0.011952042131643251,
+        "se": 0.0056430333202574755
+      },
+      "versus_walk": {
+        "estimate": 0.04553847265704658,
+        "low": 0.0114947002097304,
+        "high": 0.08089045050484436,
+        "se": 0.01767848222757842
+      },
+      "accuracy": 0.7928647552307116,
+      "typical_error": null,
+      "source": "model",
+      "learning_curve": null,
+      "conclusion": "room_to_improve",
+      "versus_forest": {
+        "estimate": 0.012238404558718607,
+        "low": -0.010507370898120936,
+        "high": 0.03407491781448722,
+        "se": 0.011244558137339674
+      }
+    },
+    "seed_3": {
+      "score": {
+        "estimate": 0.2897457062205706,
+        "low": 0.2180294884443745,
+        "high": 0.3520982842921696,
+        "se": 0.03382938592666352
+      },
+      "missed": {
+        "estimate": 0.19241389328880898,
+        "low": 0.1328823825765467,
+        "high": 0.25417062878196367,
+        "se": 0.03165248990930067
+      },
+      "versus_baseline": {
+        "estimate": -0.0038887196357212384,
+        "low": -0.01431820281431898,
+        "high": 0.007119080725421144,
+        "se": 0.005397991900645708
+      },
+      "versus_walk": {
+        "estimate": 0.041095518452538005,
+        "low": 0.008783980012041082,
+        "high": 0.07649542160570781,
+        "se": 0.01709295507391681
+      },
+      "accuracy": 0.7909886644802753,
+      "typical_error": null,
+      "source": "model",
+      "learning_curve": null,
+      "conclusion": "room_to_improve",
+      "versus_forest": {
+        "estimate": 0.007795450354210032,
+        "low": -0.013732006194420582,
+        "high": 0.02853352041683371,
+        "se": 0.010832276737987976
+      }
+    },
+    "seed_4": {
+      "score": {
+        "estimate": 0.29287274831601395,
+        "low": 0.2195355717344087,
+        "high": 0.3564286256113523,
+        "se": 0.0344560994105471
+      },
+      "missed": {
+        "estimate": 0.18928685119336564,
+        "low": 0.1296305739571051,
+        "high": 0.2506876142351304,
+        "se": 0.03149257059926093
+      },
+      "versus_baseline": {
+        "estimate": -0.0007616775402778941,
+        "low": -0.011230576718833044,
+        "high": 0.010310562064333033,
+        "se": 0.005545067669528965
+      },
+      "versus_walk": {
+        "estimate": 0.04422256054798135,
+        "low": 0.010040673949554267,
+        "high": 0.07966181814843618,
+        "se": 0.017652385660083803
+      },
+      "accuracy": 0.7976640571504324,
+      "typical_error": null,
+      "source": "model",
+      "learning_curve": null,
+      "conclusion": "room_to_improve",
+      "versus_forest": {
+        "estimate": 0.010922492449653376,
+        "low": -0.012072189855413607,
+        "high": 0.03263381320904277,
+        "se": 0.011136205739831446
+      }
+    },
+    "walk": {
+      "score": {
+        "estimate": -0.20032647976176743,
+        "low": -0.2969509125252471,
+        "high": -0.13051814468021852,
+        "se": 0.043010511195194404
+      },
+      "missed": {
+        "estimate": 0.682486079271147,
+        "low": 0.6007510754330573,
+        "high": 0.7804784579950368,
+        "se": 0.04583506693880746
+      },
+      "versus_baseline": {
+        "estimate": -0.4939609056180593,
+        "low": -0.5783404806749444,
+        "high": -0.4190668433820086,
+        "se": 0.04111600882255578
+      },
+      "versus_walk": {
+        "estimate": -0.44897666752980003,
+        "low": -0.5325831250321782,
+        "high": -0.3764597289649686,
+        "se": 0.04074476490918788
+      },
+      "accuracy": 0.7376897237467797,
+      "typical_error": null,
+      "source": "walk",
+      "learning_curve": null,
+      "conclusion": "room_to_improve"
+    },
+    "walk_fit": {
+      "score": {
+        "estimate": 0.2486501877680326,
+        "low": 0.18303193174493054,
+        "high": 0.3041917838205393,
+        "se": 0.030823175861391716
+      },
+      "missed": {
+        "estimate": 0.23350941174134698,
+        "low": 0.17416488601267438,
+        "high": 0.2961597093458217,
+        "se": 0.03164197453189847
+      },
+      "versus_baseline": {
+        "estimate": -0.04498423808825924,
+        "low": -0.0798285251735068,
+        "high": -0.011930790631680222,
+        "se": 0.01731004767030233
+      },
+      "versus_walk": {
+        "estimate": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "se": 0.0
+      },
+      "accuracy": 0.7719575864832288,
+      "typical_error": null,
+      "source": "walk",
+      "learning_curve": null,
+      "conclusion": "room_to_improve"
+    }
+  }
+}
