@@ -1,24 +1,40 @@
 # 用 uv 锁定开发和测试环境，构建时只打包 src 下的库。
 [build-system]
-requires = ["hatchling>=1.33.0"]
+requires = ["hatchling>=1.33.0", "hatch-fancy-pypi-readme>=25.1.0"]
 build-backend = "hatchling.build"
 
 [project]
 name = "splitfate"
 version = "0.1.0"
-description = "用姐妹细胞量出细胞命运能被预测到什么程度，再用同一把尺子给各种方法打分。"
+description = "Use sister cell outcomes to estimate a ceiling for cell fate prediction and score methods against it."
+dynamic = ["readme"]
+keywords = ["cell fate", "lineage tracing", "single-cell", "benchmarking"]
+classifiers = [
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+    "Typing :: Typed",
+]
 requires-python = ">=3.12"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 dependencies = [
-    "h5py>=3.16.0",
-    "numpy>=2.5",
+    "h5py>=3.12.1",
+    "numpy>=2.2.5",
+    # LogisticRegression 从 1.10 起支持用 alpha 指定正则强度。
     "scikit-learn>=1.10",
-    "scipy>=1.18",
+    # macOS 27 arm64 无法加载 SciPy 1.15.0 和 1.15.3 的 wheel 中的 PROPACK。
+    "scipy>=1.16",
 ]
 
 [project.urls]
 Repository = "https://github.com/Astrix74/splitfate"
+Documentation = "https://github.com/Astrix74/splitfate/blob/main/README.en.md"
+Changelog = "https://github.com/Astrix74/splitfate/blob/main/CHANGELOG.md"
+Issues = "https://github.com/Astrix74/splitfate/issues"
 
 [project.scripts]
 splitfate = "splitfate.cli:main"
@@ -30,11 +46,24 @@ dev = [
     "ruff>=0.17.8",
 ]
 
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+fragments = [{ path = "README.en.md" }]
+
+# PyPI 页面跟随发布标签。先让图片指向原始文件，再把其余相对链接指向 GitHub 文件页。
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '(!\[[^\]\n]*\]\()(?![a-zA-Z][\w+.-]*:|[/#])(?:\./)?'
+replacement = '\1https://raw.githubusercontent.com/Astrix74/splitfate/v$HFPR_VERSION/'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '(\]\()(?![a-zA-Z][\w+.-]*:|[/#])(?:\./)?'
+replacement = '\1https://github.com/Astrix74/splitfate/blob/v$HFPR_VERSION/'
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/splitfate"]
 
 [tool.hatch.build.targets.sdist]
-include = ["/src/splitfate"]
+include = ["/src/splitfate", "/README.en.md"]
 
 [tool.ruff]
 line-length = 100
