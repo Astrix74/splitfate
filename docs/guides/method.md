@@ -4,7 +4,8 @@
 
 1. 在 `methods/` 目录新建独立脚本，文件名避开所导入的包名。参照现有脚本用 PEP 723 固定依赖并注明方法、参数、许可证和出处。不要导入 `splitfate`。
 2. 从 `common` 导入 `States` 和 `run`，写一个 `predict(states: States)`。只使用传入的数据。`features` 和 `day` 按日期、细胞编号排好，前 `n_start` 行是早期细胞。`outcome` 为 −1 时不是终点，其他值是从 0 开始的终点类型编号。
-3. 返回形状为 `(states.n_start, states.n_types)` 的非负概率矩阵，保持早期行序和类型编号顺序。脚本入口调用 `run(predict)`，由公共入口检查并写表。用模拟克隆验证能交卷，再调换带条码晚期细胞的特征和名单内的类型，确认输出逐字节相同。
+3. 返回形状为 `(states.n_start, states.n_types)` 的非负概率矩阵，保持早期行序和类型编号顺序。没有答案时整行返回 NaN。例如 CoSpar 分给题目允许终点的总权重为零，就无法归一化。不要填补概率。
+4. 脚本入口调用 `run(predict)`，由公共入口检查并写表。用模拟克隆验证能交卷，再调换带条码晚期细胞的特征和名单内的类型，确认输出逐字节相同。
 
 ## 用现有脚本试跑
 
@@ -34,7 +35,9 @@ uv run splitfate run --view terminal out/clones/study.toml --question fate \
   --fates transport=out/transport.csv --out out/results
 ```
 
-CSV 第一列是 `cell`，其余列按类型名排序。每个早期细胞一行，概率之和为 1。判卷时，同一克隆内的预测取平均。成绩单还列出名字带 `_fit` 的校准版本，用其他克隆的结局学习怎样修正概率。
+CSV 第一列是 `cell`，其余列按类型名排序。每个有答案的早期细胞一行，概率之和为 1。写表时跳过没有答案的无条码细胞，在标准错误中列出数量。带条码的早期细胞缺答、仅部分列为 NaN 或概率不合规时停止。预测函数看不到条码标记。
+
+判卷时，同一克隆内的预测取平均。成绩单还列出名字带 `_fit` 的校准版本，用其他克隆的结局学习怎样修正概率。
 
 ## 方法能看到什么
 
@@ -52,10 +55,36 @@ CSV 第一列是 `cell`，其余列按类型名排序。每个早期细胞一行
 
 ## 大研究怎样抽样
 
-默认使用全部可用细胞。CoSpar 的两两距离矩阵和最优传输的跨日矩阵可能超出内存。可在上述生成命令末尾加 `--max-cells 9000`，三个脚本用相同的数就会抽到相同的细胞。抽样保留全部带条码的早期细胞，其余从无条码细胞中按研究的 `seed`（默认 0）无放回抽取。程序打印抽样前后的数量，报告结果时应一并注明。成绩单的误差范围按克隆重抽，不含抽取细胞带来的波动。未抽到的稀有终点也会导致对应列为 0。
+默认使用全部可用细胞。CoSpar 的两两距离矩阵和最优传输的跨日矩阵可能超出内存。加 `--max-cells 9000` 后，先保留全部带条码的早期细胞，其余从无条码细胞中无放回抽取。未抽到的终点类型对应列为 0。
+
+抽样默认用研究的 `seed`（默认 0）。加 `--sample-seed 2` 只换抽样，分折和克隆重抽仍用研究的种子。各脚本使用相同的上限和抽样种子才能拿到相同的细胞。报告结果时注明种子和抽样前后的数量。
 
 ## 两套小鼠培养实验的比较
 
 [LARRY](../../benches/larry/README.md#复算已发表的方法) 和 [CellTag-multi](../../benches/celltag/README.md#复算已发表的方法) 各自只判主问题 `fate`，依次运行三个脚本，用默认参数、`--max-cells 9000` 和研究种子 0。[共用的判卷步骤](../../benches/method_comparison.py)让随机游走用同一批细胞重新预测，带条码的晚期细胞只供体检和评分。
 
 每套实验的 `results/methods.json` 都保留直接使用和校准后的全部答卷。比较直接使用的三种方法与未校准游走时看 `versus_raw_walk`，比较校准后与校准游走的分差时看相应答卷的 `versus_walk`。区间按克隆配对重抽。运行 `uv run python benches/benchmark_table.py` 可从这两份汇总更新中英文首页的总表。
+
+## 复算五次抽样
+
+先按上面的数据集说明准备工作目录。以下用 LARRY 举例，换数据时把 `dataset` 改为 `celltag`，将 `data` 指向对应的工作目录。命运表按种子分目录存放。已有十五张表时，设置好路径后可跳过生成命运表的循环。
+
+```sh
+set -e
+dataset=larry
+data="benches/$dataset"
+study="$data/culture/study.toml"
+fates="out/$dataset/fates"
+uv run splitfate check "$study"
+for seed in 0 1 2 3 4; do
+  for method in cellrank cospar transport; do
+    script="methods/run_$method.py"
+    if [ "$method" = transport ]; then script=methods/transport.py; fi
+    uv run "$script" "$study" --question fate --max-cells 9000 \
+      --sample-seed "$seed" --out "$fates/$seed/$method.csv"
+  done
+done
+uv run python benches/sampling.py "$dataset" --data "$data" --fates "$fates"
+```
+
+[复算程序](../../benches/sampling.py)逐次按同一种子抽取游走用的细胞，核对早期编号，体检后判卷。五次都成功才写入 `benches/<数据>/results/sampling.json`，不重算学习曲线。每次记录输入指纹、无条码缺答数和全部答卷，`versus_baseline` 是相对逻辑回归的分差。首页只用种子 0，五次分差见[研究记录](../research/sampling.md)。

@@ -97,8 +97,8 @@ def test_anndata(tmp_path: Path, version: str) -> None:
     config.write_text(text, encoding="utf-8")
     target = tmp_path / "nested" / "standard"
     output = _export(config, target)
-    states, ids, names, _ = read_study(output, "fate")
-    assert states.n_start == 2 and ids == ["a", "b"] and names == ["乙", "甲"]
+    states, rows, names, _ = read_study(output, "fate")
+    assert states.n_start == 2 and [r.cell for r in rows] == ["a", "b"] and names == ["乙", "甲"]
     assert _scores(config, tmp_path / "before") == _scores(output, tmp_path / "after")
     copied = tmp_path / "second"
     copied.mkdir()

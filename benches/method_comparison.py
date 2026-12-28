@@ -21,12 +21,12 @@ from splitfate import (
     show,
 )
 
-_METHODS = ("cellrank", "cospar", "transport")
+METHODS = ("cellrank", "cospar", "transport")
 # 三份命运表生成时所用的 --max-cells。只限制方法能看到的细胞，不裁掉判卷用的结局。
-_MAX_CELLS = 9000
+MAX_CELLS = 9000
 
 
-def method_study(study: Study, max_cells: int) -> Study:
+def method_study(study: Study, max_cells: int, *, sample_seed: int | None = None) -> Study:
     """在培养主问题上复用三种方法的抽样。保留全部带条码细胞，晚期的只供体检和计分。"""
     question = next(q for q in study.questions if q.key == "fate")
     cells = study.cells
@@ -34,7 +34,8 @@ def method_study(study: Study, max_cells: int) -> Study:
     early = np.isin(cells.day, question.start_days)
     eligible = ~tagged & (early | np.isin(cells.day, question.fate_days))
     pool = list(zip(cells.day[eligible].tolist(), cells.cell[eligible].tolist(), strict=True))
-    sample = sample_unbarcoded(pool, int((tagged & early).sum()), max_cells, study.seed)
+    seed = study.seed if sample_seed is None else sample_seed
+    sample = sample_unbarcoded(pool, int((tagged & early).sum()), max_cells, seed)
     keep = tagged | np.isin(cells.cell, list(sample))
     subset = replace(
         cells,
@@ -64,10 +65,10 @@ def versus_raw_walk(study: Study, point: Result) -> dict[str, object]:
                 for i, label in enumerate(point.classes)
             },
         }
-        for name in ("walk", *_METHODS)
+        for name in ("walk", *METHODS)
     }
     result = run(replace(bench, observations=None, outcomes=outcomes), predictions=predictions)
-    return {name: asdict(result.entries[name].versus_baseline) for name in _METHODS}
+    return {name: asdict(result.entries[name].versus_baseline) for name in METHODS}
 
 
 def summary(result: StudyResult) -> dict[str, Any]:
@@ -109,14 +110,14 @@ def write_report(report: dict[str, Any], destination: Path) -> None:
 
 def compare(folder: Path, fates: Path, destination: Path, *, optional: bool = False) -> None:
     """三张命运表齐全时单独重判培养主问题，另存相对未校准游走的配对分差。"""
-    tables = {name: fates / f"{name}.csv" for name in _METHODS}
+    tables = {name: fates / f"{name}.csv" for name in METHODS}
     missing = [path.name for path in tables.values() if not path.is_file()]
     if missing:
         if optional:
             print(f"未重算 methods.json，缺少 {'、'.join(missing)}。")
             return
         raise ValueError(f"缺少命运表，请先生成 {'、'.join(missing)}。")
-    study = method_study(load_study(folder / "culture/study.toml"), _MAX_CELLS)
+    study = method_study(load_study(folder / "culture/study.toml"), MAX_CELLS)
     result = run_study(study, questions=["fate"], fates=tables, progress=progress)
     report = summary(result)
     report["versus_raw_walk"] = versus_raw_walk(study, point(result))

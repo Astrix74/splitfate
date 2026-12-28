@@ -234,6 +234,36 @@ def test_two_clones_tie() -> None:
     np.testing.assert_allclose(model.predict(x), expected.predict_proba(scaled), atol=1e-8)
 
 
+@pytest.mark.parametrize("clones", [2, 3])
+def test_constant_features(clones: int) -> None:
+    """每个克隆七行，缺席类的对数概率在整折相等。两克隆的舍入反例分别落入外层和内层。"""
+    rows = np.repeat(np.arange(clones), 7)
+    x = np.column_stack((rows, np.full(len(rows), np.log(1e-6))))
+    original = x.copy()
+    model = CLASSIFIERS["logistic"]()
+    with np.errstate(invalid="raise"):
+        model.fit(x, np.eye(2)[rows % 2], np.full(len(x), 1 / 7))
+    np.testing.assert_array_equal(x, original)
+    np.testing.assert_array_equal(model.scaler.transform(x)[:, 1], 0)
+    assert model.scaler.scale_[1] == 1
+    changed = x.copy()
+    changed[:, 1] = 0
+    np.testing.assert_array_equal(model.predict(changed), model.predict(x))
+
+
+def test_scaling_without_constants() -> None:
+    """无常数列时用原来的加权标准化作对照，逐位检查训练和留出特征。"""
+    rng = np.random.default_rng(91)
+    x = rng.normal(size=(21, 5))
+    weight = np.full(21, 1 / 7)
+    held = rng.normal(size=(4, 5))
+    model = CLASSIFIERS["logistic"]()
+    model.fit(x, np.eye(2)[np.repeat([0, 1, 0], 7)], weight)
+    reference = StandardScaler().fit(x, sample_weight=weight)
+    for features in (x, held):
+        assert model.scaler.transform(features).tobytes() == reference.transform(features).tobytes()
+
+
 def test_scaling_stays_inside_each_fold(monkeypatch: pytest.MonkeyPatch) -> None:
     """追踪标准化看到的克隆，验证内层三折、外层重训都只取各自训练克隆，而且每个克隆一起进出。"""
     sizes = np.arange(1, 13)

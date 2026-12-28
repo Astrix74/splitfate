@@ -194,7 +194,7 @@ def test_select_methods(
 
     (tables / "transport.csv").touch()
     study, result = graded
-    monkeypatch.setattr(method_comparison, "_MAX_CELLS", 7)
+    monkeypatch.setattr(method_comparison, "MAX_CELLS", 7)
 
     def load(path: Path) -> Study:
         """检查单项运行也从指定研究目录读取配置。"""
@@ -230,12 +230,17 @@ def test_select_methods(
     assert str(tmp_path) not in output.read_text(encoding="utf-8")
 
 
-def test_same_sample_for_walk_and_methods() -> None:
+@pytest.mark.parametrize("sample_seed", [None, 3])
+def test_same_sample_for_walk_and_methods(sample_seed: int | None) -> None:
     """独立从方法入口取出坐标，核对游走逐行使用同一份抽样。判卷仍保留全部带条码的细胞。"""
     path = _ROOT / "benches/quickstart/study.toml"
-    states, _, _, _ = read_study(path, "fate", 400)
+    states, _, _, _ = read_study(path, "fate", 400, sample_seed=sample_seed)
     study = load_study(path)
-    sample = method_comparison.method_study(study, 400)
+    sample = method_comparison.method_study(study, 400, sample_seed=sample_seed)
+    assert sample.seed == study.seed
+    if sample_seed is not None:
+        default = method_comparison.method_study(study, 400)
+        assert not np.array_equal(default.cells.cell, sample.cells.cell)
     cells = sample.cells
     allowed = (cells.clone == "") | (cells.day == 2)
     order = np.lexsort((cells.cell[allowed], cells.day[allowed]))

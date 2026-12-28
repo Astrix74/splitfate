@@ -46,7 +46,9 @@ The [120 simulated clones](benches/quickstart/README.md) ship with the source. N
 
 ## Which methods predict fate in two mouse blood cell experiments?
 
-Both [LARRY](docs/research/larry.md) and [CellTag-multi](docs/research/celltag.md) used early gene expression in mouse blood cells to predict the mix of mature cell types in two cultures. Calibration uses outcomes from training clones to adjust predicted probabilities. In both experiments, logistic regression and random forests scored above zero and fell short of the ceiling. All [three published methods](methods/README.md) scored higher than the random walk before calibration. After calibration, none of them outscored logistic regression. The table uses one sample of cells. With other samples, the order among the three methods and the calibrated walk changes.
+In [LARRY](docs/research/larry.md) and [CellTag-multi](docs/research/celltag.md), we used early gene expression in mouse blood cells to predict the mix of mature cell types in two cultures. Logistic regression and random forests scored above zero and fell short of the ceiling in both experiments. Calibration uses outcomes from training clones to adjust predicted probabilities.
+
+The table shows seed 0. In all [five samples](docs/research/sampling.md), the [three published methods](methods/README.md) outscored the random walk before calibration. The rankings after calibration varied. On LARRY, the interval for calibrated CellRank minus the calibrated walk included zero for seed 0 and stayed above zero for the other four seeds. After reviewing the results, we noticed that none of the three calibrated methods outscored logistic regression in either experiment.
 
 <!-- splitfate:mouse-scores -->
 

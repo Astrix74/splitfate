@@ -107,7 +107,7 @@ def test_isolation_and_submission(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 def test_class_list_and_days(tmp_path: Path) -> None:
     """keep 中只有无条码的类型也不能成为结局，其他日期的细胞不能进入模型。"""
     states, cells, names, columns = read_study(_study(tmp_path), "subset")
-    assert cells == ["02", "s,3"]
+    assert [r.cell for r in cells] == ["02", "s,3"]
     assert names == ["C"] and columns == [0]
     np.testing.assert_array_equal(states.features[:, 0], [2, 3, 6, 7])
     np.testing.assert_array_equal(states.outcome, [-1, -1, 0, -1])
@@ -117,7 +117,7 @@ def test_sample_keeps_all_required_cells(tmp_path: Path) -> None:
     """抽样不依赖表序，也不能让任何带条码的早期细胞缺卷。"""
     before, cells, _, _ = read_study(_study(tmp_path), "fate", 6)
     after, _, _, _ = read_study(_study(tmp_path, changed=True), "fate", 6)
-    assert {"02", "s,3"} <= set(cells)
+    assert {"02", "s,3"} <= {r.cell for r in cells if r.required}
     assert len(before.day) == 6
     np.testing.assert_array_equal(before.features, after.features)
     with pytest.raises(ValueError, match="max-cells"):
@@ -164,7 +164,66 @@ def test_bad_features(tmp_path: Path, fault: str) -> None:
         read_study(config, "fate")
 
 
-@pytest.mark.parametrize("row", [[1], [1, 1], [-0.1, 1.1], [0, np.nan]])
+def test_sample_seed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """默认按研究种子抽样。命令行显式传 0 仍能复现原来未设置种子的表。"""
+    path = _study(tmp_path)
+    output = tmp_path / "fates.csv"
+    args = ["test", str(path), "--question", "fate", "--out", str(output), "--max-cells", "6"]
+    monkeypatch.setattr(sys, "argv", args)
+
+    def predict(states: States) -> np.ndarray:
+        """用均匀概率让抽样保留的早期细胞直接体现在行数上。"""
+        return np.full((states.n_start, states.n_types), 1 / states.n_types)
+
+    run(predict)
+    original = output.read_bytes()
+    path.write_text("seed = 1\n" + path.read_text())
+    run(predict)
+    assert output.read_bytes() != original
+    monkeypatch.setattr(sys, "argv", [*args, "--sample-seed", "0"])
+    run(predict)
+    assert output.read_bytes() == original
+
+
+def test_cospar_zero_mass(monkeypatch: pytest.MonkeyPatch) -> None:
+    """到题目终点的总权重为零才缺答，有权重的行仍按原式归一化。"""
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "methods"))
+    from run_cospar import _probabilities
+
+    mass = np.array([[0.0, 0.0], [0.1, 0.3], [0.4, 0.0]])
+    with np.errstate(all="raise"):
+        result = _probabilities(mass)
+    assert np.isnan(result[0]).all()
+    np.testing.assert_array_equal(result[1:], mass[1:] / mass[1:].sum(axis=1, keepdims=True))
+
+
+def test_missing_answer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """只允许跳过无条码的整行缺答。带条码细胞缺答必须在写表前拒绝。"""
+    path = _study(tmp_path)
+    output = tmp_path / "fates.csv"
+    monkeypatch.setattr(
+        sys, "argv", ["test", str(path), "--question", "fate", "--out", str(output)]
+    )
+    values = np.array([[np.nan, np.nan], [0.25, 0.75], [1, 0]])
+    run(lambda states: values)
+    assert "1 个无条码早期细胞" in capsys.readouterr().err
+    assert output.read_text().splitlines() == [
+        "cell,A,B,C",
+        "02,0.25,0.0,0.75",
+        '"s,3",1.0,0.0,0.0',
+    ]
+    before = output.read_bytes()
+    values[1] = np.nan
+    with pytest.raises(SystemExit):
+        run(lambda states: values)
+    error = capsys.readouterr().err
+    assert "带条码" in error and "02" in error
+    assert output.read_bytes() == before
+
+
+@pytest.mark.parametrize("row", [[1], [1, 1], [-0.1, 1.1], [0, np.nan], [np.inf, np.inf]])
 def test_reject_bad_probabilities(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, row: list[float]
 ) -> None:

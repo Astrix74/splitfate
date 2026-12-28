@@ -50,6 +50,10 @@
 - **MOD-17** 独立方法脚本只读标准格式，先剔除带条码晚期细胞。限量抽样保留全部带条码早期细胞。 `test_isolation_and_submission`、`test_sample_keeps_all_required_cells`、`test_unsupported_input_format`
 - **MOD-18** 纯噪声观测的分类模拟中，内置答卷得分不超过 0.03。 `test_noise`
 - **MOD-19** 更换类别名并同步预测列后，上限误差不超过 1e-12，逻辑回归得分误差不超过 1e-3。 `test_order_labels_and_holdout`、`test_logistic_renamed_classes`
+- **MOD-20** 独立脚本和比较用的游走按同一抽样种子抽无条码细胞，默认取研究的 `seed`。`--sample-seed` 只改变抽样，分折和克隆重抽仍用研究的种子。 `test_sample_seed`、`test_same_sample_for_walk_and_methods`
+- **MOD-21** 方法看不到条码标记。没有答案时返回整行 NaN，例如 CoSpar 到允许终点的总权重为零。写表时跳过没有答案的无条码早期细胞，在标准错误中报告数量。任何带条码早期细胞缺答都停止。部分 NaN、无穷值和不合规概率仍报错。 `test_missing_answer`、`test_reject_bad_probabilities`
+- **MOD-22** 内外层训练折分别识别常数特征，按训练常量居中、尺度取 1，避免加权方差舍入成负数。没有常数列时标准化结果逐位不变。 `test_constant_features`、`test_scaling_without_constants`
+- **MOD-23** 两套培养实验都用种子 0、1、2、3、4 各抽 9,000 个细胞。逐次保存输入指纹、全部答卷和区间，按克隆配对比较校准后与逻辑回归、校准后与校准游走、直接使用与原始游走。首页沿用种子 0。五次共用克隆和分折，不合并、不平均。 `test_sampling_report`、`test_sampling_record`
 
 ## 关键参数和来源
 

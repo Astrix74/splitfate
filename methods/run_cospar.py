@@ -17,14 +17,23 @@ https://cospar.readthedocs.io/en/latest/cospar.tl.fate_map.html
 
 from tempfile import TemporaryDirectory
 
-import cospar as cs
 import numpy as np
-from anndata import AnnData
 from common import States, run
+
+
+def _probabilities(mass: np.ndarray) -> np.ndarray:
+    """只在允许的终点间归一化。没有权重的行留给写表端判断能否跳过。"""
+    if not np.isfinite(mass).all() or (mass < 0).any():
+        raise ValueError("CoSpar 的终点权重必须有限且非负。")
+    total = mass.sum(axis=1, keepdims=True)
+    return np.divide(mass, total, out=np.full_like(mass, np.nan), where=total != 0)
 
 
 def predict(states: States) -> np.ndarray:
     """把题目合并计算的各结局日视作同一晚期批次，让 CoSpar 自行生成伪克隆。"""
+    import cospar as cs
+    from anndata import AnnData
+
     time = np.where(np.arange(len(states.day)) < states.n_start, "early", "late")
     # CoSpar 会在磁盘缓存近邻图和代价矩阵，每次独立计算，不能借用其他研究的文件。
     with TemporaryDirectory() as folder:
@@ -39,11 +48,7 @@ def predict(states: States) -> np.ndarray:
     late = result.uns["Tmap_cell_id_t2"]
     labels = states.outcome[late]
     mass = result.uns["transition_map"] @ (labels[:, None] == np.arange(states.n_types))
-    mass = mass[early.argsort()]
-    total = mass.sum(axis=1, keepdims=True)
-    if (total == 0).any():
-        raise ValueError(f"CoSpar 有 {np.count_nonzero(total == 0)} 个早期细胞未连到任何终点。")
-    return mass / total
+    return _probabilities(mass[early.argsort()])
 
 
 if __name__ == "__main__":
