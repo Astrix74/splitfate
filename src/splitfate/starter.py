@@ -153,6 +153,31 @@ def _survey(
     return inventory
 
 
+def _day_in_label(label: str) -> float:
+    """数据列换算和报错示例都只认唯一的数字，含义不明时交给调用者处理。"""
+    numbers = _NUMBER.findall(label)
+    return float(numbers[0]) if len(numbers) == 1 else math.nan
+
+
+def day_numbers(option: str, labels: Sequence[str]) -> list[float]:
+    """生成配置前逐个核对日期参数。标签含唯一数字时给出改写示例，不替用户更改输入。"""
+    days = []
+    for label in labels:
+        try:
+            value = float(label)
+        except ValueError:
+            value = math.nan
+        if not math.isfinite(value):
+            day = _day_in_label(label)
+            example = time_label(day) if math.isfinite(day) else "2"
+            raise InputError(
+                f"{option} 只接受数字，收到的是 {label!r}。可以写成 {option} {example}。",
+                f"{option} requires numbers. Received {label!r}. For example, use {option} {example}.",
+            )
+        days.append(value)
+    return days
+
+
 def _days(labels: set[str], path: Path, column: str) -> str | None:
     """只为带文字的采样日建表。出现多个数字或没有数字时，不替用户决定日期。"""
     mapped = {}
@@ -162,8 +187,7 @@ def _days(labels: set[str], path: Path, column: str) -> str | None:
             value = float(label)
         except ValueError:
             numeric = False
-            numbers = _NUMBER.findall(label)
-            value = float(numbers[0]) if len(numbers) == 1 else math.nan
+            value = _day_in_label(label)
         if not math.isfinite(value):
             raise InputError(
                 f"{path.name} 的 {column} 列无法从 {label!r} 确定唯一采样日，请在 study.toml 的 days 表中手动指定日期。",

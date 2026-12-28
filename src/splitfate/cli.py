@@ -19,7 +19,7 @@ from .models import fold_numbers
 from .output import save, show
 from .overview import render_checks
 from .shares import grade
-from .starter import initialize
+from .starter import day_numbers, initialize
 from .study import run_study, warn_coordinates
 from .tables import InputError, load_bench, read_config, read_exams
 from .terminal import Page, Progress, diagnostic, pad
@@ -170,14 +170,12 @@ def _parser(zh: bool) -> _Parser:
                 sub.add_argument("--" + flag, help=chinese if zh else english)
             sub.add_argument(
                 "--start-days",
-                type=float,
                 nargs="+",
                 default=[],
                 help="早期观测日，需要特征" if zh else "Observation days (requires features)",
             )
             sub.add_argument(
                 "--fate-days",
-                type=float,
                 nargs="+",
                 default=[],
                 help="结局日" if zh else "Outcome days",
@@ -702,8 +700,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 args.data,
                 columns={key: getattr(args, key) for key in ("clone", "day", "type", "branch")},
                 features=args.features,
-                start_days=args.start_days,
-                fate_days=args.fate_days,
+                start_days=day_numbers("--start-days", args.start_days),
+                fate_days=day_numbers("--fate-days", args.fate_days),
                 drop=args.drop,
                 out=args.out,
                 zh=zh,
