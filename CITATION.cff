@@ -2,7 +2,9 @@ cff-version: 1.2.0
 message: >-
   Cite splitfate with the commit you used. For the LARRY experiments, also cite
   Weinreb et al. (2020), doi:10.1126/science.aaw3381. For CellTag-multi, also
-  cite Jindal et al. (2024), doi:10.1038/s41587-023-01931-4.
+  cite Jindal et al. (2024), doi:10.1038/s41587-023-01931-4. For FateMap, also
+  cite Goyal et al. (2023), doi:10.1038/s41586-023-06342-8, GSE233766 and
+  doi:10.6084/m9.figshare.22798952.v1.
 title: splitfate
 type: software
 authors:

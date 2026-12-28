@@ -12,4 +12,5 @@
 - 默认在终端显示中英文成绩单和判卷进度，横条标出误差范围。另存 JSON 汇总和逐组 CSV。加 `--html` 可将全部题目写进同一个离线网页 `report.html`，查看重复结局和各份答卷离上限的距离，按 `P` 进入演示。支持逐类查看上限、按早期细胞数分层和比较不同训练量。
 - 收录 [LARRY 三个实验](benches/larry/README.md)的汇总与复算步骤，以及 [CellRank、CoSpar 和最优传输](methods/README.md)的独立脚本和培养实验主问题的比较结果。
 - 加入 [CellTag-multi 小鼠血细胞培养](benches/celltag/README.md)。提供文库对应关系、两种结局筛法、每份至少两个细胞的对照，以及与 LARRY 的比较和复算步骤。
+- 加入 [FateMap 人类黑色素瘤细胞](benches/fatemap/README.md)。比较两种细胞系用药后和一种细胞系未用药时的状态上限，另列不同分类方式、标志基因表达和跨实验条码核对结果。
 - 提供[模拟克隆样例](benches/quickstart/README.md)和三种离线演示。模拟克隆与小世界可核对标准答案，混沌系统用更多次重复核对估计值。
