@@ -231,9 +231,9 @@ def sample_unbarcoded(
 
 
 def read_study(
-    path: Path, key: str, max_cells: int | None = None
-) -> tuple[States, list[str], list[str], list[int]]:
-    """在隔离后的细胞中抽样。只传递 States，早期编号、表头和实际预测列的位置都留给写表端。"""
+    path: Path, key: str, max_cells: int | None = None, *, sample_seed: int | None = None
+) -> tuple[States, list[_Cell], list[str], list[int]]:
+    """只把 States 传给方法，早期编号、条码标记、表头和预测列的位置都留给写表端。"""
     resolved = path.resolve()
     with resolved.open("rb") as file:
         config = tomllib.load(file)
@@ -241,7 +241,8 @@ def read_study(
     rows, ids, classes = _read_cells(_path(resolved.parent, config["cells"]), q)
     if max_cells is not None:
         pool = [(r.day, r.cell) for r in rows if not r.required]
-        selected = sample_unbarcoded(pool, len(rows) - len(pool), max_cells, config.get("seed", 0))
+        seed = config.get("seed", 0) if sample_seed is None else sample_seed
+        selected = sample_unbarcoded(pool, len(rows) - len(pool), max_cells, seed)
         rows = [r for r in rows if r.required or r.cell in selected]
 
     names = sorted(classes)
@@ -258,7 +259,7 @@ def read_study(
     features = _features(_path(resolved.parent, config["features"]), ids, cells)
     return (
         States(features, day, n_start, outcome),
-        cells[:n_start],
+        rows[:n_start],
         names,
         [names.index(c) for c in present],
     )
@@ -273,12 +274,22 @@ def run(predict: Callable[[States], np.ndarray]) -> None:
     parser.add_argument(
         "--max-cells", type=int, help="内存有限时允许抽样，保留全部带条码的早期细胞"
     )
+    parser.add_argument("--sample-seed", type=int, help="抽取无条码细胞的种子，默认取研究的 seed")
     args = parser.parse_args()
     try:
-        states, cells, names, columns = read_study(args.study, args.question, args.max_cells)
+        states, cells, names, columns = read_study(
+            args.study, args.question, args.max_cells, sample_seed=args.sample_seed
+        )
         probabilities = np.asarray(predict(states), dtype=float)
         if probabilities.shape != (len(cells), len(columns)):
             raise ValueError("预测行数应等于早期细胞数，列数应等于有终点的类型数。")
+        missing = np.isnan(probabilities).all(axis=1)
+        required = [cells[i].cell for i in np.flatnonzero(missing) if cells[i].required]
+        if required:
+            raise ValueError(f"{len(required)} 个带条码早期细胞没有答案：{'、'.join(required)}。")
+        if missing.any():
+            cells = [r for i, r in enumerate(cells) if not missing[i]]
+            probabilities = probabilities[~missing]
         if (
             not np.isfinite(probabilities).all()
             or (probabilities < 0).any()
@@ -292,6 +303,8 @@ def run(predict: Callable[[States], np.ndarray]) -> None:
             writer = csv.writer(file)
             writer.writerow(["cell", *names])
             for cell, row in zip(cells, result, strict=True):
-                writer.writerow([cell, *row])
+                writer.writerow([cell.cell, *row])
+        if missing.any():
+            print(f"已跳过 {missing.sum()} 个无条码早期细胞，它们没有答案。", file=sys.stderr)
     except (KeyError, OSError, TypeError, ValueError, csv.Error, BadZipFile) as error:
         parser.error(f"{args.study.name} / {args.question}，请核对输入和方法结果。{error}")

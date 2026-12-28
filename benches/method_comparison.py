@@ -26,7 +26,7 @@ _METHODS = ("cellrank", "cospar", "transport")
 _MAX_CELLS = 9000
 
 
-def method_study(study: Study, max_cells: int) -> Study:
+def method_study(study: Study, max_cells: int, *, sample_seed: int | None = None) -> Study:
     """在培养主问题上复用三种方法的抽样。保留全部带条码细胞，晚期的只供体检和计分。"""
     question = next(q for q in study.questions if q.key == "fate")
     cells = study.cells
@@ -34,7 +34,8 @@ def method_study(study: Study, max_cells: int) -> Study:
     early = np.isin(cells.day, question.start_days)
     eligible = ~tagged & (early | np.isin(cells.day, question.fate_days))
     pool = list(zip(cells.day[eligible].tolist(), cells.cell[eligible].tolist(), strict=True))
-    sample = sample_unbarcoded(pool, int((tagged & early).sum()), max_cells, study.seed)
+    seed = study.seed if sample_seed is None else sample_seed
+    sample = sample_unbarcoded(pool, int((tagged & early).sum()), max_cells, seed)
     keep = tagged | np.isin(cells.cell, list(sample))
     subset = replace(
         cells,
