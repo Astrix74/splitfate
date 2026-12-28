@@ -6,6 +6,7 @@ import subprocess
 from dataclasses import replace
 from html import escape, unescape
 from pathlib import Path
+from threading import Timer
 from typing import get_args
 
 import pytest
@@ -117,7 +118,7 @@ window.onload = () => {
 </script>""",
         encoding="utf-8",
     )
-    dom = subprocess.run(
+    with subprocess.Popen(
         [
             chrome,
             "--headless",
@@ -130,11 +131,22 @@ window.onload = () => {
             "--dump-dom",
             harness.as_uri(),
         ],
-        capture_output=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
         text=True,
-        check=True,
-        timeout=30,
-    ).stdout
+    ) as process:
+        # 读到完整页面就结束。Chrome 退出时可能卡住，与网页是否正确无关。
+        limit = Timer(30, process.kill)
+        limit.start()
+        assert process.stdout is not None
+        lines = []
+        for line in process.stdout:
+            lines.append(line)
+            if "</html>" in line:
+                break
+        limit.cancel()
+        process.kill()
+    dom = "".join(lines)
     pages = json.loads(unescape(dom.split("<body>")[1].split("</body>")[0]))
     assert pages[-1][0] == "limits"
     target = "ceiling"
