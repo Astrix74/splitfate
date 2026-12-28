@@ -66,7 +66,7 @@ class Params:
 # 相同误差下先取较强正则，再取较窄的网络和较短的训练。
 GRID = tuple(
     Params(width, alpha, epochs)
-    for alpha, width, epochs in product((10.0, 2.0), (16, 32), (16, 36))
+    for alpha, width, epochs in product((20.0, 10.0), (16, 32), (36, 64))
 )
 
 
@@ -189,7 +189,8 @@ def _models() -> tuple[dict[str, ModelFactory], Counter[Params]]:
         def predict(self, x: Array) -> Array:
             """逐细胞交卷，由判卷程序在克隆内和各轮间平均。"""
             answers = self.model.predict(x)
-            return answers.mean(axis=0) if self.index is None else answers[self.index]
+            prediction: Array = answers.mean(axis=0) if self.index is None else answers[self.index]
+            return prediction
 
     models: dict[str, ModelFactory] = {"network": Submission}
     models.update({f"seed_{seed}": partial(Submission, i) for i, seed in enumerate(_SEEDS)})

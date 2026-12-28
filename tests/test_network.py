@@ -2,6 +2,7 @@
 
 import json
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
@@ -132,3 +133,38 @@ def test_network_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, small_g
             expected = entries[name]["score"]["estimate"] - entries[reference]["score"]["estimate"]
             assert delta["estimate"] == pytest.approx(expected, abs=1e-14)
             assert delta["low"] < delta["high"]
+
+
+def test_network_record() -> None:
+    """把锁定的参数、内置答卷和文中的分差逐项对回 LARRY 的程序输出。"""
+    root = Path(__file__).parents[1]
+    folder = root / "benches/larry/results"
+    original = json.loads((folder / "culture.json").read_bytes())
+    report = json.loads((folder / "network.json").read_bytes())
+    assert report["inputs"] == original["inputs"]
+    for field in ("seed", "folds", "repeats", "draws", "walk"):
+        assert report["settings"][field] == original["settings"][field]
+    assert report["settings"]["learning_curve"] is False
+    assert report["recipe"]["seeds"] == list(network._SEEDS) == list(range(5))
+    assert report["recipe"]["inner_seed"] == network._INNER_SEED
+    for key, value in network._TRAINING.items():
+        assert report["recipe"][key] == value
+    fate = next(q["result"] for q in original["questions"] if q["key"] == "fate")
+    assert report["graded"] == fate["counts"]["graded"]
+    assert report["ceiling"] == fate["ceiling"]
+    for key, entry in fate["entries"].items():
+        assert report["entries"][key] == {**entry, "learning_curve": None}
+    candidates = report["candidates"]
+    assert (
+        sum(c["selected"] for c in candidates)
+        == original["settings"]["folds"] * original["settings"]["repeats"]
+    )
+    for params, candidate in zip(network.GRID, candidates, strict=True):
+        assert candidate == {**asdict(params), "selected": candidate["selected"]}
+    text = (root / "docs/research/network.md").read_text()
+    row = "| 2 |"
+    for field in ("score", "versus_baseline", "versus_forest", "versus_walk"):
+        interval = report["entries"]["network"][field]
+        estimate, low, high = (100 * interval[k] for k in ("estimate", "low", "high"))
+        row += f" {estimate:.1f} [{low:.1f}, {high:.1f}] |"
+    assert row in text.splitlines()
