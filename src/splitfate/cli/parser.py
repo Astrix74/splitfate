@@ -23,6 +23,8 @@ class _Parser(argparse.ArgumentParser):
             )
         elif message.startswith("unrecognized arguments"):
             zh = f"无法识别参数 {detail}，请检查拼写。"
+        elif message.startswith("argument --view"):
+            zh = "请在 --view 后填写 terminal、web 或 both。"
         elif message.startswith("argument --lang"):
             zh = "请在 --lang 后填写 zh 或 en。"
         elif message.startswith(
@@ -193,11 +195,15 @@ def _score_options(sub: argparse.ArgumentParser, name: str, zh: bool) -> None:
     """演示与判卷共用展示选项，只有判卷接收外部答卷和学习曲线选项。"""
 
     sub.add_argument(
-        "--html",
-        action="store_true",
-        help="另存整份离线成绩单 report.html"
+        "--view",
+        choices=("terminal", "web", "both"),
+        default="terminal",
+        help="terminal 在终端显示（默认），web 只看网页，both 两者都看。"
+        "网页保存在 --out 目录的 report.html，标准输出是交互终端时自动用浏览器打开"
         if zh
-        else "Also save the offline report as report.html",
+        else "Choose terminal (default), web, or both. "
+        "Web reports are saved as report.html under --out and open in your browser "
+        "when standard output is a terminal",
     )
     sub.add_argument(
         "--no-walk",

@@ -19,11 +19,11 @@ from ..report.layout import Page, Progress
 from ..report.output import save, show
 from ..scoring.rules import RULES
 from ..types import Bench, Result, Study, StudyResult, Table
-from .check import check_task, checked_exams, named_checks, write_splits
+from .check import check_task, checked_exams, named_checks, show_alerts, write_splits
 from .demo import chaos_comparison, clone_comparison, prepare_demo, world_comparison
 from .initialize import initialize
 from .parser import build_parser, output_language
-from .paths import list_files, printable
+from .paths import display_folder, list_files, open_report, printable
 
 
 def _submissions(option: str, values: Sequence[str]) -> dict[str, Table]:
@@ -81,8 +81,8 @@ def _load(args: argparse.Namespace) -> Bench | Study:
 
 def _grade(
     args: argparse.Namespace, zh: bool, status: Progress
-) -> tuple[Result | StudyResult, list[str]]:
-    """按命令准备题目和答卷，研究先体检，单题直接判卷，再核对演示答案。"""
+) -> tuple[Result | StudyResult, dict[str, Table]]:
+    """按命令准备题目和答卷，研究先体检，单题直接判卷，保留原始答卷供演示对照。"""
     demo = args.command == "demo"
 
     def progress(index: int, total: int) -> None:
@@ -101,7 +101,6 @@ def _grade(
             else f"Scoring question {index}/{total}  {title}",
         )
 
-    comparison = []
     result: Result | StudyResult
     if demo:
         status.update(
@@ -126,43 +125,53 @@ def _grade(
         )
         if not result.questions:
             result = replace(result, checks=named_checks(task, result.checks))
-        elif demo:
-            status.update(3, "正在计算对照结果" if zh else "Computing reference scores")
-            comparison = clone_comparison(result, zh, answers)
     else:
         result = run(task, predictions=answers, learning_curve=curve, progress=progress)
-        if demo:
-            status.update(3, "正在计算对照结果" if zh else "Computing reference scores")
-            comparison = (
-                world_comparison(result, zh, answers)
-                if args.example == "world"
-                else chaos_comparison(result, zh)
-            )
-    return result, comparison
+    return result, answers
 
 
 def _score(args: argparse.Namespace, zh: bool) -> int:
     """判卷和演示共用一行进度。停止项未放行时只显示体检，不写成绩。"""
     demo = args.command == "demo"
-    status = Progress(4 if demo else 3, zh)
+    web = args.view != "terminal"
+    terminal = args.view != "web"
+    compare = demo and terminal
+    status = Progress(4 if compare else 3, zh)
+    comparison = []
 
     try:
-        result, comparison = _grade(args, zh, status)
+        result, answers = _grade(args, zh, status)
         stopped = isinstance(result, StudyResult) and not result.questions
+        if compare and not stopped:
+            status.update(3, "正在计算对照结果" if zh else "Computing reference scores")
+            if isinstance(result, StudyResult):
+                comparison = clone_comparison(result, zh, answers)
+            elif args.example == "world":
+                comparison = world_comparison(result, zh, answers)
+            else:
+                comparison = chaos_comparison(result, zh)
         if not stopped:
             status.update(status.total, "正在保存成绩" if zh else "Saving results")
-            save(RULES, result, args.out, html=args.html, lang=args.lang)
+            save(RULES, result, args.out, html=web, lang=args.lang)
     finally:
         status.close()
 
-    show(RULES, result, args.lang)
+    if terminal:
+        show(RULES, result, args.lang)
+    elif isinstance(result, StudyResult):
+        show_alerts(result, args.lang)
     if stopped:
         return 3
     if comparison:
         print()
         for line in comparison:
             print("  " + line)
-    list_files(result, args.out, args.html, demo, zh)
+    if terminal:
+        list_files(result, args.out, web, demo, zh)
+    else:
+        print(printable(display_folder(args.out) / "report.html", sys.stdout))
+    if web:
+        open_report(args.out)
     return 0
 
 

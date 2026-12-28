@@ -47,7 +47,7 @@ def test_demo(
         monkeypatch.setattr("splitfate.demos.chaos.many_copies", control)
     args = ["demo", "world" if world else "chaos"]
     monkeypatch.chdir(tmp_path.parent)
-    assert main([*args, "--out", str(tmp_path), "--html", "--lang", language]) == 0
+    assert main([*args, "--out", str(tmp_path), "--view", "both", "--lang", language]) == 0
     control.assert_called_once_with(0)
     output = capsys.readouterr()
     assert "report.html" in output.out and not output.err

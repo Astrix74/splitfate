@@ -31,7 +31,7 @@ def test_output_options(
     else:
         monkeypatch.delenv("NO_COLOR", raising=False)
     args = ["run", str(HAND / "bench.toml"), "--out", str(tmp_path), "--lang", "en"]
-    assert main(args + (["--html"] if tty else [])) == 0
+    assert main(args + (["--view", "both"] if tty else [])) == 0
     output = capsys.readouterr()
     assert output.out.startswith("Scores\n") and output.out.isascii() and not output.err
     assert "result.json" in output.out and "groups.csv" in output.out
@@ -58,9 +58,9 @@ def test_stale_report(
     args = ["run", str(HAND / "bench.toml"), "--out", str(tmp_path), "--lang", lang]
     assert main(args) == 0
     output = capsys.readouterr().out
-    assert notice in output and "--html" in output and "report.html" in output
+    assert notice in output and "--view both" in output and "report.html" in output
     assert old.read_bytes() == b"previous"
-    assert main(args + ["--html"]) == 0
+    assert main(args + ["--view", "both"]) == 0
     assert notice not in capsys.readouterr().out and old.read_bytes() != b"previous"
 
 
@@ -107,7 +107,7 @@ def test_distinct_time_labels(tmp_path: Path, capsys: pytest.CaptureFixture[str]
     )
     assert main(["check", str(config)]) == 0
     checked = capsys.readouterr().out
-    assert main(["run", str(config), "--html", "--out", str(tmp_path)]) == 0
+    assert main(["run", str(config), "--view", "both", "--out", str(tmp_path)]) == 0
     terminal = capsys.readouterr().out
     webpage = (tmp_path / "report.html").read_text(encoding="utf-8")
     for text in (checked, terminal, webpage):

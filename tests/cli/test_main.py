@@ -177,7 +177,7 @@ def test_study_commands(
     out = tmp_path / "results"
     args = ["run", str(study_path), "--question", "pair", "--question", "limit", "--out", str(out)]
     monkeypatch.setattr(sys.stderr, "isatty", Mock(return_value=True))
-    assert main([*args, "--html"]) == 0
+    assert main([*args, "--view", "both"]) == 0
     output = capsys.readouterr()
     assert "第 1/2 题  只算上限" in output.err and "第 2/2 题  比较两孔" in output.err
     assert output.err.endswith("\r\x1b[2K") and "\n" not in output.err
@@ -267,7 +267,7 @@ def test_stop_before_writing(tmp_path: Path, capsys: pytest.CaptureFixture[str])
     )
     config.write_text(text)
     check = ["check", str(config)]
-    score = ["run", str(config), "--out", str(out), "--html"]
+    score = ["run", str(config), "--out", str(out), "--view", "both"]
     for args, word in [(check, "停止"), ([*score, "--lang", "en"], "Stop")]:
         assert main(args) == 3
         output = capsys.readouterr()

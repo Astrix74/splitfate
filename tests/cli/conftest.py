@@ -48,3 +48,11 @@ drop = ["未分化"]
         encoding="utf-8",
     )
     return config
+
+
+@pytest.fixture(autouse=True)
+def browser(monkeypatch: pytest.MonkeyPatch) -> Mock:
+    """对所有命令行测试拦下系统浏览器，允许单独核对调用次数和文件地址。"""
+    launch = Mock(return_value=True)
+    monkeypatch.setattr("webbrowser.open", launch)
+    return launch

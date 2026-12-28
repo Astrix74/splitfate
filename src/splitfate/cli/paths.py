@@ -3,6 +3,8 @@
 import os
 import shutil
 import sys
+import webbrowser
+from contextlib import suppress
 from pathlib import Path
 
 from ..report.layout import Page, diagnostic
@@ -62,7 +64,14 @@ def list_files(
     listing("结果文件" if zh else "Results", files)
     if not html and (folder / "report.html").is_file():
         print(
-            "  已有的 report.html 未更新，加 --html 可重新生成。"
+            "  已有的 report.html 未更新，加 --view both 可重新生成。"
             if zh
-            else "  report.html was not updated. Add --html to refresh it."
+            else "  report.html was not updated. Add --view both to refresh it."
         )
+
+
+def open_report(folder: Path) -> None:
+    """路径已打印，浏览器不可用时仍可手动打开文件。重定向标准输出时不启动浏览器。"""
+    if sys.stdout.isatty():
+        with suppress(webbrowser.Error, OSError):
+            webbrowser.open((folder / "report.html").resolve().as_uri())

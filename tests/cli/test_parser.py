@@ -40,10 +40,14 @@ def test_help_language(command: list[str], capsys: pytest.CaptureFixture[str]) -
         assert stop.value.code == 0
         help_text = capsys.readouterr().out
         assert "Output language" in help_text and help_text.isascii()
+        if command in (["run"], ["demo"]):
+            assert "--view" in help_text and "browser" in help_text and "--html" not in help_text
     with pytest.raises(SystemExit):
         main(command + ["--help"])
     help_text = capsys.readouterr().out
     assert "显示这份帮助" in help_text and "输出语言" in help_text
+    if command in (["run"], ["demo"]):
+        assert "--view" in help_text and "浏览器" in help_text and "--html" not in help_text
 
 
 def test_english_input_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

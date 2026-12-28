@@ -17,7 +17,7 @@ from ..models.baselines import fold_numbers
 from ..report.layout import Page
 from ..report.overview import render_checks
 from ..report.wording import warning
-from ..types import Bench, Check, Exam, Language, Study, time_label
+from ..types import Bench, Check, Exam, Language, Study, StudyResult, time_label
 from .paths import printable
 
 
@@ -62,10 +62,25 @@ def _counts(page: Page, exams: tuple[Exam, ...]) -> None:
             page.add(warning(code, zh))
 
 
-def named_checks(task: Study, checks: tuple[Check, ...]) -> tuple[Check, ...]:
-    """只做体检或因体检停止时没有逐题成绩，从配置取题名供显示，保留原始体检中的短名。"""
+def named_checks(task: Study | StudyResult, checks: tuple[Check, ...]) -> tuple[Check, ...]:
+    """显示时用题名替换短名，保留原始体检中的短名。"""
     names = {q.key: q.name for q in task.questions}
     return tuple(replace(c, question=names[c.question]) if c.question else c for c in checks)
+
+
+def show_alerts(result: StudyResult, lang: Language) -> None:
+    """只看网页时，终端仍保留体检的停止、提醒和对应的放行理由。"""
+    issues = tuple(c for c in result.checks if c.status in ("stop", "warn"))
+    if not issues:
+        return
+    accepted = {
+        key: why for key, why in result.accepted.items() if any(c.code == key for c in issues)
+    }
+    width = shutil.get_terminal_size().columns
+    color = sys.stdout.isatty() and "NO_COLOR" not in os.environ
+    # 体检停止时没有逐题成绩，判卷入口已从配置取出题名。
+    checks = named_checks(result, issues) if result.questions else issues
+    print(render_checks(checks, accepted, lang, width, color))
 
 
 def checked_exams(bench: Bench) -> tuple[Exam, ...]:
