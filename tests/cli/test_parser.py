@@ -30,7 +30,7 @@ def test_cli_error(
 
 
 @pytest.mark.parametrize(
-    "command", [[], ["demo"], ["init"], ["export"], ["split"], ["run"], ["check"]]
+    "command", [[], ["demo"], ["init"], ["export"], ["split"], ["run"], ["check"], ["figure"]]
 )
 def test_help_language(command: list[str], capsys: pytest.CaptureFixture[str]) -> None:
     """顶层和每个命令都能用英文求助，即使语言参数放在帮助开关之后。"""

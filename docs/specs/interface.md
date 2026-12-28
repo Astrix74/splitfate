@@ -18,6 +18,7 @@
 | split | 一道题、`--out 文件` | `clone,graded,repeat,fold` |
 | run | 配置，可加 `--question 键`、`--predictions 名=文件`、`--fates 名=文件`、`--no-walk`、`--no-learning-curve` | 成绩单，用 `--out 目录` 指定保存位置 |
 | demo | 无需指定数据 | [模拟数据](demos.md)和成绩单 |
+| figure | `RESULT.json --out 目录`，研究可加 `--question KEY` | 每道预测题的[论文插图](report.md)，各存 PDF 和 300 dpi PNG |
 
 `run`、`demo` 共用 `--view terminal|web|both`，默认 `terminal`。
 
@@ -88,6 +89,8 @@ result.clones[0].clone  # 第一条 CloneResult 的克隆编号
 
 每道预测题另写一份 `clones-<key>.csv`，格式与 `clones.csv` 相同。比较条件的题没有逐克隆预测，不写这个文件。
 
+`figure` 读取版本 3 的研究汇总或单题结果。研究输出 `scores-<key>` 和 `outcomes-<key>`，单题输出 `scores` 和 `outcomes`。每张图各用 `.pdf`、`.png` 两个扩展名。同目录缺少对应的逐克隆表时仍输出成绩图。
+
 ## 必须满足的规则
 
 - **API-01** 按配置里的 `cells` 识别研究，检查不训练，判卷先体检再按配置顺序算所选题。 `test_study_commands`、`test_study_split`
@@ -101,6 +104,8 @@ result.clones[0].clone  # 第一条 CloneResult 的克隆编号
 - **API-09** 命令行体检停止时不写成绩。Python 返回空题目序列，显式保存时只留研究汇总。 `test_stop_before_writing`、`test_stopped_study`
 - **API-10** 同种子、同输入、同环境重复保存结果一致。汇总不含逐克隆明细，逐克隆表按题输出。 `test_default_files_and_additional_entry`、`test_save`、`test_study_files`
 - **API-11** 条件题无逐克隆表，多道题保存为同一份网页。 `test_only_conditions`、`test_six_questions_one_report`
+- **API-20** `figure` 不重新判卷，默认画全部预测题，按键只能选预测题。忽略额外字段，版本不符、缺少绘图字段或明细损坏时指出文件并报错。缺表时提示文件名。 `test_figure_study`、`test_figure_files`、`test_bad_figure_input`
+- **API-21** 只有画图才需要 `figures` 附加项。缺少 matplotlib 时按所选语言说明从 GitHub 安装的命令。 `test_without_matplotlib`、`test_help_language`
 
 ## 关键参数和来源
 
