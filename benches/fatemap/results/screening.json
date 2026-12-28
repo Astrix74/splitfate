@@ -1,0 +1,162 @@
+{
+  "experiments": {
+    "FM01": {
+      "samples": [
+        "GSM7434407_FM01_A_1uMPLX",
+        "GSM7434408_FM01_B_1uMPLX"
+      ],
+      "overlaps": [
+        [
+          8028,
+          15
+        ],
+        [
+          15,
+          7200
+        ]
+      ],
+      "minimum": 4,
+      "before_qc": [
+        8371,
+        7439
+      ],
+      "after_qc": [
+        8212,
+        7262
+      ],
+      "reference": [
+        1222,
+        762
+      ],
+      "strict_reference": [
+        310,
+        194
+      ],
+      "pairs_before_qc": 78,
+      "pairs": 77,
+      "included": true,
+      "clones": 4173
+    },
+    "FM05": {
+      "samples": [
+        "GSM7434417_FM05_A1_250nMPLX",
+        "GSM7434418_FM05_A2_250nMPLX"
+      ],
+      "overlaps": [
+        [
+          13505,
+          40
+        ],
+        [
+          32,
+          11818
+        ]
+      ],
+      "minimum": 3,
+      "before_qc": [
+        14733,
+        11995
+      ],
+      "after_qc": [
+        13869,
+        11249
+      ],
+      "reference": [
+        6682,
+        2678
+      ],
+      "strict_reference": [
+        1081,
+        86
+      ],
+      "pairs_before_qc": 322,
+      "pairs": 313,
+      "included": true,
+      "clones": 9328
+    },
+    "FM06": {
+      "samples": [
+        "GSM7434419_FM06_A_WM989Naive",
+        "GSM7434420_FM06_B_WM989Naive"
+      ],
+      "overlaps": [
+        [
+          9128,
+          27
+        ],
+        [
+          26,
+          8717
+        ]
+      ],
+      "minimum": 4,
+      "before_qc": [
+        9268,
+        8838
+      ],
+      "after_qc": [
+        8482,
+        8064
+      ],
+      "reference": [
+        696,
+        626
+      ],
+      "strict_reference": [
+        35,
+        19
+      ],
+      "pairs_before_qc": 2070,
+      "pairs": 2057,
+      "included": true,
+      "clones": 5203
+    },
+    "FM04": {
+      "samples": [
+        "GSM7434415_FM04_BC18_B1",
+        "GSM7434416_FM04_BC18_B2"
+      ],
+      "overlaps": [
+        [
+          7100,
+          32
+        ],
+        [
+          28,
+          9568
+        ]
+      ],
+      "minimum": 6,
+      "before_qc": [
+        7337,
+        9732
+      ],
+      "after_qc": [
+        6585,
+        8745
+      ],
+      "reference": [
+        2264,
+        1845
+      ],
+      "strict_reference": [
+        135,
+        69
+      ],
+      "pairs_before_qc": 13,
+      "pairs": 13,
+      "included": false,
+      "pairs_at_4_before_qc": 11,
+      "pairs_at_4": 11,
+      "clones": 1051
+    }
+  },
+  "shared_barcodes": {
+    "FM01_FM05": 0,
+    "FM01_FM06": 0,
+    "FM01_FM04": 0,
+    "FM05_FM06": 1,
+    "FM05_FM04": 0,
+    "FM06_FM04": 0
+  }
+}

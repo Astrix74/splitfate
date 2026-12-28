@@ -60,6 +60,20 @@ The [study guide](benches/larry/README.md) covers maturation, score differences 
 
 We used day 2.5 gene expression from [CellTag-multi](benches/celltag/README.md) to predict the mix of mature blood cell types in two cultures on day 5. Across [382 clones with early measurements and outcomes in both cultures](benches/celltag/results/culture.json), the ceiling was **48.2 points** with an interval of [40.5, 55.4]. Logistic regression scored **29.4** and the random forest **28.2**. Both captured some of the signal. The studies used different sampling times, barcodes and selection criteria, so a lower ceiling alone doesn’t imply weaker models or more random cell fates.
 
+## Do descendants of the same human melanoma cell reach the same state after treatment?
+
+In [FateMap](benches/fatemap/README.md), imagine drawing one descendant of the same clone from each of two cultures. How often do they occupy the same expression state? We defined six states separately in each experiment. The ceiling measures agreement beyond chance, in points. Brackets show 95% intervals from resampling clones.
+
+| Experiment | Paired clones | No barcode met the threshold | No barcode reads (first run) |
+|---|---:|---:|---:|
+| [FM01 · WM989 with vemurafenib](benches/fatemap/results/wm989.json) | 77 | 59.2 [47.9, 69.5] | 58.9 [47.3, 69.2] |
+| [FM05 · WM983B with vemurafenib](benches/fatemap/results/wm983b.json) | 313 | 23.4 [16.4, 29.9] | 1.7 [-1.6, 6.5] |
+| [FM06 · WM989 without drug](benches/fatemap/results/untreated.json) | 2,057 | 30.8 [28.0, 33.4] | Undefined (one state) |
+
+**We changed which cells defined the states after seeing the first results.** Requiring zero barcode reads left just 54 reference cells in FM06. After fitting 50 principal components, all descendants of paired clones fell into one state. To align with LARRY and CellTag-multi, we included reference cells with reads but no barcode meeting the count threshold. Cells with multiple qualifying barcodes were excluded from both fitting and scoring. All other rules stayed fixed. FM05 was sensitive to this choice and to the number of states. With the new reference set and eight states, its ceiling was −12.6 points.
+
+[Goyal et al.](https://doi.org/10.1038/s41586-023-06342-8) compared the overall expression profiles of a clone’s descendants across cultures and concluded that the type of resistance was largely determined before treatment. Two similar populations can each contain a mix of states, so two draws can disagree. These scores cannot tell us what fraction of cells had a predetermined fate. Only clones that survived and were detected in both cultures qualified. FM01 and FM06 shared no barcodes, so we cannot predict a clone’s outcome from its untreated relatives or infer a drug effect from the difference in ceilings.
+
 ## Bring your own data
 
 Try estimating the ceiling for four clones. Create a folder named `out/example/` and save this **lineage table** there as `cells.csv`, with one row per cell. The first three clones have the same outcome in both wells. The fourth has different outcomes.

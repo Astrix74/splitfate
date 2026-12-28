@@ -1,0 +1,1189 @@
+{
+  "study": {
+    "name": "FateMap FM01 · WM989 A6-G3，1 μM 维莫非尼 / 1 μM vemurafenib",
+    "same_start": "同一条码标记同一祖先在两份培养中的后代。 A shared barcode identifies descendants of one ancestor in the two cultures.",
+    "source": "Goyal et al., Nature (2023), doi:10.1038/s41586-023-06342-8, GSE233766, doi:10.6084/m9.figshare.22798952.v1",
+    "license": "Figshare 条目没有列明数据许可证。 The Figshare record lists no data licence.",
+    "cells": 15474,
+    "clones": 4173,
+    "days": [
+      0.0
+    ]
+  },
+  "software": {
+    "splitfate": "0.1.0",
+    "python": "3.12.13",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.10.0"
+  },
+  "settings": {
+    "seed": 0,
+    "folds": 5,
+    "repeats": 5,
+    "draws": 2000,
+    "permutations": 1000,
+    "shuffles": 200,
+    "learning_curve": false,
+    "fractions": [
+      0.25,
+      0.5,
+      0.75,
+      1.0
+    ],
+    "learning_repeats": 3,
+    "walk": false
+  },
+  "inputs": [
+    {
+      "name": "cells.csv.gz",
+      "sha256": "d1f472b96cc9b9749b9ddc1e09933eb075edbc5f04eb0a7c710a03d3b3dd7f8a",
+      "rows": 15474
+    },
+    {
+      "name": "features.npz",
+      "sha256": "c985832a6549b0c9115c339999fb0b8028894ba95805cee69c630cd1eb4776c7",
+      "rows": 15474
+    }
+  ],
+  "checks": [
+    {
+      "code": "similarity",
+      "status": "pass",
+      "question": null,
+      "day": 0.0,
+      "values": {
+        "pairs": 2591,
+        "probability": 0.6035831725202625,
+        "p": 0.004975124378109453
+      },
+      "names": []
+    },
+    {
+      "code": "libraries",
+      "status": "pass",
+      "question": null,
+      "day": null,
+      "values": {
+        "checked": 2
+      },
+      "names": []
+    },
+    {
+      "code": "collisions",
+      "status": "skip",
+      "question": "fate",
+      "day": null,
+      "values": {},
+      "names": []
+    },
+    {
+      "code": "collisions",
+      "status": "skip",
+      "question": "ngfr",
+      "day": null,
+      "values": {},
+      "names": []
+    },
+    {
+      "code": "collisions",
+      "status": "skip",
+      "question": "acta2",
+      "day": null,
+      "values": {},
+      "names": []
+    },
+    {
+      "code": "collisions",
+      "status": "skip",
+      "question": "axl",
+      "day": null,
+      "values": {},
+      "names": []
+    },
+    {
+      "code": "collisions",
+      "status": "skip",
+      "question": "vcam1",
+      "day": null,
+      "values": {},
+      "names": []
+    },
+    {
+      "code": "collisions",
+      "status": "skip",
+      "question": "mlana",
+      "day": null,
+      "values": {},
+      "names": []
+    }
+  ],
+  "accepted": {},
+  "questions": [
+    {
+      "key": "fate",
+      "name": "六类表达状态 / Six expression states",
+      "result": {
+        "time": null,
+        "classes": [
+          "1 · PMEL",
+          "2 · IGFBP7",
+          "3 · NEAT1",
+          "4 · ATP5E",
+          "5 · GAPDH",
+          "6 · IGFBP7"
+        ],
+        "counts": {
+          "graded": 77,
+          "training": 0,
+          "pairs": 77,
+          "single": 4096,
+          "unobserved_pairs": 0,
+          "unmatched_observations": 0,
+          "ignored_predictions": {}
+        },
+        "ceiling": {
+          "estimate": 0.5918408174027129,
+          "low": 0.47868975844124795,
+          "high": 0.6951123566029762,
+          "se": 0.0559382997928556
+        },
+        "undecided": {
+          "estimate": 0.4081591825972871,
+          "low": 0.30488764339702373,
+          "high": 0.5213102415587519,
+          "se": 0.05593829979285559
+        },
+        "undecided_parts": null,
+        "all_pairs_ceiling": {
+          "estimate": 0.5918408174027129,
+          "low": 0.47868975844124795,
+          "high": 0.6951123566029762,
+          "se": 0.0559382997928556
+        },
+        "by_class": [
+          {
+            "name": "1 · PMEL",
+            "groups": 60,
+            "share": 0.43591606034807207,
+            "ceiling": {
+              "estimate": 0.8013314642519422,
+              "low": 0.6796290221160984,
+              "high": 0.8961692892989251,
+              "se": 0.05556007988387864
+            },
+            "scores": {}
+          },
+          {
+            "name": "2 · IGFBP7",
+            "groups": 34,
+            "share": 0.37284926503386245,
+            "ceiling": {
+              "estimate": 0.5695822508833046,
+              "low": 0.41323244632082184,
+              "high": 0.696790530125968,
+              "se": 0.07081454521125216
+            },
+            "scores": {}
+          },
+          {
+            "name": "4 · ATP5E",
+            "groups": 22,
+            "share": 0.07292908058517986,
+            "ceiling": {
+              "estimate": -0.0028629714492094394,
+              "low": -0.0446273438769387,
+              "high": 0.050618903502624595,
+              "se": 0.0238959777084146
+            },
+            "scores": {}
+          },
+          {
+            "name": "5 · GAPDH",
+            "groups": 20,
+            "share": 0.060009748787557445,
+            "ceiling": {
+              "estimate": 0.17018997191681906,
+              "low": 0.030702200047275127,
+              "high": 0.2565375767489637,
+              "se": 0.056306812110660596
+            },
+            "scores": {}
+          }
+        ],
+        "all_pairs_by_class": [
+          {
+            "name": "1 · PMEL",
+            "groups": 60,
+            "share": 0.43591606034807207,
+            "ceiling": {
+              "estimate": 0.8013314642519422,
+              "low": 0.6796290221160984,
+              "high": 0.8961692892989251,
+              "se": 0.05556007988387864
+            },
+            "scores": {}
+          },
+          {
+            "name": "2 · IGFBP7",
+            "groups": 34,
+            "share": 0.37284926503386245,
+            "ceiling": {
+              "estimate": 0.5695822508833046,
+              "low": 0.41323244632082184,
+              "high": 0.696790530125968,
+              "se": 0.07081454521125216
+            },
+            "scores": {}
+          },
+          {
+            "name": "4 · ATP5E",
+            "groups": 22,
+            "share": 0.07292908058517986,
+            "ceiling": {
+              "estimate": -0.0028629714492094394,
+              "low": -0.0446273438769387,
+              "high": 0.050618903502624595,
+              "se": 0.0238959777084146
+            },
+            "scores": {}
+          },
+          {
+            "name": "5 · GAPDH",
+            "groups": 20,
+            "share": 0.060009748787557445,
+            "ceiling": {
+              "estimate": 0.17018997191681906,
+              "low": 0.030702200047275127,
+              "high": 0.2565375767489637,
+              "se": 0.056306812110660596
+            },
+            "scores": {}
+          }
+        ],
+        "rare_classes": [
+          "3 · NEAT1",
+          "6 · IGFBP7"
+        ],
+        "adjusted": {
+          "estimate": 0.5932990670963788,
+          "low": 0.4840416443863729,
+          "high": 0.6959578736895257,
+          "se": 0.05451114873777653
+        },
+        "shuffled": {
+          "mean": 0.005959121830990041,
+          "sd": 0.07434356567992238,
+          "p": 0.004975124378109453
+        },
+        "typical_errors": null,
+        "entries": {},
+        "warnings": [
+          "few_replicates"
+        ]
+      },
+      "strata": [],
+      "variants": [
+        {
+          "rule": "min2",
+          "groups": 18,
+          "ceiling": null
+        },
+        {
+          "rule": "min5",
+          "groups": 12,
+          "ceiling": null
+        }
+      ],
+      "conditions": []
+    },
+    {
+      "key": "ngfr",
+      "name": "NGFR 表达量 / NGFR expression",
+      "result": {
+        "time": null,
+        "classes": [],
+        "counts": {
+          "graded": 77,
+          "training": 0,
+          "pairs": 77,
+          "single": 4096,
+          "unobserved_pairs": 0,
+          "unmatched_observations": 0,
+          "ignored_predictions": {}
+        },
+        "ceiling": {
+          "estimate": 0.6960347106488105,
+          "low": 0.443274314520069,
+          "high": 0.8342265350104822,
+          "se": 0.09967074517672878
+        },
+        "undecided": {
+          "estimate": 0.30396528935118944,
+          "low": 0.16577346498951773,
+          "high": 0.5567256854799311,
+          "se": 0.09967074517672878
+        },
+        "undecided_parts": null,
+        "all_pairs_ceiling": {
+          "estimate": 0.6960347106488105,
+          "low": 0.443274314520069,
+          "high": 0.8342265350104822,
+          "se": 0.09967074517672878
+        },
+        "by_class": [],
+        "all_pairs_by_class": [],
+        "rare_classes": [],
+        "adjusted": null,
+        "shuffled": {
+          "mean": 0.0004938759956755156,
+          "sd": 0.10154534413906019,
+          "p": 0.004975124378109453
+        },
+        "typical_errors": {
+          "mean_guess": 0.7364778528316294,
+          "full_start": 0.40604268221616746
+        },
+        "entries": {},
+        "warnings": [
+          "few_replicates"
+        ]
+      },
+      "strata": [],
+      "variants": [
+        {
+          "rule": "min2",
+          "groups": 18,
+          "ceiling": null
+        },
+        {
+          "rule": "min5",
+          "groups": 12,
+          "ceiling": null
+        }
+      ],
+      "conditions": []
+    },
+    {
+      "key": "acta2",
+      "name": "ACTA2 表达量 / ACTA2 expression",
+      "result": {
+        "time": null,
+        "classes": [],
+        "counts": {
+          "graded": 77,
+          "training": 0,
+          "pairs": 77,
+          "single": 4096,
+          "unobserved_pairs": 0,
+          "unmatched_observations": 0,
+          "ignored_predictions": {}
+        },
+        "ceiling": {
+          "estimate": 0.09457688819508547,
+          "low": -0.07627290136725351,
+          "high": 0.30215416649839494,
+          "se": 0.10966889488447652
+        },
+        "undecided": {
+          "estimate": 0.9054231118049145,
+          "low": 0.6978458335016047,
+          "high": 1.0762729013672534,
+          "se": 0.10966889488447652
+        },
+        "undecided_parts": null,
+        "all_pairs_ceiling": {
+          "estimate": 0.09457688819508547,
+          "low": -0.07627290136725351,
+          "high": 0.30215416649839494,
+          "se": 0.10966889488447652
+        },
+        "by_class": [],
+        "all_pairs_by_class": [],
+        "rare_classes": [],
+        "adjusted": null,
+        "shuffled": {
+          "mean": -0.01293291242564046,
+          "sd": 0.05062624323190253,
+          "p": 0.04975124378109453
+        },
+        "typical_errors": {
+          "mean_guess": 0.44889680231410245,
+          "full_start": 0.4271420225964153
+        },
+        "entries": {},
+        "warnings": [
+          "few_replicates"
+        ]
+      },
+      "strata": [],
+      "variants": [
+        {
+          "rule": "min2",
+          "groups": 18,
+          "ceiling": null
+        },
+        {
+          "rule": "min5",
+          "groups": 12,
+          "ceiling": null
+        }
+      ],
+      "conditions": []
+    },
+    {
+      "key": "axl",
+      "name": "AXL 表达量 / AXL expression",
+      "result": {
+        "time": null,
+        "classes": [],
+        "counts": {
+          "graded": 77,
+          "training": 0,
+          "pairs": 77,
+          "single": 4096,
+          "unobserved_pairs": 0,
+          "unmatched_observations": 0,
+          "ignored_predictions": {}
+        },
+        "ceiling": {
+          "estimate": 0.2721691233209921,
+          "low": 0.15454019401374805,
+          "high": 0.37536520597202594,
+          "se": 0.056947649747207445
+        },
+        "undecided": {
+          "estimate": 0.7278308766790079,
+          "low": 0.624634794027974,
+          "high": 0.8454598059862519,
+          "se": 0.056947649747207445
+        },
+        "undecided_parts": null,
+        "all_pairs_ceiling": {
+          "estimate": 0.2721691233209921,
+          "low": 0.15454019401374805,
+          "high": 0.37536520597202594,
+          "se": 0.056947649747207445
+        },
+        "by_class": [],
+        "all_pairs_by_class": [],
+        "rare_classes": [],
+        "adjusted": null,
+        "shuffled": {
+          "mean": 0.004011507579611309,
+          "sd": 0.07365631001662892,
+          "p": 0.009950248756218905
+        },
+        "typical_errors": {
+          "mean_guess": 0.5296872808869983,
+          "full_start": 0.45189213470952905
+        },
+        "entries": {},
+        "warnings": [
+          "few_replicates"
+        ]
+      },
+      "strata": [],
+      "variants": [
+        {
+          "rule": "min2",
+          "groups": 18,
+          "ceiling": null
+        },
+        {
+          "rule": "min5",
+          "groups": 12,
+          "ceiling": null
+        }
+      ],
+      "conditions": []
+    },
+    {
+      "key": "vcam1",
+      "name": "VCAM1 表达量 / VCAM1 expression",
+      "result": {
+        "time": null,
+        "classes": [],
+        "counts": {
+          "graded": 77,
+          "training": 0,
+          "pairs": 77,
+          "single": 4096,
+          "unobserved_pairs": 0,
+          "unmatched_observations": 0,
+          "ignored_predictions": {}
+        },
+        "ceiling": {
+          "estimate": 0.20996170805694525,
+          "low": 0.07399326693403921,
+          "high": 0.269506722149128,
+          "se": 0.04928699609311694
+        },
+        "undecided": {
+          "estimate": 0.7900382919430547,
+          "low": 0.7304932778508719,
+          "high": 0.9260067330659607,
+          "se": 0.04928699609311694
+        },
+        "undecided_parts": null,
+        "all_pairs_ceiling": {
+          "estimate": 0.20996170805694525,
+          "low": 0.07399326693403921,
+          "high": 0.269506722149128,
+          "se": 0.04928699609311694
+        },
+        "by_class": [],
+        "all_pairs_by_class": [],
+        "rare_classes": [],
+        "adjusted": null,
+        "shuffled": {
+          "mean": 0.0037167079272364817,
+          "sd": 0.03732980998691863,
+          "p": 0.004975124378109453
+        },
+        "typical_errors": {
+          "mean_guess": 0.2570241998539662,
+          "full_start": 0.22845364229143675
+        },
+        "entries": {},
+        "warnings": [
+          "dominant_group",
+          "few_replicates"
+        ]
+      },
+      "strata": [],
+      "variants": [
+        {
+          "rule": "min2",
+          "groups": 18,
+          "ceiling": null
+        },
+        {
+          "rule": "min5",
+          "groups": 12,
+          "ceiling": null
+        }
+      ],
+      "conditions": []
+    },
+    {
+      "key": "mlana",
+      "name": "MLANA 表达量 / MLANA expression",
+      "result": {
+        "time": null,
+        "classes": [],
+        "counts": {
+          "graded": 77,
+          "training": 0,
+          "pairs": 77,
+          "single": 4096,
+          "unobserved_pairs": 0,
+          "unmatched_observations": 0,
+          "ignored_predictions": {}
+        },
+        "ceiling": {
+          "estimate": 0.57125811371206,
+          "low": 0.4381489715395561,
+          "high": 0.6900471099215024,
+          "se": 0.06658456698338515
+        },
+        "undecided": {
+          "estimate": 0.4287418862879399,
+          "low": 0.3099528900784975,
+          "high": 0.5618510284604438,
+          "se": 0.06658456698338515
+        },
+        "undecided_parts": null,
+        "all_pairs_ceiling": {
+          "estimate": 0.57125811371206,
+          "low": 0.4381489715395561,
+          "high": 0.6900471099215024,
+          "se": 0.06658456698338515
+        },
+        "by_class": [],
+        "all_pairs_by_class": [],
+        "rare_classes": [],
+        "adjusted": null,
+        "shuffled": {
+          "mean": -0.029373391632631706,
+          "sd": 0.09136980179427445,
+          "p": 0.004975124378109453
+        },
+        "typical_errors": {
+          "mean_guess": 1.1710838761418187,
+          "full_start": 0.7668068055760741
+        },
+        "entries": {},
+        "warnings": [
+          "few_replicates",
+          "branch_order_suspect"
+        ]
+      },
+      "strata": [],
+      "variants": [
+        {
+          "rule": "min2",
+          "groups": 18,
+          "ceiling": null
+        },
+        {
+          "rule": "min5",
+          "groups": 12,
+          "ceiling": null
+        }
+      ],
+      "conditions": []
+    }
+  ],
+  "schema_version": 2,
+  "sensitivity": {
+    "no_qualifying_barcode": {
+      "pairs": 77,
+      "classes": [
+        "1 · PMEL",
+        "2 · IGFBP7",
+        "3 · NEAT1",
+        "4 · ATP5E",
+        "5 · GAPDH",
+        "6 · IGFBP7"
+      ],
+      "ceiling": {
+        "estimate": 0.5918408174027129,
+        "low": 0.47868975844124795,
+        "high": 0.6951123566029762,
+        "se": 0.0559382997928556
+      },
+      "profile": {
+        "1 · PMEL": {
+          "cells": 5629,
+          "paired_cells": 139,
+          "by_culture": {
+            "GSM7434407": 0.34279103750608864,
+            "GSM7434408": 0.38749655742219774
+          },
+          "marker_means": {
+            "NGFR": 0.21900822871948786,
+            "ACTA2": 0.09719255973497772,
+            "AXL": 0.020667706716491513,
+            "VCAM1": 0.0075521890357094085,
+            "MLANA": 2.0476705625851084
+          },
+          "reference": {
+            "cells": 572,
+            "share_of_class": 0.10161662817551963,
+            "share_of_group": 0.28830645161290325
+          },
+          "tagged": {
+            "cells": 3886,
+            "share_of_class": 0.69035352638124,
+            "share_of_group": 0.42479230432881504
+          }
+        },
+        "2 · IGFBP7": {
+          "cells": 6554,
+          "paired_cells": 977,
+          "by_culture": {
+            "GSM7434407": 0.42206527033609353,
+            "GSM7434408": 0.4252272101349491
+          },
+          "marker_means": {
+            "NGFR": 0.09773016327020759,
+            "ACTA2": 0.5334696477089987,
+            "AXL": 0.6034652866878402,
+            "VCAM1": 0.19749671958982576,
+            "MLANA": 0.26521791602520883
+          },
+          "reference": {
+            "cells": 186,
+            "share_of_class": 0.02837961550198352,
+            "share_of_group": 0.09375
+          },
+          "tagged": {
+            "cells": 3813,
+            "share_of_class": 0.5817821177906622,
+            "share_of_group": 0.4168124180148666
+          }
+        },
+        "3 · NEAT1": {
+          "cells": 189,
+          "paired_cells": 1,
+          "by_culture": {
+            "GSM7434407": 0.019118363370677058,
+            "GSM7434408": 0.004406499586890664
+          },
+          "marker_means": {
+            "NGFR": 0.05551865021676609,
+            "ACTA2": 0.0776583587851502,
+            "AXL": 0.19280599488454486,
+            "VCAM1": 0.054082268372667816,
+            "MLANA": 0.12542367423709064
+          },
+          "reference": {
+            "cells": 181,
+            "share_of_class": 0.9576719576719577,
+            "share_of_group": 0.09122983870967742
+          },
+          "tagged": {
+            "cells": 8,
+            "share_of_class": 0.042328042328042326,
+            "share_of_group": 0.0008745080891998251
+          }
+        },
+        "4 · ATP5E": {
+          "cells": 1199,
+          "paired_cells": 110,
+          "by_culture": {
+            "GSM7434407": 0.08390160740379932,
+            "GSM7434408": 0.07022858716606996
+          },
+          "marker_means": {
+            "NGFR": 0.05081793456125949,
+            "ACTA2": 0.39863669493683157,
+            "AXL": 0.5033871663501625,
+            "VCAM1": 0.08059148689724928,
+            "MLANA": 0.4232951967408721
+          },
+          "reference": {
+            "cells": 259,
+            "share_of_class": 0.21601334445371143,
+            "share_of_group": 0.1305443548387097
+          },
+          "tagged": {
+            "cells": 518,
+            "share_of_class": 0.43202668890742285,
+            "share_of_group": 0.05662439877568867
+          }
+        },
+        "5 · GAPDH": {
+          "cells": 1184,
+          "paired_cells": 122,
+          "by_culture": {
+            "GSM7434407": 0.07196785192401364,
+            "GSM7434408": 0.08165794546956762
+          },
+          "marker_means": {
+            "NGFR": 0.04589636852647533,
+            "ACTA2": 0.21686980220369548,
+            "AXL": 0.15641421714981416,
+            "VCAM1": 0.013790173830238214,
+            "MLANA": 0.5192663477442729
+          },
+          "reference": {
+            "cells": 406,
+            "share_of_class": 0.34290540540540543,
+            "share_of_group": 0.20463709677419356
+          },
+          "tagged": {
+            "cells": 655,
+            "share_of_class": 0.5532094594594594,
+            "share_of_group": 0.07160034980323568
+          }
+        },
+        "6 · IGFBP7": {
+          "cells": 719,
+          "paired_cells": 60,
+          "by_culture": {
+            "GSM7434407": 0.06015586945932781,
+            "GSM7434408": 0.03098320022032498
+          },
+          "marker_means": {
+            "NGFR": 0.23239400880316358,
+            "ACTA2": 0.44557954459759674,
+            "AXL": 0.19629639537559612,
+            "VCAM1": 0.09303733266087387,
+            "MLANA": 0.5422303459836466
+          },
+          "reference": {
+            "cells": 380,
+            "share_of_class": 0.5285118219749653,
+            "share_of_group": 0.19153225806451613
+          },
+          "tagged": {
+            "cells": 268,
+            "share_of_class": 0.37273991655076494,
+            "share_of_group": 0.02929602098819414
+          }
+        }
+      },
+      "alternatives": {
+        "k3": {
+          "pairs": 77,
+          "classes": [
+            "1 · SFRP1",
+            "2 · PMEL",
+            "3 · NEAT1"
+          ],
+          "ceiling": {
+            "estimate": 0.6250436355377176,
+            "low": 0.4880575138578191,
+            "high": 0.7395224073807242,
+            "se": 0.06445898915662156
+          }
+        },
+        "k4": {
+          "pairs": 77,
+          "classes": [
+            "1 · NEAT1",
+            "2 · SFRP1",
+            "3 · TMSB4X",
+            "4 · PMEL"
+          ],
+          "ceiling": {
+            "estimate": 0.6725264101696866,
+            "low": 0.5574364484545147,
+            "high": 0.7707419845613886,
+            "se": 0.0545428392817674
+          }
+        },
+        "k8": {
+          "pairs": 77,
+          "classes": [
+            "1 · MKI67",
+            "2 · PMEL",
+            "3 · IGFBP7",
+            "4 · ATP5E",
+            "5 · GAPDH",
+            "6 · NEAT1",
+            "7 · RASSF3",
+            "8 · C1R"
+          ],
+          "ceiling": {
+            "estimate": 0.523580726341182,
+            "low": 0.41670433194027384,
+            "high": 0.618390485787873,
+            "se": 0.051637739488802716
+          }
+        },
+        "k12": {
+          "pairs": 77,
+          "classes": [
+            "1 · NEAT1",
+            "10 · EDNRB",
+            "11 · GAPDH",
+            "12 · C1R",
+            "2 · FAM211A",
+            "3 · MKI67",
+            "4 · IGFBP7",
+            "5 · ZNF704",
+            "6 · ATP5E",
+            "7 · COL9A3",
+            "8 · RASSF3"
+          ],
+          "ceiling": {
+            "estimate": 0.39176335274661145,
+            "low": 0.2699910726837525,
+            "high": 0.5028581687962284,
+            "se": 0.05839237326714329
+          }
+        },
+        "k15": {
+          "pairs": 77,
+          "classes": [
+            "1 · C1R",
+            "10 · BIRC5",
+            "11 · PDCD5",
+            "12 · COL9A3",
+            "13 · NEAT1",
+            "14 · ZNF704",
+            "2 · EDNRB",
+            "3 · IGFBP7",
+            "5 · GAPDH",
+            "6 · CCNB2",
+            "7 · ASF1B",
+            "8 · RASSF3",
+            "9 · FAM211A"
+          ],
+          "ceiling": {
+            "estimate": 0.35338325204155396,
+            "low": 0.24036332705910737,
+            "high": 0.4625124474618765,
+            "se": 0.05665559510571177
+          }
+        },
+        "uncentered": {
+          "pairs": 77,
+          "classes": [
+            "1 · ATP5E",
+            "2 · GAPDH",
+            "3 · TMSB4X",
+            "4 · PMEL",
+            "5 · COL6A2",
+            "6 · RP11-366L20.2"
+          ],
+          "ceiling": {
+            "estimate": 0.4303853020029358,
+            "low": 0.324736453702927,
+            "high": 0.5246782020163767,
+            "se": 0.05109443011515537
+          }
+        }
+      }
+    },
+    "no_reads": {
+      "pairs": 77,
+      "classes": [
+        "1 · RPS2",
+        "3 · NEAT1",
+        "4 · SPOCK1",
+        "5 · NBL1",
+        "6 · ATP5E"
+      ],
+      "ceiling": {
+        "estimate": 0.5892834039146699,
+        "low": 0.47255612811504166,
+        "high": 0.6916467617026685,
+        "se": 0.054892921306673795
+      },
+      "profile": {
+        "1 · RPS2": {
+          "cells": 1190,
+          "paired_cells": 117,
+          "by_culture": {
+            "GSM7434407": 0.07769118363370676,
+            "GSM7434408": 0.07601211787386394
+          },
+          "marker_means": {
+            "NGFR": 0.0584158583596152,
+            "ACTA2": 0.2531355905381236,
+            "AXL": 0.1566411500300525,
+            "VCAM1": 0.02192968870987845,
+            "MLANA": 0.4239990663927412
+          },
+          "reference": {
+            "cells": 121,
+            "share_of_class": 0.10168067226890756,
+            "share_of_group": 0.2400793650793651
+          },
+          "tagged": {
+            "cells": 607,
+            "share_of_class": 0.5100840336134453,
+            "share_of_group": 0.06635330126803674
+          }
+        },
+        "2 · GLS": {
+          "cells": 60,
+          "paired_cells": 0,
+          "by_culture": {
+            "GSM7434407": 0.0058451047247929854,
+            "GSM7434408": 0.0016524373450839988
+          },
+          "marker_means": {
+            "NGFR": 0.03776415684238393,
+            "ACTA2": 0.0855546896999391,
+            "AXL": 0.3650440466658801,
+            "VCAM1": 0.12257622767059341,
+            "MLANA": 0.047522958218918186
+          },
+          "reference": {
+            "cells": 29,
+            "share_of_class": 0.48333333333333334,
+            "share_of_group": 0.057539682539682536
+          },
+          "tagged": {
+            "cells": 1,
+            "share_of_class": 0.016666666666666666,
+            "share_of_group": 0.00010931351114997814
+          }
+        },
+        "3 · NEAT1": {
+          "cells": 140,
+          "paired_cells": 1,
+          "by_culture": {
+            "GSM7434407": 0.013151485630784217,
+            "GSM7434408": 0.004406499586890664
+          },
+          "marker_means": {
+            "NGFR": 0.08459928815076796,
+            "ACTA2": 0.137746462282004,
+            "AXL": 0.12477576653350708,
+            "VCAM1": 0.020478393301418665,
+            "MLANA": 0.23627797593358152
+          },
+          "reference": {
+            "cells": 61,
+            "share_of_class": 0.4357142857142857,
+            "share_of_group": 0.12103174603174603
+          },
+          "tagged": {
+            "cells": 13,
+            "share_of_class": 0.09285714285714286,
+            "share_of_group": 0.0014210756449497158
+          }
+        },
+        "4 · SPOCK1": {
+          "cells": 6456,
+          "paired_cells": 958,
+          "by_culture": {
+            "GSM7434407": 0.4129322942036045,
+            "GSM7434408": 0.4220600385568714
+          },
+          "marker_means": {
+            "NGFR": 0.10023768355707224,
+            "ACTA2": 0.5382867226672842,
+            "AXL": 0.6143282911337767,
+            "VCAM1": 0.19962300247215795,
+            "MLANA": 0.26100570057266886
+          },
+          "reference": {
+            "cells": 23,
+            "share_of_class": 0.0035625774473358116,
+            "share_of_group": 0.04563492063492063
+          },
+          "tagged": {
+            "cells": 3741,
+            "share_of_class": 0.5794609665427509,
+            "share_of_group": 0.4089418452120682
+          }
+        },
+        "5 · NBL1": {
+          "cells": 5765,
+          "paired_cells": 136,
+          "by_culture": {
+            "GSM7434407": 0.34607890891378473,
+            "GSM7434408": 0.40250619664004406
+          },
+          "marker_means": {
+            "NGFR": 0.22218272612341222,
+            "ACTA2": 0.09562836898687217,
+            "AXL": 0.023181973761709242,
+            "VCAM1": 0.0076338035397284345,
+            "MLANA": 2.022817178576839
+          },
+          "reference": {
+            "cells": 137,
+            "share_of_class": 0.023764093668690374,
+            "share_of_group": 0.2718253968253968
+          },
+          "tagged": {
+            "cells": 3965,
+            "share_of_class": 0.6877710320901995,
+            "share_of_group": 0.4334280717096633
+          }
+        },
+        "6 · ATP5E": {
+          "cells": 1863,
+          "paired_cells": 197,
+          "by_culture": {
+            "GSM7434407": 0.14430102289332683,
+            "GSM7434408": 0.09336270999724594
+          },
+          "marker_means": {
+            "NGFR": 0.08294933348585916,
+            "ACTA2": 0.4085451356179927,
+            "AXL": 0.3823195662803919,
+            "VCAM1": 0.08474721531409378,
+            "MLANA": 0.4902865205107595
+          },
+          "reference": {
+            "cells": 133,
+            "share_of_class": 0.07139023081052066,
+            "share_of_group": 0.2638888888888889
+          },
+          "tagged": {
+            "cells": 821,
+            "share_of_class": 0.4406870638754697,
+            "share_of_group": 0.08974639265413205
+          }
+        }
+      },
+      "alternatives": {
+        "k3": {
+          "pairs": 77,
+          "classes": [
+            "1 · GAPDH",
+            "2 · NEAT1",
+            "3 · NBL1"
+          ],
+          "ceiling": {
+            "estimate": 0.7846748158040866,
+            "low": 0.6532394229790329,
+            "high": 0.8835190986994783,
+            "se": 0.05890439626806488
+          }
+        },
+        "k4": {
+          "pairs": 77,
+          "classes": [
+            "1 · NEAT1",
+            "2 · PMEL",
+            "3 · TMSB4X",
+            "4 · ATP5E"
+          ],
+          "ceiling": {
+            "estimate": 0.6538229552575685,
+            "low": 0.5292359024496446,
+            "high": 0.7667410629501794,
+            "se": 0.06118529344254126
+          }
+        },
+        "k8": {
+          "pairs": 77,
+          "classes": [
+            "1 · C1R",
+            "2 · NBL1",
+            "3 · NEAT1",
+            "4 · ATP5E",
+            "5 · TMSB4X"
+          ],
+          "ceiling": {
+            "estimate": 0.604828742759395,
+            "low": 0.49145318837126734,
+            "high": 0.7037123763803038,
+            "se": 0.055171441539097685
+          }
+        },
+        "k12": {
+          "pairs": 77,
+          "classes": [
+            "2 · TMSB4X",
+            "3 · RASSF3",
+            "4 · SPOCK1",
+            "5 · PMEL",
+            "7 · NEAT1",
+            "8 · ATP5E"
+          ],
+          "ceiling": {
+            "estimate": 0.5714055159062856,
+            "low": 0.4579228970061632,
+            "high": 0.6759169420285099,
+            "se": 0.05658327751096439
+          }
+        },
+        "k15": {
+          "pairs": 77,
+          "classes": [
+            "1 · RASSF3",
+            "10 · ATP5E",
+            "14 · SPOCK1",
+            "2 · STMN1",
+            "6 · PMEL",
+            "8 · NEAT1",
+            "9 · IGFBP7"
+          ],
+          "ceiling": {
+            "estimate": 0.5404719099282662,
+            "low": 0.42993599164815854,
+            "high": 0.6458290172860305,
+            "se": 0.05649164938324587
+          }
+        },
+        "uncentered": {
+          "pairs": 77,
+          "classes": [
+            "1 · RPL28",
+            "2 · CCNB1",
+            "3 · NEAT1",
+            "5 · NBL1",
+            "6 · SPOCK1"
+          ],
+          "ceiling": {
+            "estimate": 0.5064301992606951,
+            "low": 0.3855905567710659,
+            "high": 0.6104621297643412,
+            "se": 0.05815655966714481
+          }
+        }
+      }
+    }
+  }
+}
