@@ -14,8 +14,8 @@ from splitfate.demos.clones import exact_scores, write_study
 from splitfate.models.baselines import CLASSIFIERS, cross_fit, fold_numbers
 from splitfate.models.walk import fate_probabilities
 from splitfate.types import Check, InputFile
+from tests.data.paths import QUICKSTART
 
-_QUICK = Path(__file__).parents[1] / "benches" / "quickstart"
 _FATE = Question("fate", "成熟类型", "后代会变成哪一类？", "同一祖先", (6,), "well")
 
 
@@ -72,7 +72,7 @@ def test_reused_model_between_questions(monkeypatch: pytest.MonkeyPatch) -> None
 def test_walk_excludes_tagged_late_cells_and_held_answers(monkeypatch: pytest.MonkeyPatch) -> None:
     """实算游走和校准。逐位检查改一组的结局、全换晚期特征和打乱类型时各自不该改变的部分。"""
     study = replace(
-        load_study(_QUICK / "study.toml"),
+        load_study(QUICKSTART / "study.toml"),
         folds=3,
         repeats=2,
         seed=7,
@@ -131,7 +131,7 @@ def test_walk_excludes_tagged_late_cells_and_held_answers(monkeypatch: pytest.Mo
 
 def test_fate_tables_and_inputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """预先交卷可覆盖训练组，忽略只有观测的组。按原预测取平均，校准的特征仍应一行一个细胞。"""
-    study = replace(load_study(_QUICK / "study.toml"), folds=2, repeats=1)
+    study = replace(load_study(QUICKSTART / "study.toml"), folds=2, repeats=1)
     cells = study.cells
     answer = tmp_path / "cells.csv"
     used = (
@@ -150,7 +150,7 @@ def test_fate_tables_and_inputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     spy = Mock(wraps=cross_fit)
     monkeypatch.setattr("splitfate.grading.study.cross_fit", spy)
     monkeypatch.setattr("splitfate.grading.analysis.CLASSIFIERS", {})
-    path = _QUICK / "predictions.csv"
+    path = QUICKSTART / "predictions.csv"
     report = run_study(
         study,
         fates={"mine": answer},
@@ -313,7 +313,7 @@ def test_selection_stop_and_acceptance(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.parametrize("name", ["walk", "walk_fit", "mine_fit", "mine", "forest"])
 def test_name_conflicts(name: str) -> None:
     """所有自动生成的名字都要在读取答卷前查重，关闭游走也不能占用内置名称。"""
-    study = load_study(_QUICK / "study.toml")
+    study = load_study(QUICKSTART / "study.toml")
     with pytest.raises(InputError, match="重名"):
         run_study(study, fates={"mine": {}}, predictions={name: {}}, walk=False)
 

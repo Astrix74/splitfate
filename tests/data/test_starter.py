@@ -15,7 +15,7 @@ from splitfate.report.overview import render
 from splitfate.report.wording import warning
 from splitfate.scoring.rules import RULES
 
-_SAMPLE = Path(__file__).parent / "data/anndata-0.14.0.h5ad"
+_SAMPLE = Path(__file__).parents[1] / "data/anndata-0.14.0.h5ad"
 _CSV = """cell,clone_id,time,cell_type,well
 a,01,Day 2,NA,
 b,02,Day 2,NA,
@@ -148,7 +148,7 @@ def test_warning_by_question(
 
 def test_published_studies() -> None:
     """用各份已提交配置核对主坐标来源。移植和细胞因子的坐标只用于体检，不能引入提醒。"""
-    benches = Path(__file__).parents[1] / "benches"
+    benches = Path(__file__).parents[2] / "benches"
     for name in (
         "larry/culture",
         "celltag/culture",
@@ -190,7 +190,7 @@ def test_h5ad_text_dates_and_sentinels(tmp_path: Path, capsys: pytest.CaptureFix
 
 def test_quickstart_init_csv(tmp_path: Path) -> None:
     """标准 CSV 列名无需映射，生成的配置可直接交给独立方法脚本。"""
-    quick = Path(__file__).parents[1] / "benches/quickstart"
+    quick = Path(__file__).parents[2] / "benches/quickstart"
     for name in ("cells.csv.gz", "features.npz"):
         copyfile(quick / name, tmp_path / name)
     path = tmp_path / "cells.csv.gz"

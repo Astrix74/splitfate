@@ -13,7 +13,7 @@ from splitfate.cli.main import main
 from splitfate.data.h5ad import open_h5ad
 from splitfate.types import InputFile
 
-_DATA = Path(__file__).parent / "data"
+_DATA = Path(__file__).parents[1] / "data"
 _CONFIG = """name = "两孔"
 same_start = "同一祖先"
 cells = "sample.h5ad"

@@ -16,9 +16,9 @@ import pytest
 from methods.common import read_study
 from splitfate import load_study, run_study, save
 from splitfate.cli.main import main
+from tests.data.paths import QUICKSTART
 
-_DATA = Path(__file__).parent / "data"
-_QUICK = Path(__file__).parents[1] / "benches" / "quickstart"
+_DATA = Path(__file__).parents[1] / "data"
 _CONFIG = r"""name = "两孔 \"样例\""
 same_start = "同一祖先"
 cells = "sample.h5ad"
@@ -116,9 +116,9 @@ def test_anndata(tmp_path: Path, version: str) -> None:
 def test_csv(tmp_path: Path) -> None:
     """同一份 CSV 包含文库、批次、筛选、分层和条件对照。只写引用列，已有目录保留其他内容。"""
     for name in ("cells.csv.gz", "features.npz"):
-        copyfile(_QUICK / name, tmp_path / name)
+        copyfile(QUICKSTART / name, tmp_path / name)
     config = tmp_path / "custom.toml"
-    text = (_QUICK / "study.toml").read_text(encoding="utf-8")
+    text = (QUICKSTART / "study.toml").read_text(encoding="utf-8")
     config.write_text(
         "folds = 2\nrepeats = 1\n"
         + text.replace('["start_cells"]', '["day", "type", "start_cells"]')
@@ -202,7 +202,7 @@ def test_no_overwrite(tmp_path: Path, name: str, capsys: pytest.CaptureFixture[s
     target.write_bytes(b"original")
     for lang in ("zh", "en"):
         assert (
-            main(["export", str(_QUICK / "study.toml"), "--out", str(tmp_path), "--lang", lang])
+            main(["export", str(QUICKSTART / "study.toml"), "--out", str(tmp_path), "--lang", lang])
             == 2
         )
         error = capsys.readouterr().err
@@ -232,6 +232,6 @@ def test_failed_export(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, publish:
         monkeypatch.setattr(Path, "open", create)
     else:
         monkeypatch.setattr(np, "savez_compressed", fail)
-    assert main(["export", str(_QUICK / "study.toml"), "--out", str(tmp_path)]) == 2
+    assert main(["export", str(QUICKSTART / "study.toml"), "--out", str(tmp_path)]) == 2
     expected = {"study.toml": b"other"} if publish else {}
     assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == expected
