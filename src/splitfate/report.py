@@ -142,16 +142,20 @@ def _limits(zh: bool) -> str:
     )
 
 
+def _notices(messages: list[str]) -> str:
+    """将每条提醒放在独立段落里，演示分页时保留整条原文。"""
+    if not messages:
+        return ""
+    items = "".join(f'<p class="warn">{escape(message)}</p>' for message in messages)
+    return f'<div class="notices">{items}</div>'
+
+
 def _score_notes(point: TimeResult, zh: bool) -> str:
     """在主图和重复结局之后，按答卷原顺序列明来源、区间和判词。"""
-    text = []
-    for warning in point.warnings:
-        text.append(f'<p class="warn">{wording.warning(warning, zh)}</p>')
-    if point.ceiling.estimate < -wording.ZERO_TOLERANCE:
-        text.append(f'<p class="warn">{wording.text(wording.NEGATIVE, zh)}</p>')
     if not point.entries:
         label = "起点决定不了" if zh else "Uncertain"
-        return f"<p>{label} · {estimate(point.undecided)}</p>" + "".join(text)
+        return f"<p>{label} · {estimate(point.undecided)}</p>"
+    text = []
     if point.ceiling.estimate < -wording.ZERO_TOLERANCE or any(
         e.score.estimate < -wording.ZERO_TOLERANCE for e in point.entries.values()
     ):
@@ -194,18 +198,25 @@ def _detail(
     """阅读先比较得分，再看共同条件与重复结局。多时刻演示选首个时刻讲解上限。"""
     multiple = len(result.timepoints) > 1
     first = point is result.timepoints[0]
+    notes = wording.warning_sections(
+        point.warnings, point.ceiling.estimate, zh, has_entries=bool(point.entries)
+    )
     body = ""
     if point.entries:
         title = "各方法离上限还有多远" if zh else "How close does each method get to the ceiling?"
         slide = "" if multiple else ' data-slide="scores"'
-        body = f"<section{slide}><h2>{title}</h2>{ruler(point, zh, question is not None)}</section>"
+        body = (
+            f"<section{slide}><h2>{title}</h2>{ruler(point, zh, question is not None)}"
+            f"{_notices(notes['scores'])}</section>"
+        )
         if not multiple:
             body += _guide(zh, True)
     time = f" · {time_title(point, zh)}" if multiple else ""
     slide = ' data-slide="ceiling"' if first else ""
     body += (
         f"<section{slide}><h2>{'起点上限' if zh else 'Ceiling'}{time}</h2>"
-        f'{_ceiling(point, result.bench, zh)}<p class="note">{wording.text(wording.INTERVAL, zh)}</p></section>'
+        f"{_ceiling(point, result.bench, zh)}{_notices(notes['ceiling'])}"
+        f'<p class="note">{wording.text(wording.INTERVAL, zh)}</p></section>'
     )
     if not multiple and not point.entries:
         body += _guide(zh, False)
@@ -263,10 +274,13 @@ def _trend(result: Result, zh: bool) -> tuple[str, str]:
     for name in first.entries:
         series.append((name, [p.entries[name].score.estimate for p in result.timepoints]))
     times = [p.time for p in result.timepoints if p.time is not None]
+    notes = wording.timed_warnings(
+        ((p.time, p.warnings, p.ceiling.estimate) for p in result.timepoints), zh
+    )
     chart = (
         f'<section data-slide="trend"><h2>{title}</h2>'
         f"<p>{time_title(first, zh)} → {time_title(last, zh)} · {ceiling} {points(start)} → {points(end)}</p>"
-        f"{best}{line_chart(title, times, series)}</section>"
+        f"{best}{line_chart(title, times, series)}{_notices(notes)}</section>"
     )
     return summary, chart
 
@@ -325,8 +339,17 @@ def _study(result: StudyResult, zh: bool) -> str:
         caption = f"{i:02} / {len(result.questions):02}　{name}" if multiple else name
         if multiple:
             values = ["—", "—", "—"]
+            marker = tip = ""
             if q.result:
-                point = q.result.timepoints[0]
+                moments = q.result.timepoints
+                notes = wording.timed_warnings(
+                    ((p.time, p.warnings, p.ceiling.estimate) for p in moments), zh
+                )
+                if notes:
+                    reasons = escape("\n".join(notes))
+                    tip = f' data-tip="{reasons}"'
+                    marker = f'<em class="warn">! {"提醒" if zh else "Note"}</em> '
+                point = moments[0]
                 values[:2] = [f"{point.counts.graded:,}", estimate(point.ceiling)]
                 if point.entries:
                     best = max(point.entries, key=lambda s: point.entries[s].score.estimate)
@@ -336,7 +359,7 @@ def _study(result: StudyResult, zh: bool) -> str:
             else:
                 values[1] = "条件对照" if zh else "Conditions"
             overview.append(
-                f'<a href="#q{i}"><b>{i:02}　{name}</b>'
+                f'<a href="#q{i}"{tip}><b>{i:02}　{marker}{name}</b>'
                 + "".join(
                     f'<span data-label="{label}">{value}</span>'
                     for label, value in zip(cols[1:], values, strict=True)

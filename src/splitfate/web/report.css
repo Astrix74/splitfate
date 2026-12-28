@@ -80,10 +80,14 @@ nav > div { color: var(--muted); border-top: var(--edge); font-size: var(--fine)
 nav > a:hover, tbody tr:hover, .diagonal { background: var(--soft) }
 nav span:not(:first-child) { text-align: right }
 nav small { display: inline-block }
+nav em.warn { font-size: var(--fine); font-style: normal; white-space: nowrap; margin-right: var(--xs) }
 .pass, .best strong, .top { color: var(--sea) }
 .stop { color: var(--rust) }
 .warn { color: var(--ochre) }
-p.warn { padding-left: var(--sm); border-left: 3px solid }
+p.warn {
+  padding-left: var(--sm); border-left: 3px solid; break-inside: avoid;
+  white-space: pre-wrap; text-wrap: pretty;
+}
 .limit { display: grid; grid-template-columns: 1fr 1.15fr; align-items: center; gap: var(--lg) }
 .metrics { display: flex; gap: var(--xl); flex-wrap: wrap }
 .metrics strong { display: block; font-size: 2.7em; font-weight: 550; letter-spacing: -.04em }
@@ -192,7 +196,7 @@ table small { display: block; font-weight: 400 }
 .active:not(polyline,circle) { background: var(--soft); box-shadow: -3px 0 var(--sea) }
 polyline.active, circle.active { stroke: var(--ink); stroke-width: 3 }
 .tip {
-  overflow-wrap: anywhere;
+  overflow-wrap: anywhere; white-space: pre-line;
   position: fixed; z-index: 5; max-width: min(32em, 92vw); padding: var(--sm) var(--md);
   font: var(--body)/1.5 var(--sans); color: var(--paper); background: var(--ink); pointer-events: none;
 }
@@ -205,6 +209,7 @@ dialog {
   margin: 0; padding: 0 var(--margin); background: var(--paper); color: var(--ink);
   border: 0; overflow: hidden; font-size: clamp(18px,min(1.9vw,3.1vh),38px); line-height: 1.45;
 }
+dialog .tip { font-size: var(--fine) }
 dialog[open] { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr) auto }
 dialog .topline, footer { font-size: .78em; padding-block: var(--sm) }
 footer { border-top: var(--hair) }
@@ -224,6 +229,9 @@ footer { border-top: var(--hair) }
 #stage .lead { font-size: 1.13em }
 #stage .samples { height: clamp(7em, calc(var(--rows)*.4em), 40vh) }
 #stage .plot { height: 39vh }
+#stage .notices { font-size: var(--fine); line-height: 1.4 }
+#stage .notices p { margin-block: var(--xs); max-width: none }
+#stage [data-slide="trend"]:has(.notices) .plot { height: 24vh }
 #stage .chart { margin-bottom: var(--xl) }
 #stage .metrics strong { font-size: 3em }
 #stage .entry b, #stage .chart li, #stage td [data-entry], #stage th [data-entry] { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }

@@ -68,6 +68,11 @@ def _overview(page: Page, study: StudyResult) -> None:
             link = "见条件对照" if zh else "See condition comparison"
             rows.append([title, "", link, "-", "-"])
             continue
+        if any(
+            p.warnings or p.ceiling.estimate < -wording.ZERO_TOLERANCE
+            for p in question.result.timepoints
+        ):
+            title = ("[提醒] " if zh else "[Note] ") + title
         point = question.result.timepoints[0]
         numeric.add(not point.classes)
         best = max(point.entries, key=lambda name: point.entries[name].score.estimate, default=None)
@@ -197,7 +202,11 @@ def _details(page: Page, question: QuestionResult) -> None:
     zh = page.zh
     names = terminal.question(page, result, study=True)
     _strata(page, question, names, early=True)
-    if names and any(e.missed.estimate > wording.ZERO_TOLERANCE for e in result.entries.values()):
+    if names and any(
+        e.missed.estimate > wording.ZERO_TOLERANCE
+        for point in result.timepoints
+        for e in point.entries.values()
+    ):
         page.add(text(wording.UNEXPLAINED, zh))
     if question.variants:
         page.add()
@@ -219,7 +228,6 @@ def _details(page: Page, question: QuestionResult) -> None:
             page.add(f"{rule}  {count}" + ("，" if zh else ", ") + ceiling)
     terminal.controls(page, result, study=True)
     _strata(page, question, names, early=False)
-    terminal.notes(page, result)
 
 
 def render(result: StudyResult, lang: Language, width: int, color: bool) -> str:

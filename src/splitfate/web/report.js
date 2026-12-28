@@ -40,11 +40,26 @@ function highlight(target, event) {
   tip.textContent = text;
   tip.hidden = false;
   const rect = item.getBoundingClientRect();
-  const x = event?.clientX ?? rect.left;
-  const y = event?.clientY ?? rect.bottom;
+  // 总览提示避开当前行。多条长提醒放不下时保留首条并引导读者查看题内全文。
+  const row = item.matches("nav a");
+  const x = row ? rect.left : event?.clientX ?? rect.left;
+  let y = row ? rect.bottom : event?.clientY ?? rect.bottom;
+  const above = row ? rect.top : event?.clientY ?? rect.top;
+  if (row && text.includes("\n") && tip.offsetHeight + 22 > Math.max(above, innerHeight - y)) {
+    const lines = text.split("\n");
+    const count = lines.length - 1;
+    tip.textContent = lines[0] + "\n" + (zh
+      ? `另有 ${count} 条提醒，进入本题可查看全部。`
+      : `Open this question to see ${count} more ${count === 1 ? "note" : "notes"}.`);
+  }
+  if (row) {
+    const bottom = item.parentElement.getBoundingClientRect().bottom;
+    const limit = dialog.open ? stage.getBoundingClientRect().bottom : innerHeight;
+    if (bottom + tip.offsetHeight + 22 < limit) y = bottom;
+  }
   tip.style.left = Math.max(6, Math.min(x + 12, innerWidth - tip.offsetWidth - 8)) + "px";
   tip.style.top = Math.max(6, y + tip.offsetHeight + 22 < innerHeight
-    ? y + 14 : (event?.clientY ?? rect.top) - tip.offsetHeight - 10) + "px";
+    ? y + 14 : above - tip.offsetHeight - 10) + "px";
 }
 
 document.addEventListener("pointerover", e => highlight(e.target, e));
@@ -64,7 +79,7 @@ document.addEventListener("scroll", () => {
 }, true);
 document.querySelector("select").addEventListener("change", e => root.dataset.theme = e.target.value);
 
-// 逐批试排答卷或表格行。分页处重复表头和所属赛道，使每屏可独立阅读。
+// 逐批试排答卷、表格行或整条提醒，分页处保留所属的表头、赛道或图表。
 function paginate(source, section, selector) {
   const rows = [...section.querySelectorAll(selector)];
   if (!rows.length) {
@@ -82,6 +97,8 @@ function paginate(source, section, selector) {
     tracks.set(row, track);
     row.remove();
   }
+  // 留在容器里的只有各页共用的表头和刻度。
+  const fixed = [...container.children];
   let lastTrack = null;
   let count = 0;
   stage.replaceChildren(section);
@@ -93,7 +110,7 @@ function paginate(source, section, selector) {
       row.remove();
       if (heading && heading !== lastTrack) container.lastElementChild.remove();
       pages.push({source, section: section.cloneNode(true)});
-      container.querySelectorAll(".entry, .track, tr, a").forEach(node => node.remove());
+      container.replaceChildren(...fixed);
       if (heading) container.append(heading.cloneNode(true));
       container.append(row);
       count = 0;
@@ -114,6 +131,8 @@ function addQuestion(question, number) {
     const section = origin.cloneNode(true);
     if (type === "scores") {
       paginate(origin, section, ".entry");
+    } else if (section.querySelector(".notices")) {
+      paginate(origin, section, ".notices > p");
     } else if (type === "early" && section.querySelector("details")) {
       for (const details of section.querySelectorAll("details")) {
         const part = section.cloneNode(false);

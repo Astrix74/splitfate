@@ -13,7 +13,7 @@ from time import monotonic
 from unicodedata import category, east_asian_width
 
 from . import wording
-from .types import Conclusion, Interval, Language, Result, StudyResult, TimeResult, WarningCode
+from .types import Conclusion, Interval, Language, Result, StudyResult, TimeResult
 from .wording import span
 
 # 先清除成串的颜色、光标和窗口标题指令，余下的单个控制字符再按 Unicode 类别过滤。
@@ -337,6 +337,8 @@ def _single(page: Page, point: TimeResult, names: dict[str, str], study: bool) -
         f"{label}  {wording.points(ceiling.estimate)}    {ci}  {span(ceiling.low, ceiling.high)}",
         bold=True,
     )
+    notes = wording.warning_sections(point.warnings, ceiling.estimate, zh, has_entries=bool(names))
+    _notes(page, notes["ceiling"])
     if not names:
         page.add("没有提交答卷，无法比较得分。" if zh else "No predictions were submitted.")
         label = "起点决定不了" if zh else "Uncertain"
@@ -402,6 +404,7 @@ def _single(page: Page, point: TimeResult, names: dict[str, str], study: bool) -
         )
     else:
         page.add("  ".join(legend))
+    _notes(page, notes["scores"])
 
 
 def _timeline(page: Page, times: tuple[TimeResult, ...], names: dict[str, str]) -> None:
@@ -475,21 +478,8 @@ def _timeline(page: Page, times: tuple[TimeResult, ...], names: dict[str, str]) 
 
 
 def _when(page: Page, times: tuple[TimeResult, ...], indices: list[int]) -> str:
-    """相邻时刻合成起止范围，不把中间出现别的结论的时刻也算进去。"""
-    if len(times) == 1:
-        return ""
-    if len(indices) == len(times):
-        return "所有时刻" if page.zh else "All times"
-    spans: list[tuple[int, int]] = []
-    for i in indices:
-        if spans and spans[-1][1] + 1 == i:
-            spans[-1] = spans[-1][0], i
-        else:
-            spans.append((i, i))
-    sep = " 至 " if page.zh else " to "
-    return ("时刻 " if page.zh else "Time ") + ", ".join(
-        _time(times[a]) if a == b else _time(times[a]) + sep + _time(times[b]) for a, b in spans
-    )
+    """给各项结论和对照加上与提醒一致的时间范围。"""
+    return wording.time_scope([_time(point) for point in times], indices, page.zh)
 
 
 def _conclusions(page: Page, times: tuple[TimeResult, ...], names: dict[str, str]) -> None:
@@ -697,19 +687,14 @@ def controls(page: Page, result: Result, *, study: bool) -> None:
             )
 
 
-def notes(page: Page, result: Result) -> None:
-    """合并同一题各个时间点重复的提醒。"""
-    zh = page.zh
-    warnings: dict[WarningCode, list[int]] = defaultdict(list)
-    for i, p in enumerate(result.timepoints):
-        for code in p.warnings:
-            warnings[code].append(i)
-    if warnings:
+def _notes(page: Page, messages: list[str]) -> None:
+    """紧跟上限或得分表显示本节的提醒，没有提醒时不留空行。"""
+    if messages:
         page.add()
-        page.add("提醒" if zh else "Notes", bold=True)
-        for code, indices in warnings.items():
-            when = _when(page, result.timepoints, indices)
-            page.add("  ".join(filter(None, [when, wording.warning(code, zh)])), indent=2)
+        page.add("提醒" if page.zh else "Notes", bold=True)
+        for message in messages:
+            page.add(message, indent=2)
+        page.add()
 
 
 def footer(page: Page, result: Result | StudyResult) -> None:
@@ -766,6 +751,8 @@ def question(page: Page, result: Result, *, study: bool) -> dict[str, str]:
     else:
         _timeline(page, times, names)
         page.add("横条表示起点上限。" if page.zh else "Each bar shows the ceiling.")
+        moments = ((p.time, p.warnings, p.ceiling.estimate) for p in times)
+        _notes(page, wording.timed_warnings(moments, page.zh))
         page.add()
     if not page.ascii and (names or len(times) > 1):
         page.add(
@@ -796,8 +783,6 @@ def question(page: Page, result: Result, *, study: bool) -> dict[str, str]:
                 listed = f"最后 {len(external)} 份" if page.zh else f"last {len(external)} entries"
         page.add(label + listed)
     tol = wording.ZERO_TOLERANCE
-    if any(p.ceiling.estimate < -tol for p in times):
-        page.add(wording.text(wording.NEGATIVE, page.zh))
     if any(
         not -tol <= p.ceiling.estimate <= 1 + tol
         or any(not -tol <= e.score.estimate <= p.ceiling.estimate + tol for e in p.entries.values())
@@ -833,6 +818,5 @@ def render(result: Result, lang: Language, width: int, color: bool) -> str:
     page = Page(lang, width, color)
     question(page, result, study=False)
     controls(page, result, study=False)
-    notes(page, result)
     footer(page, result)
     return "\n".join(page.lines)
