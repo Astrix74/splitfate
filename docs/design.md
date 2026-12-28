@@ -995,8 +995,14 @@ t=1.5 时，`forest` 有 72 分还没预测到。参考模型多拿到约 8 分�
 │   ├── demos/           第 2 层：安装后就能运行的演示，clones.py、world.py 和 chaos.py
 │   ├── terminal.py      第 2 层：一道题的终端成绩单
 │   ├── overview.py      第 2 层：一项研究的终端总表
-│   ├── report.py        第 2 层：网页成绩单，图形在 figures.py
-│   ├── web/             网页内嵌的样式和脚本，静态文件
+│   ├── report.py        第 2 层：组装研究总览、各题成绩和演示顺序，嵌入离线资源
+│   ├── figures.py       第 2 层：重复结局、共同刻度和曲线的内嵌 SVG
+│   ├── web/             第 2 层：网页的内容和交互
+│   │   ├── __init__.py  表格、时间和误差范围的通用排版
+│   │   ├── sections.py  按题展示差距、逐类结果、比较、对照与线索
+│   │   ├── metadata.py  研究体检、组数、计算设置与数据指纹
+│   │   ├── report.css   阅读、演示和打印的样式
+│   │   └── report.js    演示翻页、配色、键盘和图表联动
 │   ├── analysis.py      第 3 层：判一份 Bench
 │   ├── study.py         第 4 层：体检，逐题调用 analysis，汇总一项研究
 │   ├── output.py        第 4 层：打印成绩单，写出结果文件
@@ -1022,7 +1028,7 @@ t=1.5 时，`forest` 有 72 分还没预测到。参考模型多拿到约 8 分�
 └── pyproject.toml、uv.lock、.python-version、.gitignore
 ```
 
-**依赖方向。** 每一层只能使用比它低的层。第 2 层的模块互不引用，只通过 `types.py` 交接，有五处例外：`report.py` 使用 `figures.py`，`overview.py` 使用 `terminal.py` 的排版函数，`cells.py` 使用 `tables.py` 的读表和报错以及 `h5ad.py`，`h5ad.py` 使用 `tables.py` 的报错。`tests/test_architecture.py` 读取每个文件的导入语句，出现反向引用、其他同层引用或不认识的模块时测试失败。
+**依赖方向。** 每一层只能使用比它低的层。第 2 层的模块互不引用，只通过 `types.py` 交接，展示和读表有以下例外：`report.py` 使用 `figures.py` 及 `web` 的三个模块，`web/sections.py` 使用 `figures.py`，它和 `web/metadata.py` 都使用 `web/__init__.py` 的排版，`overview.py` 使用 `terminal.py` 的排版函数，`cells.py` 使用 `tables.py` 的读表和报错以及 `h5ad.py`，`h5ad.py` 使用 `tables.py` 的报错。`tests/test_architecture.py` 读取每个文件的导入语句，出现反向引用、其他同层引用或不认识的模块时测试失败。
 
 **怎样增加一套数据。** 在 `benches/` 下加一个文件夹：`fetch.py` 下载并核对指纹，`prepare.py` 写出谱系表和特征，每项研究一个子文件夹放 `study.toml`，`run.py` 生成 `results/` 里的汇总，`README.md` 说明数据、结论和许可证。脚本只能使用 `splitfate` 的公开接口，`src/` 不能引用 `benches/` 和 `methods/`。
 

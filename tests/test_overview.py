@@ -12,7 +12,7 @@ from splitfate.overview import render, render_checks
 from splitfate.types import Check, ConditionPair, Language, Variant
 from tests.data.samples import large_study_result, study_result
 
-_STYLE = re.compile(r"\x1b\[(?:0|1|3[0-7])m")
+_STYLE = re.compile(r"\x1b\[(?:0|1|2|3[0-7])m")
 
 
 def _width(line: str) -> int:
@@ -20,7 +20,7 @@ def _width(line: str) -> int:
     return sum(1 + (east_asian_width(c) in "WF") for c in line if category(c) not in ("Mn", "Me"))
 
 
-@pytest.mark.parametrize("width", [80, 120])
+@pytest.mark.parametrize("width", [80, 100, 140])
 @pytest.mark.parametrize("lang", ["zh", "en"])
 @pytest.mark.parametrize("encoding", ["utf-8", "ascii"])
 def test_large_study_width(
@@ -35,10 +35,10 @@ def test_large_study_width(
     assert "\x1b[" in color and _STYLE.sub("", color) == page
     assert page.isascii() == (encoding == "ascii")
     assert all(_width(line) <= width and line == line.rstrip() for line in page.splitlines())
-    bars = [line for line in page.splitlines() if re.search(r"[█▒·#=.]{8,}", line)]
+    bars = [line for line in page.splitlines() if re.search(r"[█▒·▏▎▍▌▋▊▉├┤│#=.]{8,}", line)]
     assert len(bars) == 36
     assert len({_width(line) for line in bars}) == 1
-    assert len({_width(re.split(r"[█▒·#=.]{8,}", line)[0]) for line in bars}) == 1
+    assert len({_width(re.split(r"[█▒·▏▎▍▌▋▊▉├┤│#=.]{8,}", line)[0]) for line in bars}) == 1
     if encoding == "utf-8":
         rows = [line for line in page.splitlines() if "类型-" in line]
         assert len(rows) == 60

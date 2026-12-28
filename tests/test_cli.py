@@ -3,6 +3,7 @@
 import csv
 import io
 import json
+import os
 import subprocess
 import sys
 from collections import defaultdict
@@ -50,7 +51,7 @@ def test_check(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["check", str(_QUICK / "bench.toml")]) == 0
     output = capsys.readouterr()
     assert not output.err
-    assert output.out.startswith("检查通过")
+    assert output.out.startswith("  检查通过")
     assert "评估组 89" in output.out and "训练的组 115" in output.out
     assert "全部成对组 89" in output.out and "不足 50" not in output.out
     assert "check" in output.out.splitlines()[-1] and "--out" in output.out.splitlines()[-1]
@@ -276,6 +277,9 @@ def test_progress(
     assert "正在" not in output.out and "起点" in output.out
     if tty:
         assert "1/2" in output.err and "2/2" in output.err and "判卷" in output.err
+        for i in (1, 2, 3):
+            assert f"第 {i}/3 步" in output.err
+        assert "00:" in output.err
         assert "\n" not in output.err and output.err.endswith("\r\x1b[2K")
     else:
         assert not output.err
@@ -413,10 +417,10 @@ def test_demo(
     assert output.out.startswith("Scores\n\n  ")
     assert all(line.startswith("  ") for line in output.out.splitlines()[2:] if line)
     for line in output.out.splitlines()[2:]:
-        if str(tmp_path) not in line:
+        if os.path.relpath(tmp_path) not in line:
             assert sum(2 if east_asian_width(c) in "WF" else 1 for c in line) <= 60
     for filename in ("groups.csv", "result.json", "report.html"):
-        assert "  " + str(tmp_path / filename) in output.out.splitlines()
+        assert "    " + os.path.relpath(tmp_path / filename) in output.out.splitlines()
     result = render.call_args.args[0]
     assert result.settings["learning_curve"] is False
     if world:
@@ -489,6 +493,24 @@ def test_help_language(command: list[str], capsys: pytest.CaptureFixture[str]) -
         main(command + ["--help"])
     help_text = capsys.readouterr().out
     assert "显示这份帮助" in help_text and "输出语言" in help_text
+
+
+@pytest.mark.parametrize("width", [80, 100, 140])
+def test_terminal_error_width(
+    width: int, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """终端窄时按词折行，报告的选项和帮助命令与管道输出相同。"""
+    monkeypatch.setenv("COLUMNS", str(width))
+    args = ["--lang", "en", "run"]
+    monkeypatch.setattr(sys.stderr, "isatty", lambda: False)
+    assert main(args) == 2
+    plain = capsys.readouterr().err
+    assert len(plain.splitlines()) == 1 and "--out" in plain
+    monkeypatch.setattr(sys.stderr, "isatty", lambda: True)
+    assert main(args) == 2
+    lines = capsys.readouterr().err.splitlines()
+    assert max(map(len, lines)) < width
+    assert " ".join(lines) == plain.strip()
 
 
 def test_english_input_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -671,7 +693,7 @@ def test_study_commands(
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """检查列出全部题，判卷按配置顺序只跑所选题，只有计分题才会生成网页。"""
+    """检查列出全部题，判卷按配置顺序只跑所选题，计分题和条件对照共用一份网页。"""
     monkeypatch.setattr("splitfate.analysis.cross_fit", Mock(side_effect=AssertionError))
     assert main(["check", str(study_path)]) == 0
     checks = capsys.readouterr().out
@@ -693,18 +715,21 @@ def test_study_commands(
     assert {p.name for p in out.iterdir()} == {
         "study.json",
         "groups-limit.csv",
-        "report-limit.html",
+        "report.html",
     }
-    assert all(str(p) in output.out for p in out.iterdir()) and "report-pair" not in output.out
+    assert (
+        all(os.path.relpath(p) in output.out for p in out.iterdir())
+        and "report-pair" not in output.out
+    )
     assert "groups-pair.csv" not in output.out and "groups-<key>" not in output.out
     limit, pair = json.loads((out / "study.json").read_bytes())["questions"]
     assert limit["key"] == "limit" and len(_csv(out / "groups-limit.csv")) == 89
     assert pair["key"] == "pair" and pair["conditions"] and pair["result"] is None
 
-    page = out / "report-limit.html"
+    page = out / "report.html"
     saved = page.read_bytes()
     assert main([*args, "--lang", "en"]) == 0
-    assert "report-limit.html was not updated" in capsys.readouterr().out
+    assert "report.html was not updated" in capsys.readouterr().out
     assert page.read_bytes() == saved
 
 
@@ -850,7 +875,7 @@ def test_default_demo(
     monkeypatch.setattr("splitfate.analysis.CLASSIFIERS", {})
     assert main(["demo", "--out", str(tmp_path), "--lang", lang]) == 0
     output = capsys.readouterr()
-    assert not output.err and all(str(p) in output.out for p in tmp_path.iterdir())
+    assert not output.err and all(os.path.relpath(p) in output.out for p in tmp_path.iterdir())
     report = json.loads((tmp_path / "study.json").read_bytes())
     assert not report["settings"]["learning_curve"] and report["settings"]["walk"]
     point = report["questions"][0]["result"]

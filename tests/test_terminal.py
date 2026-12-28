@@ -10,13 +10,13 @@ from unicodedata import category, east_asian_width
 import pytest
 
 from splitfate import load_bench, report, run, wording
-from splitfate.terminal import render
+from splitfate.terminal import Progress, render
 from splitfate.types import Interval, Language, Result, WarningCode
 from tests.data.samples import multi_result, single_result, study_result
 
 # 只认可基本色、粗体和重置。其他转义序列即使在彩色模式下也必须被发现。
-_STYLE = re.compile(r"\x1b\[(?:0|1|3[0-7])m")
-_BAR = re.compile(r"[█▒·]{5,}")
+_STYLE = re.compile(r"\x1b\[(?:0|1|2|3[0-7])m")
+_BAR = re.compile(r"[█▒·▏▎▍▌▋▊▉├┤│]{5,}")
 
 
 def _width(text: str) -> int:
@@ -56,7 +56,7 @@ def _eleven() -> Result:
 
 
 @pytest.mark.parametrize("lang", ["zh", "en"])
-@pytest.mark.parametrize("columns", [60, 80, 120])
+@pytest.mark.parametrize("columns", [60, 80, 100, 140])
 def test_width_and_color(columns: int, lang: Language, monkeypatch: pytest.MonkeyPatch) -> None:
     """窄屏不漏条目，宽屏不撑破边界。控制台颜色不应改变任何缩进或文字。"""
     monkeypatch.delenv("NO_COLOR", raising=False)
@@ -100,7 +100,30 @@ def test_main_numbers_and_reproduction() -> None:
     assert "splitfate 1.2.3  种子 123  抽样 5000 次" in page.splitlines()[-1]
     wide = _bars(render(r, "zh", 120, False))[0]
     assert wide.count("█") > a.count("█")
-    assert abs(a.count("█") / len(_BAR.search(a).group()) - 0.208) < 0.02
+    # 区间端点占一格。得分尾端的细分块仍与真实分数相符。
+    bar = _BAR.search(a).group()
+    length = round(0.208 * 8 * len(bar))
+    assert bar[length // 8] == " ▏▎▍▌▋▊▉"[length % 8]
+    assert "├" in bar and "┤" in bar
+
+
+def test_progress_clock_and_width(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """模拟超过一分钟的长题，检查计时进位、双列题名截断和最后的清行。"""
+    monkeypatch.setenv("COLUMNS", "80")
+    monkeypatch.setattr(sys.stderr, "isatty", lambda: True)
+    now = 10.0
+    monkeypatch.setattr("splitfate.terminal.monotonic", lambda: now)
+    status = Progress(4, False)
+    try:
+        now += 65.9
+        status.update(2, "长题名" * 30)
+    finally:
+        status.close()
+    error = capsys.readouterr().err
+    assert "Elapsed 01:05  Step 2/4" in error and error.endswith("\r\x1b[2K")
+    assert max(_width(line) for line in error.split("\r\x1b[2K")) < 80
 
 
 def test_time_scope_and_codes() -> None:

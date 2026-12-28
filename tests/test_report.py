@@ -1,7 +1,9 @@
 """从完整成绩单核对阅读顺序、结论、可选内容和不可信输入的处理，测试只用本地样例。"""
 
 import re
+from base64 import b64encode
 from dataclasses import replace
+from hashlib import sha256
 from html import escape
 from html.parser import HTMLParser
 from pathlib import Path
@@ -19,8 +21,13 @@ class _OfflinePage(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         """普通文本即使含有标签片段，也不能变成额外的元素或事件属性。"""
-        assert tag not in {"img", "script", "link", "iframe", "object", "embed", "audio", "video"}
-        for attr, _ in attrs:
+        assert tag not in {"img", "link", "iframe", "object", "embed", "audio", "video"}
+        if tag == "script":
+            assert not attrs
+        for attr, value in attrs:
+            if attr == "href":
+                assert tag == "a" and value and re.fullmatch(r"#(?:top|q[0-9]+)", value)
+                continue
             assert not attr.startswith("on") and attr not in {"href", "src", "srcset"}
 
 
@@ -34,7 +41,7 @@ def test_excessive_collisions(lang: Language, tmp_path: Path) -> None:
     assert '"phi": 1.75' in (tmp_path / "study.json").read_text()
     for page in (
         overview.render(study, lang, 160, False),
-        (tmp_path / "report-fate.html").read_text(),
+        (tmp_path / "report.html").read_text(),
     ):
         assert "175.0%" not in page and "batch" in page
         assert (
@@ -84,7 +91,11 @@ def test_single_report_in_reading_order() -> None:
         < page.index("35.7")
         < page.index(result.bench.shared)
     )
-    assert re.findall(r"<article><h3>(.*?)</h3>", page) == ["logistic", "forest", "跟着试抽猜"]
+    assert re.findall(r'<div class="entry" data-entry="([^"]+)"', page) == [
+        "logistic",
+        "forest",
+        "跟着试抽猜",
+    ]
     assert "以第一份答卷「logistic」为基准" in page
     assert "14.8 <small>[8.0, 22.0]" in page and "80.0%" in page
     assert "提交者声明" not in page and "训练过程由提交者负责" in page and "没有核验" in page
@@ -95,10 +106,13 @@ def test_single_report_in_reading_order() -> None:
     assert "换模型或加数据也未必补得上" in page
     assert page.count('class="chart"') == 1
     sections = [
+        "同一起点的两份结局",
+        "一把尺子",
         "各份答卷的成绩",
-        "分支内混合",
-        "与基准的比较",
         "增加训练数据有用吗",
+        "每种类型",
+        "与基准的比较",
+        "分支内混合",
         "最值得看的 10 组",
         "这些数字不能说明什么",
         "计算设置与数据指纹",
@@ -131,6 +145,15 @@ def test_multiple_times_and_save(tmp_path: Path, lang: Language) -> None:
             "The score exceeds the estimated ceiling" in page and "More data may still help" in page
         )
         assert "We could not detect a gain" in page and "Scores by entry" in page
+
+
+def test_time_headings_with_ignored_groups() -> None:
+    """前一时刻忽略的预测表名字不能覆盖下一时刻的组数标题。"""
+    result = multi_result()
+    first, last = result.timepoints
+    first = replace(first, counts=replace(first.counts, ignored_predictions={"skipped": 3}))
+    page = render(replace(result, timepoints=(first, last)), "zh")
+    assert "忽略的预测组 · skipped" in page and "<h3>各类组数 · 时刻 1.5</h3>" in page
 
 
 @pytest.mark.parametrize("lang", ["zh", "en"])
@@ -299,7 +322,7 @@ def test_study_sections(lang: Language) -> None:
     """网页展示本题的体检、赛道、配对比较、分层及参考上限，不混入其他题的撞车结果。"""
     study = study_result()
     fate = study.questions[0]
-    page = render(fate.result, lang, study, fate)
+    page = render(replace(study, questions=(fate,)), lang)
     _OfflinePage().feed(page)
     assert "2.0%" in page and "假姐妹约占 3.0%" not in page and "pairs  3.0%" not in page
     assert "40.1 <small>[19.7, 59.6]" in page and "0.50%" in page
@@ -307,7 +330,7 @@ def test_study_sections(lang: Language) -> None:
     assert page.count(">参照<" if lang == "zh" else ">reference<") == 2
     assert ("条码撞车 · 成熟类型" if lang == "zh" else "Barcode collisions · 成熟类型") in page
     assert ("不足 20 组，未计算" if lang == "zh" else "fewer than 20 groups") in page
-    assert re.findall(r"<article><h3>(.*?)</h3>", page) == [
+    assert re.findall(r'<div class="entry" data-entry="([^"]+)"', page) == [
         "logistic",
         "forest",
         "walk",
@@ -320,9 +343,9 @@ def test_study_sections(lang: Language) -> None:
             "只看第 2 天",
             "只学早期细胞",
             "看得到晚期细胞",
-            "每种类型",
             "早期细胞数",
             "其余差距未能归因",
+            "每种类型",
             "换一种筛法",
             "打乱克隆",
             "其他分层",
@@ -333,9 +356,9 @@ def test_study_sections(lang: Language) -> None:
             "只看第 2 天",
             "Early cells only",
             "Late cells available",
-            "By class",
             "Gaps by early cell count",
             "remains unexplained",
+            "By class",
             "Alternative filters",
             "Shuffle clones",
             "Other subgroups",
@@ -386,8 +409,24 @@ def test_study_inputs_escaped() -> None:
         question.result,
         timepoints=(replace(point, by_class=(item,), rare_classes=("rare" + payload,)),),
     )
-    page = render(result, "zh", study, replace(question, strata=(layer,)))
+    page = render(
+        replace(study, questions=(replace(question, result=result, strata=(layer,)),)), "zh"
+    )
     assert payload not in page
     for label in ["library", "reason", "col", "value", "type", "rare"]:
         assert escape(label + payload) in page
     _OfflinePage().feed(page)
+
+
+def test_trusted_script_digest() -> None:
+    """只放行随包的那一段脚本。数据、题数和语言都不能影响它的内容。"""
+    scripts = set()
+    for page in (render(single_result(), "zh"), render(study_result(), "en")):
+        _OfflinePage().feed(page)
+        (script,) = re.findall(r"<script>(.*?)</script>", page, re.DOTALL)
+        scripts.add(script)
+        digest = b64encode(sha256(script.encode()).digest()).decode()
+        assert f"script-src 'sha256-{digest}';" in page
+        assert "script-src 'unsafe-inline'" not in page
+        assert 'data-slide="question"' in page and 'data-slide="scores"' in page
+    assert len(scripts) == 1

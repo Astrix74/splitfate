@@ -25,6 +25,9 @@ _LAYERS = {
     "splitfate.terminal": 2,
     "splitfate.overview": 2,
     "splitfate.report": 2,
+    "splitfate.web": 2,
+    "splitfate.web.sections": 2,
+    "splitfate.web.metadata": 2,
     "splitfate.figures": 2,
     "splitfate.analysis": 3,
     "splitfate.study": 4,
@@ -33,9 +36,15 @@ _LAYERS = {
     "splitfate": 5,
     "splitfate.__main__": 5,
 }
-# 同层之间只允许这三处引用：网页用自己的绘图，总表用成绩单的排版，谱系表用通用表的读表和报错。
+# 同层之间只允许下列引用：网页用自己的排版和绘图，总表用成绩单的排版，谱系表用通用表的读表和报错。
 _PEERS = {
     ("splitfate.report", "splitfate.figures"),
+    ("splitfate.report", "splitfate.web"),
+    ("splitfate.report", "splitfate.web.sections"),
+    ("splitfate.report", "splitfate.web.metadata"),
+    ("splitfate.web.sections", "splitfate.figures"),
+    ("splitfate.web.sections", "splitfate.web"),
+    ("splitfate.web.metadata", "splitfate.web"),
     ("splitfate.overview", "splitfate.terminal"),
     ("splitfate.cells", "splitfate.tables"),
 }
@@ -113,7 +122,10 @@ def _check(path: Path, code: str, public: set[str]) -> list[str]:
             if base in {"splitfate", "splitfate.demos"}:
                 targets = [f"{base}.{name.name}" for name in node.names]
             else:
-                targets = [base]
+                targets = [
+                    submodule if (submodule := f"{base}.{name.name}") in _LAYERS else base
+                    for name in node.names
+                ]
         for target in targets:
             if script:
                 if target.startswith(("splitfate.", "src.splitfate.")) or target == "src.splitfate":
@@ -159,6 +171,8 @@ def test_layers() -> None:
     ("path", "statement", "reason"),
     [
         ("src/splitfate/demos/chaos.py", "from ..analysis import run", "反向引用"),
+        ("src/splitfate/web/metadata.py", "from . import sections", "同层引用"),
+        ("src/splitfate/web/sections.py", "from .. import report", "同层引用"),
         ("src/splitfate/models.py", "from . import tables", "同层引用"),
         ("src/splitfate/tables.py", "from .cells import load_study", "同层引用"),
         ("src/splitfate/output.py", "from .study import run_study", "同层引用"),

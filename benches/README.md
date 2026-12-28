@@ -68,7 +68,7 @@ uv run splitfate run out/example/study.toml --out out/example-results
 - **可训练克隆**有早期观测和至少一个分支。每一轮都要排除当前留出的克隆。
 - **全部成对克隆**也包括缺少早期观测的克隆。它们的上限另列，不能用它计算模型差距。
 
-研究汇总保存在 `study.json`。预测题的逐克隆结果在 `groups-<key>.csv`，加 `--html` 可生成离线网页 `report-<key>.html`。多道题中只算一道时用 `--question` 选取它的 `key`。提交预测表、逐细胞命运表或导出分组时一次只选一道题。
+研究汇总保存在 `study.json`。预测题的逐克隆结果在 `groups-<key>.csv`，加 `--html` 会把所有题的成绩和条件对照写进同一份离线网页 `report.html`，打开后按 `P` 即可演示。多道题中只算一道时用 `--question` 选取它的 `key`。提交预测表、逐细胞命运表或导出分组时一次只选一道题。
 
 ## 两张通用表
 

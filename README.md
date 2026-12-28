@@ -42,7 +42,7 @@ uv run splitfate check benches/quickstart/study.toml
 uv run splitfate run benches/quickstart/study.toml --no-learning-curve --html --out out/clones
 ```
 
-这里用的是随源码提供的 [120 个模拟克隆](benches/quickstart/README.md)，无需下载两套真实数据。`check` 检查数据，`run` 打分。终端会直接显示成绩，也可以离线打开 `out/clones/report-fate.html`。
+这里用的是随源码提供的 [120 个模拟克隆](benches/quickstart/README.md)，无需下载两套真实数据。`check` 检查数据，`run` 打分。成绩默认显示在终端。加上 `--html`，整项研究还会保存到 `out/clones/report.html`，离线就能打开。按 `P` 开始演示，用方向键或空格翻页，按 `F` 切换全屏，按 `Esc` 回到原来的阅读位置。
 
 ## LARRY 的三个实验发现了什么
 

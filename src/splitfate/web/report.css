@@ -1,0 +1,307 @@
+/* 论文式的单栏阅读页。纸色和文字跟随系统，手动选择及打印可以覆盖系统。 */
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#fffefa, #131b1c);
+  --ink: light-dark(#162629, #edf2ee);
+  --muted: light-dark(#506163, #b5c3c3);
+  --rule: light-dark(#c8d0cd, #415151);
+  --soft: light-dark(#eef2ef, #243233);
+  --sea: light-dark(#007355, #65d5a8);
+  --gold: light-dark(#dfa634, #edba50);
+  --ochre: light-dark(#8d5a00, #f2c260);
+  --gray: light-dark(#c6cece, #48585a);
+  --rust: light-dark(#ab3921, #ffa38c);
+  --iris: light-dark(#6049a0, #b7adff);
+  --focus: light-dark(#135faa, #83c6ff);
+  --band: light-dark(#e1e8e6, #2d4041);
+  --xs: .28em; --sm: .55em; --md: 1em; --lg: 1.65em; --xl: 2.5em;
+  --body: clamp(16px, 1.08vw, 19px);
+  --fine: .88em; --heading: 1.55em; --title: clamp(1.7em, 3.3vw, 2.65em);
+  --serif: Georgia, "Songti SC", "Noto Serif CJK SC", serif;
+  --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif;
+  --margin: clamp(18px, 5vw, 80px);
+  --measure: 72ch;
+  --hair: 1px solid var(--rule);
+  --edge: 1.5px solid var(--ink);
+  --row: 3em;
+}
+:root[data-theme="light"] { color-scheme: light }
+:root[data-theme="dark"] { color-scheme: dark }
+:lang(zh) { --measure: min(36em, 72ch) }
+* { box-sizing: border-box }
+body {
+  background: var(--paper); color: var(--ink); margin: auto; max-width: 72em;
+  padding: 0 var(--margin) var(--xl); font: var(--body)/1.62 var(--sans);
+  font-variant-numeric: tabular-nums lining-nums; overflow-wrap: anywhere;
+}
+h1, h2, h3, strong { line-height: 1.23; text-wrap: balance; margin: 0 }
+h1, h2, header b, .topline b { font-family: var(--serif) }
+h1 { font-size: var(--title); letter-spacing: -.025em; margin-block: var(--xs) }
+h2 { font-size: var(--heading); border-top: var(--edge); margin: var(--lg) 0 var(--sm); padding-top: var(--sm) }
+h3 { font-size: 1.06em; margin: var(--md) 0 var(--xs) }
+p, ul { margin: var(--sm) 0; max-width: var(--measure) }
+ul { padding-left: var(--md) }
+li { margin: var(--sm) 0 }
+figure, dl, dd { margin: 0 }
+small, .note, .caption, .guide, .size { color: var(--muted); font-size: var(--fine) }
+.lead { font-size: 1.2em; line-height: 1.55 }
+.caption { font-weight: 600; letter-spacing: .04em; margin-top: var(--lg) }
+.caption:empty { display: none }
+a, summary { color: var(--ink) }
+a:hover, summary:hover, summary::marker { color: var(--sea) }
+button, select, kbd { font: inherit; color: inherit; background: inherit }
+button, select {
+  border: var(--hair); padding: var(--xs) var(--sm); border-radius: 3px;
+  cursor: pointer; min-height: 2.45em; white-space: nowrap;
+}
+button:hover, select:hover { border-color: var(--ink) }
+button:disabled { opacity: .45; cursor: default }
+kbd { margin-left: var(--xs); opacity: .78 }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px }
+header, .topline, footer, .tools { display: flex; align-items: center; gap: var(--sm) }
+header, .topline, footer { font-size: var(--fine); justify-content: space-between; padding-block: var(--md) }
+header, .topline { border-bottom: var(--edge) }
+header { margin-bottom: var(--lg) }
+header b, .topline b { font-size: var(--heading); letter-spacing: -.045em }
+.tools { display: none }
+.ready .tools { display: flex }
+#present { background: var(--ink); color: var(--paper); border-color: var(--ink) }
+.question { scroll-margin-top: var(--md) }
+nav + .question, .question + .question { margin-top: var(--xl); border-top: 3px double var(--ink) }
+.question > a { float: right; font-size: var(--fine); margin-top: var(--lg) }
+nav { margin-block: var(--lg) }
+nav > * {
+  display: grid; grid-template-columns: 2.3fr .65fr 1.4fr 1.6fr;
+  gap: var(--md); padding: var(--sm); border-bottom: var(--hair); text-decoration: none;
+}
+nav > div { color: var(--muted); border-top: var(--edge); font-size: var(--fine) }
+nav > a:hover, tbody tr:hover, .diagonal { background: var(--soft) }
+nav span:not(:first-child) { text-align: right }
+nav small { display: inline-block }
+.pass, .best strong, .top { color: var(--sea) }
+.stop { color: var(--rust) }
+.warn { color: var(--ochre) }
+p.warn { padding-left: var(--sm); border-left: 3px solid }
+.limit { display: grid; grid-template-columns: 1fr 1.15fr; align-items: center; gap: var(--lg) }
+.metrics { display: flex; gap: var(--xl); flex-wrap: wrap }
+.metrics strong { display: block; font-size: 2.7em; font-weight: 550; letter-spacing: -.04em }
+.limit p { margin: 0 }
+[data-slide="ceiling"] .metrics > div:only-child b { display: none }
+article { break-inside: avoid; padding-block: var(--sm) }
+article h3 { display: inline; margin-right: var(--sm) }
+article + article, details { border-top: var(--hair) }
+summary { padding: var(--sm) 0; cursor: pointer; font-weight: 600 }
+.study { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:var(--xs) var(--md) }
+.checks { border: 0 }
+.checks[open] { width:100% }
+.checks summary { color: var(--muted); font-size: var(--fine); padding:0 }
+.time > summary span { display: inline-block; font-weight: 400; margin-left: var(--md) }
+.time[open] { padding-bottom: var(--lg) }
+.time[open] > summary { color: var(--sea) }
+.facts { display: grid; grid-template-columns: 1fr 2fr; gap: var(--xs) var(--md); margin: var(--md) 0 }
+.facts dt { color: var(--muted) }
+.settings { border-block: var(--edge); margin-top: var(--xl) }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: var(--md) 0 }
+th, td {
+  font-weight: 400; text-align: left; vertical-align: top;
+  padding: var(--sm) var(--sm) var(--sm) 0; border-bottom: var(--hair);
+}
+thead th { color: var(--muted); font-size: var(--fine) }
+tbody th { font-weight: 600 }
+table small { display: block; font-weight: 400 }
+.matrix { overflow-x: auto }
+.condition-key { display: none }
+.matrix table { table-layout: auto }
+.matrix :is(th,td) { min-width: 6em; text-align: center; padding-inline: var(--xs) }
+.matrix th[scope="row"] { position: sticky; left: 0; background: var(--paper) }
+
+/* 每一组一行。分支分栏，类别用独立色板，在图例和逐行数据中都标出名称。 */
+.c0 { --class: #236da4 } .c1 { --class: #e99741 } .c2 { --class: #9463a9 }
+.c3 { --class: #68bee1 } .c4 { --class: #cc5963 } .c5 { --class: #30948d }
+.c6 { --class: #eab7d5 } .c7 { --class: #574e81 } .c8 { --class: #9dae63 }
+.c9 { --class: #a3522c } .c10 { --class: #80a4ce } .c11 { --class: #d8ce7e }
+.pairs { margin-block: var(--md) }
+.numeric { display: flex; justify-content: space-between; margin-inline: 2%; color: var(--muted); font-size: var(--fine) }
+.branches { display: flex; text-align: center; color: var(--muted); font-size: var(--fine); gap: var(--sm) }
+.branches span { flex: 1; min-width: 0 }
+.samples { display: block; width: 100%; min-height: calc(var(--rows)*1px); height: clamp(7em, calc(var(--rows)*.54em), 25em); margin-top: var(--xs) }
+.samples svg { overflow: visible; cursor: crosshair }
+.samples svg:hover, .samples svg:focus-visible { outline: 2px solid var(--ink); outline-offset: 0 }
+.samples :is(rect:not([fill]),circle) { fill: var(--class) }
+.samples rect { shape-rendering: crispEdges }
+.separated rect:not([fill]) { shape-rendering: auto; stroke: var(--paper); stroke-width: .5; stroke-opacity: .32 }
+.samples line { stroke: var(--muted) }
+.key { display: flex; flex-wrap: wrap; gap: var(--xs) var(--md); margin-block: var(--sm); font-size: var(--fine) }
+.key span::before { content: ""; display: inline-block; width: 1.15em; height: .7em; margin-right: var(--xs); background: var(--class) }
+
+/* 网格和上限线覆盖整列，答卷和赛道标题在同一列布局中对齐。 */
+.comparison { break-inside: avoid }
+.comparison figcaption { display: flex; gap: var(--sm); align-items: baseline; flex-wrap: wrap }
+.comparison figcaption span { color: var(--muted); font-size: var(--fine) }
+.ruler, .entry, .head {
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(0,3fr) 4.2em 4.2em;
+  align-items: center; column-gap: var(--md);
+}
+.ruler { position: relative; margin-top: var(--sm) }
+.field {
+  position: absolute; grid-column: 2 / 3; top: 2em; left: 0; width: 100%; height: calc(100% - 2em);
+  pointer-events: none; overflow: visible;
+}
+.field .rule { stroke: var(--rule) }
+.field .zero { stroke: var(--muted) }
+.band { fill: var(--band); opacity: .82 }
+.boundary { z-index: 2; stroke: var(--ink); stroke-width: 2.5 }
+.head, .entry, .track { grid-column: 1 / -1; position: relative }
+.head { height: 2em; color: var(--muted) }
+.head > span, .head div span { font-size: var(--fine) }
+.head > div { position: relative; line-height: 0 }
+.head div span { white-space: nowrap; position: absolute; transform: translateX(-50%) }
+.track { font-size: var(--fine); margin: var(--sm) 0 var(--xs); color: var(--muted); width: fit-content; background: var(--paper); z-index: 3 }
+.entry { min-height: var(--row); cursor: crosshair }
+.entry svg { width: 100%; height: calc(var(--row) * .83); overflow: visible }
+.entry b { font-weight: 550; line-height: 1.32 }
+.entry :is(strong,span), .head > span:nth-last-child(-n+2) { text-align: right }
+.entry strong { color: var(--sea); font-size: 1.18em }
+.entry span { color: var(--ochre) }
+.score { --class: var(--sea); fill: var(--sea) }
+.missed { --class: var(--gold); fill: var(--gold) }
+.rest { --class: var(--gray); fill: var(--gray) }
+.negative { fill: none; stroke: var(--sea); stroke-dasharray: 4 2 }
+.entry line, .entry circle { stroke: var(--ink); fill: var(--ink); stroke-width: 1.6 }
+.comparison .key { padding-top: var(--sm); border-top: var(--hair) }
+
+/* 时间和训练量沿用相同的线型。用虚线和编号保证黑白打印可区分。 */
+.chart { margin: var(--md) 0 3em; font-size: var(--fine); break-inside: avoid }
+.chart ul { display: flex; flex-wrap: wrap; list-style: none; gap: 0 var(--lg); padding: 0; max-width: none }
+.chart li svg { width: 2.25em; height: .85em; margin-right: var(--xs) }
+.plot { position: relative; margin: var(--lg) var(--md) 0 3.8em; height: clamp(185px, 23vw, 300px) }
+.plot > svg { position: absolute; width: 100%; height: 100%; overflow: visible }
+.dots { pointer-events: none }
+.dots circle { pointer-events: all }
+.marker { position: absolute; transform: translate(-50%, -50%); border: 1px solid; border-radius: 50%;
+  padding: 0 var(--xs); min-width: 1.45em; text-align: center; font-weight: bold;
+  font-size: var(--fine); background: var(--paper); pointer-events: none }
+.grid span { position: absolute; right: 0; width: 100%; border-top: var(--hair); line-height: 0; text-indent: -3.7em; color: var(--muted) }
+.axis { position: absolute; width: 100%; top: 100%; margin-top: var(--sm); color: var(--muted) }
+.axis span { position: absolute; transform: translateX(-50%) }
+.axis span:last-child { right: 0; transform: none }
+.axis span:first-child { left: 0; transform: none }
+.active:not(polyline,circle) { background: var(--soft); box-shadow: -3px 0 var(--sea) }
+polyline.active, circle.active { stroke: var(--ink); stroke-width: 3 }
+.tip {
+  overflow-wrap: anywhere;
+  position: fixed; z-index: 5; max-width: min(32em, 92vw); padding: var(--sm) var(--md);
+  font: var(--body)/1.5 var(--sans); color: var(--paper); background: var(--ink); pointer-events: none;
+}
+
+/* 弹层只投影当前章节，阅读页不挪动。按窗口高度分页，留出控制栏。 */
+body:has(dialog[open]) { overflow: hidden }
+dialog {
+  --row: 2.55em;
+  inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; padding: 0 var(--margin); background: var(--paper); color: var(--ink);
+  border: 0; overflow: hidden; font-size: clamp(18px,min(1.9vw,3.1vh),38px); line-height: 1.45;
+}
+dialog[open] { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr) auto }
+dialog .topline, footer { font-size: .78em; padding-block: var(--sm) }
+footer { border-top: var(--hair) }
+#context { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0 }
+#stage { display: grid; align-items: center; min-width: 0; outline: none; grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) }
+#stage section { width: 100%; min-width: 0; margin: auto; transform-origin: center }
+#stage h1 { font-size: 2.2em }
+#stage h2 { border: 0; padding: 0; margin-top: 0 }
+#stage .caption { margin-top: 0 }
+#stage .lead { font-size: 1.13em }
+#stage .samples { height: clamp(7em, calc(var(--rows)*.4em), 40vh) }
+#stage .plot { height: 39vh }
+#stage .chart { margin-bottom: var(--xl) }
+#stage .metrics strong { font-size: 3em }
+#stage .entry b, #stage .chart li, #stage td [data-entry], #stage th [data-entry] { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+#stage :is(th,td) [data-entry] { display:block }
+#stage table { margin: var(--sm) 0 }
+#stage th, #stage td { padding-block: var(--xs) }
+#stage .matrix { overflow: visible }
+#stage .matrix table { table-layout: fixed }
+#stage .matrix th { position: static }
+#stage .matrix :is(th,td) { min-width: 0 }
+#stage .matrix small { display: none }
+
+@media screen and (max-width: 700px) {
+  :root { --row: 2.6em; --heading: 1.32em; --lg: 1.2em }
+  header { flex-wrap: wrap; gap: var(--sm); padding-block: var(--sm) }
+  header, .tools, .topline, footer { font-size: .83rem }
+  header b, .topline b { font-size: 1.32em }
+  kbd { display: none }
+  .lead { font-size: 1.08em }
+  .limit { grid-template-columns: 1fr; gap: var(--sm) }
+  .metrics { gap: var(--lg) }
+  .metrics strong { font-size: 2em }
+  nav > div { display: none }
+  nav > a { grid-template-columns: .65fr 1fr 1fr; gap: var(--xs) var(--sm) }
+  nav b { grid-column: 1/-1 }
+  nav > a span:not(:first-child) { text-align: left }
+  nav a span::before, .wide td::before { content: attr(data-label); display: block; color: var(--muted); font-size: var(--fine) }
+  .ruler { grid-template-columns: 100% }
+  .field { grid-column: 1 / 2 }
+  .entry, .head { grid-template-columns: minmax(0,1fr) 4em 4em; column-gap: var(--sm) }
+  .entry > :not(svg), .track { z-index: 3; background: var(--paper); width: fit-content }
+  .entry > :is(strong,span) { justify-self: end }
+  .entry > b { max-width: 100% }
+  .entry { background: transparent }
+  .entry.active > :not(svg) { background: var(--soft) }
+  .entry svg { grid-area: 2 / 1 / 3 / -1; margin-bottom: var(--sm) }
+  .track { margin-top: var(--md) }
+  .head { height: 4em }
+  .head div { grid-area: 2 / 1 / 3 / -1 }
+  .head div span.edge { transform: translateX(-100%) }
+
+  .field { top: 4em; height: calc(100% - 4em) }
+  table, .facts { font-size: var(--fine) }
+  .wide, .wide tbody { display: block }
+  .wide thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+  .wide tbody tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: var(--xs) var(--sm); padding: var(--sm) 0; border-bottom: var(--hair) }
+  .wide tbody th { grid-column: 1/-1 }
+  .wide tbody th, .wide td { padding: 0; border: 0 }
+  .wide td small { display: inline-block; margin-left: var(--xs) }
+  .time > summary span:last-child { display: block }
+  .plot { margin-right: var(--sm) }
+  .chart ul { gap: 0 var(--md) }
+  #stage h1 { font-size: 1.68em }
+  #stage .metrics strong { font-size: 2em }
+  #stage .condition-key { display: flex; flex-wrap: wrap; gap: var(--xs) var(--md); font-size: var(--fine) }
+  #stage .matrix:has(+ .condition-key) th span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+  #stage .matrix:has(+ .condition-key) th::before { content: attr(data-id) }
+}
+
+/* 默认即成图，只让演示中的上限和答卷按讲解顺序入场。 */
+@media screen and (prefers-reduced-motion: no-preference) {
+  @keyframes enter { from { opacity: 0; transform: translateY(.45em) } }
+  @keyframes descend { from { transform: scaleY(0) } }
+  @keyframes grow { from { transform: scaleX(0) } }
+  .playing section { animation: enter .24s ease-out }
+  .playing .boundary { transform-origin: top; animation: descend .32s ease-out }
+  .playing .entry { animation: enter .26s ease-out var(--delay) both }
+  .playing .entry :is(.score,.negative) { transform-box: fill-box; transform-origin: left; animation: grow .38s ease-out var(--delay) both }
+  .playing .entry .negative { transform-origin: right }
+}
+@media print {
+  :root, :root[data-theme] { color-scheme: light; --body: 10pt }
+  body, body:has(dialog[open]) { padding: 0; overflow: visible; print-color-adjust: exact; -webkit-print-color-adjust: exact }
+  dialog[open], .ready .tools, .tip, .question > a { display: none }
+  details::details-content { content-visibility: visible; display: block }
+  summary { list-style: none }
+  h1, h2, h3, summary, .track { break-after: avoid }
+  .samples { height: 17em }
+  .metrics { gap: var(--md) }
+  .metrics strong { font-size: 2em }
+  h2 { margin-top: var(--md) }
+  th, td, article { padding-block: var(--xs) }
+  table { margin: var(--sm) 0 }
+  [data-slide="pairs"], [data-slide="ceiling"], details:not(.time, .settings), .facts,
+  tr, .entry, .limit, .pairs, .chart { break-inside: avoid }
+  .matrix { overflow: visible; font-size: var(--fine) }
+  .matrix table { table-layout: fixed }
+  .matrix :is(th,td) { min-width: 0; position: static }
+  .active:not(polyline,circle) { background: none; box-shadow: none }
+}

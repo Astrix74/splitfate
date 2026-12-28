@@ -1,0 +1,259 @@
+// 演示从阅读页取材。脚本只管理显示、翻页和焦点，不生成结论或更改数值。
+"use strict";
+
+const root = document.documentElement;
+const dialog = document.querySelector("dialog");
+const stage = document.getElementById("stage");
+const previous = document.getElementById("prev");
+const next = document.getElementById("next");
+const full = document.getElementById("full");
+const tip = document.createElement("div");
+tip.className = "tip";
+tip.hidden = true;
+let pages = [];
+let index = 0;
+let originalY = 0;
+let selected = null;
+let enteredFull = false;
+
+// 指针和焦点共用一个提示框。用纯文本显示原名，不能把输入作为选择器或 HTML。
+function highlight(target, event) {
+  const item = target?.closest("[data-entry], [data-tip]");
+  if (item === selected && (event || !item)) return;
+  selected = item;
+  document.querySelectorAll(".active").forEach(node => node.classList.remove("active"));
+  tip.hidden = true;
+  if (!item) return;
+  const name = item.dataset.entry;
+  if (name !== undefined) {
+    for (const node of document.querySelectorAll("[data-entry]")) {
+      if (node.dataset.entry === name) node.classList.add("active");
+    }
+  }
+  const text = item.dataset.tip || (item.scrollWidth > item.clientWidth ? name : "");
+  if (!text) return;
+  (dialog.open ? dialog : document.body).append(tip);
+  tip.textContent = text;
+  tip.hidden = false;
+  const rect = item.getBoundingClientRect();
+  const x = event?.clientX ?? rect.left;
+  const y = event?.clientY ?? rect.bottom;
+  tip.style.left = Math.max(6, Math.min(x + 12, innerWidth - tip.offsetWidth - 8)) + "px";
+  tip.style.top = Math.max(6, y + tip.offsetHeight + 22 < innerHeight
+    ? y + 14 : (event?.clientY ?? rect.top) - tip.offsetHeight - 10) + "px";
+}
+
+document.addEventListener("pointerover", e => highlight(e.target, e));
+document.addEventListener("pointerout", e => {
+  if (!e.relatedTarget) highlight(null);
+});
+document.addEventListener("focusin", e => highlight(e.target));
+document.addEventListener("focusout", () => highlight(null));
+// 浏览器把键盘焦点滚入视口之后，按最终位置重新安放提示框。
+document.addEventListener("scroll", () => {
+  const focus = document.activeElement;
+  if (focus.matches(":focus-visible") && focus.closest("[data-tip], [data-entry]")) {
+    const box = focus.getBoundingClientRect();
+    if (box.bottom > 0 && box.top < innerHeight) return highlight(focus);
+  }
+  highlight(null);
+}, true);
+document.querySelector("select").addEventListener("change", e => root.dataset.theme = e.target.value);
+
+// 逐批试排答卷或表格行。分页处重复表头和所属赛道，使每屏可独立阅读。
+function paginate(source, section, selector) {
+  const rows = [...section.querySelectorAll(selector)];
+  if (!rows.length) {
+    pages.push({source, section});
+    return;
+  }
+  const container = rows[0].parentElement;
+  const tracks = new Map();
+  let track = null;
+  for (const row of rows) {
+    if (row.previousElementSibling?.matches(".track")) {
+      track = row.previousElementSibling;
+      track.remove();
+    }
+    tracks.set(row, track);
+    row.remove();
+  }
+  let lastTrack = null;
+  let count = 0;
+  stage.replaceChildren(section);
+  for (const row of rows) {
+    const heading = tracks.get(row);
+    if (heading && heading !== lastTrack) container.append(heading.cloneNode(true));
+    container.append(row);
+    if (count && section.offsetHeight > stage.clientHeight - 8) {
+      row.remove();
+      if (heading && heading !== lastTrack) container.lastElementChild.remove();
+      pages.push({source, section: section.cloneNode(true)});
+      container.querySelectorAll(".entry, .track, tr").forEach(node => node.remove());
+      if (heading) container.append(heading.cloneNode(true));
+      container.append(row);
+      count = 0;
+    }
+    lastTrack = heading;
+    count++;
+  }
+  pages.push({source, section});
+}
+
+// 切换视口后重新分页。早期细胞数每层各占一屏，明细在演示中直接展开。
+function layout(source) {
+  stage.classList.remove("playing");
+  const offset = pages.slice(0, index).filter(page => page.source === source).length;
+  pages = [];
+  for (const origin of document.querySelectorAll("main [data-slide]")) {
+    const section = origin.cloneNode(true);
+    const type = section.dataset.slide;
+    if (type === "scores") {
+      paginate(origin, section, ".entry");
+    } else if (type === "early" && section.querySelector("details")) {
+      for (const details of section.querySelectorAll("details")) {
+        const part = section.cloneNode(false);
+        part.append(section.querySelector("h2").cloneNode(true), details.cloneNode(true));
+        part.querySelector("details").open = true;
+        paginate(origin, part, "tbody tr");
+      }
+    } else if (type === "classes" || type === "matrix") {
+      paginate(origin, section, "tbody tr");
+    } else {
+      pages.push({source: origin, section});
+    }
+  }
+  const first = pages.findIndex(page => page.source === source);
+  const last = pages.findLastIndex(page => page.source === source);
+  go(first < 0 ? 0 : Math.min(first + offset, last));
+}
+
+// 只挂载当前一屏。正常字号放不下的独立段落按可用高度适配，数字始终是最终值。
+function go(position) {
+  if (!pages[position]) return;
+  highlight(null);
+  index = position;
+  const {source, section} = pages[index];
+  stage.classList.remove("playing");
+  stage.replaceChildren(section);
+  document.getElementById("context").textContent = source.closest(".question")?.dataset.name || "";
+  dialog.querySelector("output").textContent = (index + 1) + " / " + pages.length;
+  previous.disabled = index === 0;
+  next.disabled = index === pages.length - 1;
+  section.style.zoom = "";
+  const ratio = Math.min(1, (stage.clientHeight - 4) / section.offsetHeight,
+    stage.clientWidth / section.scrollWidth);
+  if (ratio < 1) section.style.zoom = ratio;
+  section.querySelectorAll(".entry").forEach((row, i) => {
+    row.style.setProperty("--delay", (0.33 + i * 0.12) + "s");
+  });
+  stage.focus({preventScroll: true});
+  stage.classList.add("playing");
+}
+
+// 在阅读位置附近的题目开始，退出后还原原来的滚动位置和键盘焦点。
+function present() {
+  originalY = window.scrollY;
+  const current = [...document.querySelectorAll("main .question")]
+    .findLast(node => node.getBoundingClientRect().top <= innerHeight / 3);
+  dialog.showModal();
+  layout(current?.querySelector("[data-slide]"));
+}
+
+// 全屏只由用户手势触发；宿主不允许时仍能在普通窗口里演示。
+async function fullscreen() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else {
+      await root.requestFullscreen();
+      enteredFull = true;
+    }
+  } catch {
+    full.disabled = true;
+  }
+}
+
+// 退出时只撤销本次演示请求的全屏。
+function exit() {
+  highlight(null);
+  dialog.close();
+  if (enteredFull && document.fullscreenElement) document.exitFullscreen();
+  enteredFull = false;
+  stage.replaceChildren();
+  pages = [];
+  window.scrollTo(0, originalY);
+}
+
+full.hidden = !document.fullscreenEnabled;
+full.onclick = fullscreen;
+previous.onclick = () => go(index - 1);
+next.onclick = () => go(index + 1);
+document.getElementById("exit").onclick = exit;
+document.getElementById("present").onclick = present;
+dialog.addEventListener("cancel", e => {
+  e.preventDefault();
+  exit();
+});
+window.addEventListener("resize", () => {
+  if (dialog.open && pages[index]) layout(pages[index].source);
+});
+
+// 一张克隆图只占一个 Tab 停靠点。进入后上下逐行，左右仍可翻页。
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.matches("select")) return;
+  const key = e.key.toLowerCase();
+  const row = e.target.closest(".samples > svg");
+  if (row && (key === "arrowdown" || key === "arrowup")) {
+    e.preventDefault();
+    const neighbor = key === "arrowdown" ? row.nextElementSibling : row.previousElementSibling;
+    if (neighbor) {
+      row.setAttribute("tabindex", "-1");
+      neighbor.setAttribute("tabindex", "0");
+      neighbor.focus({preventScroll: true});
+    }
+    return;
+  }
+  if (!dialog.open) {
+    if (key === "p") present();
+    if (key === "escape") highlight(null);
+    return;
+  }
+  if (key === " " && e.target.matches("button,summary")) return;
+  if (key === "escape") exit();
+  else if (key === "f" && !full.hidden) fullscreen();
+  else if (["arrowright", "arrowdown", " ", "pagedown"].includes(key)) go(index + 1);
+  else if (["arrowleft", "arrowup", "pageup"].includes(key)) go(index - 1);
+  else return;
+  e.preventDefault();
+});
+
+// 屏幕左侧回看，右侧前进。滑动后忽略紧随其来的合成点击。
+let start = null;
+let swiped = false;
+stage.addEventListener("touchstart", e => {
+  start = e.touches[0];
+  swiped = false;
+}, {passive: true});
+stage.addEventListener("touchend", e => {
+  if (!start) return;
+  const end = e.changedTouches[0];
+  const dx = end.clientX - start.clientX;
+  swiped = Math.abs(dx) > Math.max(45, Math.abs(end.clientY - start.clientY));
+  if (swiped) go(index + (dx < 0 ? 1 : -1));
+  start = null;
+});
+stage.addEventListener("click", e => {
+  if (!swiped && !e.target.closest("summary") && !window.getSelection().toString()) {
+    go(index + (e.clientX < innerWidth / 3 ? -1 : 1));
+  }
+  swiped = false;
+});
+
+// 打印时展开折叠内容，打印结束恢复读者的原选择。
+let closed = [];
+window.addEventListener("beforeprint", () => {
+  closed = [...document.querySelectorAll("main details:not([open])")];
+  closed.forEach(node => node.open = true);
+});
+window.addEventListener("afterprint", () => closed.forEach(node => node.open = false));
+root.classList.add("ready");
