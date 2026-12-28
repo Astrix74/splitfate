@@ -154,4 +154,7 @@ def fate_probabilities(
     np.maximum(probabilities, 0, out=probabilities)
     probabilities /= probabilities.sum(axis=1, keepdims=True)
 
-    return probabilities[np.repeat(np.arange(len(first)), sizes)[order.argsort()[start]]]
+    predictions: Array = probabilities[
+        np.repeat(np.arange(len(first)), sizes)[order.argsort()[start]]
+    ]
+    return predictions

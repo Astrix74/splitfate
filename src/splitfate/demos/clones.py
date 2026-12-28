@@ -160,7 +160,7 @@ def write_study(
     values[len(early) :, :2] += progress[:, None] * _CENTERS[fates]
 
     # 条码另用一条随机数流，使撞车只改变条码，祖先、后代、特征和行序都能与原样本对照。
-    codes = np.arange(groups)
+    codes: Array = np.arange(groups)
     if fault == "collisions":
         codes = rng.spawn(1)[0].integers(3 * groups, size=groups)
     clones = np.array([f"g{i + 1:04d}" for i in codes])
