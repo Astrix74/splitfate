@@ -32,9 +32,9 @@ def shown(value: dict[str, float]) -> str:
 
 @pytest.fixture(scope="module")
 def study() -> Study:
-    """无编号早期细胞共十五个，彼此最近。另放一个只有晚期记录的成对克隆，不能混入分差。"""
+    """两天各十五个无编号细胞，晚期比早期整体偏移 94。另放一个只有晚期记录的成对克隆，不能混入分差。"""
     rows = [("", 2.5, "", "", float(i)) for i in range(15)]
-    rows.extend([("", 5, "Mono", "A", 100.0), ("", 5, "Lym", "B", 102.0)])
+    rows.extend(("", 5, "Mono" if i % 2 else "Lym", "A", float(i + 94)) for i in range(15))
     for i, kinds in enumerate(("MM", "ML", "LM", "LL", "MM", "LL", "ML")):
         clone = f"clone-{i}"
         if i < 6:
@@ -66,16 +66,39 @@ def test_day_shift(study: Study) -> None:
     """距离和两天均值都排除带编号细胞，移位则覆盖所有晚期行且不改原坐标。"""
     cells = study.cells
     before = cells.features.copy()
-    shifted, mixing = run.day_shift(study)
-    assert mixing == {
+    shifted, neighbors = run.day_shift(study)
+    assert neighbors == {
         "early_untagged": 15,
-        "late_untagged": 2,
-        "late_fraction": 2 / 17,
+        "late_untagged": 15,
+        "late_fraction": 0.5,
         "neighbors": 15,
         "late_neighbor_fraction": 1 / 15,
+        "sample_per_day": 15,
+        "before_alignment": {"early_to_late": 1 / 15, "late_to_early": 1 / 15},
+        "after_alignment": {"early_to_late": 8 / 15, "late_to_early": 8 / 15},
     }
     np.testing.assert_array_equal(cells.features, before)
     np.testing.assert_array_equal(shifted, before - 94 * (cells.day == 5)[:, None])
+
+
+def test_neighbor_fractions() -> None:
+    """早期细胞更密时，两个方向不能互换。用逐行排序核对分块查找，并核对完全并列时的比例。"""
+    rng = np.random.default_rng(9)
+    early = rng.normal(size=(160, 3))
+    late = rng.normal(scale=4, size=(160, 3))
+    points = np.vstack((early, late))
+    expected = []
+    for i, row in enumerate(points):
+        distances = np.linalg.norm(points - row, axis=1)
+        distances[i] = np.inf
+        neighbors = np.argsort(distances)[:15]
+        expected.append(np.mean((neighbors < 160) != (i < 160)))
+    actual = run.neighbor_fractions(points)
+    assert actual["early_to_late"] == pytest.approx(np.mean(expected[:160]))
+    assert actual["late_to_early"] == pytest.approx(np.mean(expected[160:]))
+    assert actual["early_to_late"] < actual["late_to_early"]
+    tied = run.neighbor_fractions(np.zeros_like(points))
+    assert list(tied.values()) == pytest.approx([160 / 319] * 2)
 
 
 def test_early_models(study: Study, original: TimeResult, tmp_path: Path) -> None:
@@ -295,6 +318,11 @@ def test_sensitivity_results() -> None:
     assert shift["neighbors"] == 15
     assert shift["late_fraction"] == pytest.approx(42298 / (3106 + 42298))
     assert round(shift["late_neighbor_fraction"], 3) == 0.015
+    assert shift["sample_per_day"] == 2000
+    # 在同一批样本上独立用树查找，两个方向各有 2,000 × 15 个邻居名额。
+    for field, forward, reverse in (("before_alignment", 231, 274), ("after_alignment", 4, 1350)):
+        assert shift[field]["early_to_late"] == forward / 30_000
+        assert shift[field]["late_to_early"] == reverse / 30_000
     assert round(shift["mono_observed"], 3) == 0.738
     assert round(shift["walk"]["mono_original"], 3) == 0.465
     assert round(shift["walk"]["mono_shifted"], 3) == 0.593
@@ -318,10 +346,15 @@ def test_sensitivity_readme() -> None:
     early = data["sensitivity"]["early_only"]
     shift = data["sensitivity"]["day_shift"]
     lines = (FOLDER / "README.md").read_text(encoding="utf-8").splitlines()
-    mixing = next(line for line in lines if "最近的" in line and "邻居" in line)
-    assert f"{100 * shift['late_fraction']:.0f}%" in mixing
-    assert f"最近的 {shift['neighbors']} 个" in mixing
-    assert f"{100 * shift['late_neighbor_fraction']:.1f}%" in mixing
+    assert any(
+        f"各抽取 {shift['sample_per_day']:,} 个" in line
+        and f"最近的 {shift['neighbors']} 个" in line
+        for line in lines
+    )
+    for key, label in (("early_to_late", "早期到晚期"), ("late_to_early", "晚期到早期")):
+        before = shift["before_alignment"][key]
+        after = shift["after_alignment"][key]
+        assert f"| {label} | {100 * before:.2f}% | {100 * after:.2f}% |" in lines
     mono = next(line for line in lines if "实际比例" in line and "单核细胞" in line)
     assert f"{100 * shift['mono_observed']:.1f}%" in mono
     for key, name in (("logistic", "逻辑回归"), ("forest", "随机森林")):

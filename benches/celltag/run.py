@@ -20,13 +20,14 @@ if __name__ == "__main__":
 
 import numpy as np
 from scipy.spatial import cKDTree
+from scipy.spatial.distance import cdist
 
 from benches.downloads import fingerprint
 from benches.method_comparison import compare, point, progress, summary, write_report
 from splitfate import Array, Study, TimeResult, load_study, make_bench, run_study
 from splitfate import run as grade
 
-# 仅用于两天是否混合的检查。正式游走的邻居数由 splitfate 决定。
+# 只用于比较平移前后的跨日近邻。正式游走的邻居数由 splitfate 决定。
 NEIGHBORS = 15
 _FOLDER = Path(__file__).parent
 
@@ -88,42 +89,75 @@ def early_models(study: Study, original: TimeResult, path: Path) -> dict[str, ob
     }
 
 
-def day_shift(study: Study) -> tuple[Array, dict[str, int | float]]:
-    """在原坐标的无编号细胞中检查两天的混合程度，再把全部晚期细胞平移到早期均值。"""
+def neighbor_fractions(points: Array) -> dict[str, float]:
+    """前半为早期，后半为晚期。两个方向分别数异日近邻，并列者平分最后几个名额。"""
+    half = len(points) // 2
+    fractions = {}
+    for name, first, opposite in (
+        ("early_to_late", 0, slice(half, None)),
+        ("late_to_early", half, slice(None, half)),
+    ):
+        hits = 0.0
+        # 分块计算，避免同时保留完整的距离矩阵及其排序副本。只排除自身，保留同坐标的其他细胞。
+        for start in range(first, first + half, 128):
+            block = points[start : min(start + 128, first + half)]
+            distances = cdist(block, points, metric="sqeuclidean")
+            np.fill_diagonal(distances[:, start:], np.inf)
+            cutoff = np.partition(distances, NEIGHBORS - 1, axis=1)[:, NEIGHBORS - 1, None]
+            closer, tied = distances < cutoff, distances == cutoff
+            remaining = NEIGHBORS - closer.sum(axis=1)
+            hits += float(closer[:, opposite].sum())
+            hits += float((remaining * tied[:, opposite].sum(axis=1) / tied.sum(axis=1)).sum())
+        fractions[name] = hits / (NEIGHBORS * half)
+    return fractions
+
+
+def day_shift(study: Study) -> tuple[Array, dict[str, object]]:
+    """按两天全部无编号细胞的均值平移晚期坐标，在同一份等量样本上比较平移前后的两个方向。"""
     cells = study.cells
     assert cells.features is not None
     untagged = cells.clone == ""
     late = cells.day == 5
     points = cells.features[untagged]
     is_late = late[untagged]
-    early = np.flatnonzero(~is_late)
-    if not len(early) or not is_late.any() or len(points) <= NEIGHBORS:
-        raise ValueError("两天都需要无编号细胞，且总数要大于诊断使用的邻居数。")
-    # 按行号排除自己。若有相同坐标，自己可能不在首位，甚至不在返回的候选中。
+    early, later = np.flatnonzero(~is_late), np.flatnonzero(is_late)
+    size = min(2000, len(early), len(later))
+    if 2 * size <= NEIGHBORS:
+        raise ValueError("两天的无编号细胞等量抽样后，细胞总数要大于诊断使用的邻居数。")
+    # 保留原汇总在全体无编号细胞上记录的单向比例，供核对旧结果。排除自身时不能假定它排在首位。
     _, indices = cKDTree(points).query(points[early], k=NEIGHBORS + 1, workers=1)
     other = indices != early[:, None]
     neighbors = indices[other & (other.cumsum(axis=1) <= NEIGHBORS)]
     shifted = cells.features.copy()
     shifted[late] -= points[is_late].mean(axis=0) - points[early].mean(axis=0)
+
+    rng = np.random.default_rng(study.seed)
+    ids = cells.cell[untagged]
+    sample = np.concatenate(
+        [rng.choice(rows[np.argsort(ids[rows])], size, replace=False) for rows in (early, later)]
+    )
     return shifted, {
         "early_untagged": len(early),
-        "late_untagged": int(is_late.sum()),
+        "late_untagged": len(later),
         "late_fraction": float(is_late.mean()),
         "neighbors": NEIGHBORS,
         "late_neighbor_fraction": float(is_late[neighbors].mean()),
+        "sample_per_day": size,
+        "before_alignment": neighbor_fractions(points[sample]),
+        "after_alignment": neighbor_fractions(shifted[untagged][sample]),
     }
 
 
 def walk_diagnostic(study: Study, original: TimeResult) -> dict[str, object]:
     """比较平移前后的游走及校准答卷。单核细胞比例先在每个克隆内按分支等权，再按克隆平均。"""
-    features, mixing = day_shift(study)
+    features, neighbors = day_shift(study)
     shifted = rescore(study, features, walk=True)
     mono = original.classes.index("Mono")
     observed = [
         np.mean([branch[mono] for branch in row.branches.values()]) for row in original.groups
     ]
     return {
-        **mixing,
+        **neighbors,
         "mono_observed": float(np.mean(observed)),
         **{
             method: {
