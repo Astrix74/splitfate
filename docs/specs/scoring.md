@@ -137,7 +137,7 @@ $$
 - **SCO-18** 打乱 200 次，给出上限均值、样本标准差和 `p = (1 + 不低于原值的次数) / 201`。 `test_shuffled_null_distribution`、`test_shuffled_ties_and_missing_branches`
 - **SCO-19** 至少 80% 成对克隆共用同一套分支名才检查可交换性。按内容排序后在各克隆内独立重排标签，比较各标签平均结局两两平方距离之和。 `test_branch_order_threshold_and_alignment`、`test_permutations_are_independent_across_clones`、`test_branch_names_and_exact_ties`
 - **SCO-20** 克隆内换标签 1,000 次，相对差不超过 1e-9 算平局。`p = (1 + 不低于原值的次数) / 1001`，低于 0.01 时提醒。 `test_branch_names_and_exact_ties`、`test_shifted_environments_warn_without_changing_scores`
-- **SCO-21** 按克隆有放回抽同样多克隆，保留预测，重算分母、上限、得分和同轮差值。答卷、各类和不同训练量共用抽样，拆分单独按合格克隆抽。 `test_paired_intervals_and_extra_forecast`、`test_sources_and_paired_walk_comparison`、`test_learning_curve`
+- **SCO-21** 以克隆为单位有放回地抽取同样多个，保留预测，重算分母、上限、得分和同轮差值。答卷、各类和不同训练量共用抽样，拆分单独按合格克隆抽。 `test_paired_intervals_and_extra_forecast`、`test_sources_and_paired_walk_comparison`、`test_learning_curve`
 - **SCO-22** 类别只剩一类、数值总变异不超过原值 1e-12 倍的轮次丢弃。 `test_single_class_resamples_are_discarded`、`test_tiny_resampled_variation`
 - **SCO-23** 点估计用原样本，2,000 轮中有效值的 2.5% 和 97.5% 分位数为 95% 区间，样本标准差为标准误。 `test_paired_intervals_and_extra_forecast`、`test_known_ceiling_and_coverage`、`test_numeric_signal_and_coverage`
 - **SCO-24** 类别和数值模拟各用 300 个克隆、每个克隆 2 至 5 支、100 个种子。上限均值距真值不超过 0.02，95% 区间的覆盖率在 88% 至 99% 之间。 `test_known_ceiling_and_coverage`、`test_numeric_signal_and_coverage`

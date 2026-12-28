@@ -87,8 +87,10 @@ splitfate [只用于细胞命运预测](decisions/scope.md)。它用姐妹细胞
 |---|---|---|
 | [Weinreb 等，Science 2020](https://www.science.org/doi/10.1126/science.aaw3381) | 设计了分孔培养实验，发现早期测到的基因表达没有反映全部命运偏向 | LARRY 三项研究的数据来自这里。原文已经比较过姐妹细胞和早期表达的预测能力，本项目把它放到带误差范围的统一尺子上 |
 | [Fleiss' κ](https://en.wikipedia.org/wiki/Fleiss%27_kappa) | 衡量多份分类结果扣除碰巧一致之后的一致程度 | 起点上限的计算沿用这一思路，加小样本修正，并支持分支数不同和比例形式的结局 |
-| [ICC](https://en.wikipedia.org/wiki/Intraclass_correlation) | 衡量同一克隆的数值有多接近，常用来表示重复测量的可靠程度 | 每个克隆分支数相同、每个分支只有一条记录时，数值题的起点上限与 ICC(1) 相同 |
+| [组内相关系数（ICC）](https://en.wikipedia.org/wiki/Intraclass_correlation) | 衡量同一克隆的数值有多接近，常用来表示重复测量的可靠程度 | 每个克隆分支数相同、每个分支只有一条记录时，数值题的起点上限与 ICC(1) 相同 |
 | [Brier 评分](https://en.wikipedia.org/wiki/Brier_score) | 给概率预测打分，技巧评分表示相对参照预测的改进 | 得分采用多类 Brier 技巧评分的思路，并修正小样本参照 |
+| [重复条件与评测上限](https://arxiv.org/abs/2612.35243) | 研究基因扰动预测，指出上限取决于重复实验共享了哪些条件 | `shared` 字段必填的依据 |
+| [Brain-Score](https://brain-score.readthedocs.io/en/latest/modules/benchmarks.html) | 脑科学模型的评测平台，每道题带有自己的上限 | “考题应当有自己的上限”的先例 |
 | [fatescore](https://arxiv.org/abs/2611.36326) | 在三套数据上比较 18 种方法相对随机游走的增益，48 次比较里没有一次明显胜出 | 随机游走作为必备基线的依据。splitfate 另外给出上限，并且建图时不使用带条码的晚期细胞 |
 | [FateMultiplicity](https://arxiv.org/abs/2610.11185) | 用姐妹细胞的预测准确率作为可达到的参照 | splitfate 用同一把尺子量得分和起点上限，并给出误差范围 |
 | [CellRank](https://cellrank.readthedocs.io/)、[CoSpar](https://cospar.readthedocs.io/) 和最优传输 | 从细胞状态推断命运概率 | 作为参赛方法接入 `methods/` |

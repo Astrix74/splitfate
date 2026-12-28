@@ -75,7 +75,7 @@ def _adjusted(
     """将评估克隆按分支名对齐。用比例作单位总量的计数，同时适用于带权结局。"""
     if len(branches) < 20:
         return None
-    # 有些题的分支名只在一克隆内使用。先排除凑不够五个克隆的名字，避免生成巨大的空表。
+    # 有些题的分支名只在一个克隆内使用。先排除凑不够五个克隆的名字，避免生成巨大的空表。
     counts = Counter(name for clone in names for name in clone)
     columns = {key: i for i, key in enumerate(sorted(k for k, n in counts.items() if n >= 5))}
     if len(columns) < 2:
