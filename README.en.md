@@ -33,7 +33,7 @@ Logistic regression (`logistic`) estimates the probability of each fate from ear
 
 ## Run from source
 
-splitfate runs from source for now. You’ll need git, [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.12 or newer.
+splitfate runs from source. You’ll need git, [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.12 or newer.
 
 ```sh
 git clone https://github.com/Astrix74/splitfate.git && cd splitfate
@@ -43,6 +43,8 @@ uv run splitfate run benches/quickstart/study.toml --lang en --no-learning-curve
 ```
 
 The [120 simulated clones](benches/quickstart/README.md) ship with the source. No experiment downloads are needed. Choose `--view terminal|web|both`. The default is `terminal`. The last two require `--out` and save `report.html` there. With interactive standard output the page opens in your browser. Otherwise the command prints its path. Press `P` to present.
+
+To call it from your own Python project, run `uv add git+https://github.com/Astrix74/splitfate`, then [submit a model](docs/guides/submit.md).
 
 ## Which methods predict fate in two mouse blood cell experiments?
 

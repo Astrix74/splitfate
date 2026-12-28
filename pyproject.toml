@@ -1,13 +1,13 @@
 # 用 uv 锁定开发和测试环境，构建时只打包 src 下的库。
 [build-system]
-requires = ["hatchling>=1.33.0", "hatch-fancy-pypi-readme>=25.1.0"]
+requires = ["hatchling>=1.33.0"]
 build-backend = "hatchling.build"
 
 [project]
 name = "splitfate"
 version = "0.1.0"
 description = "Use sister cell outcomes to estimate a ceiling for cell fate prediction and score methods against it."
-dynamic = ["readme"]
+readme = "README.en.md"
 keywords = ["cell fate", "lineage tracing", "single-cell", "benchmarking"]
 classifiers = [
     "Intended Audience :: Science/Research",
@@ -45,19 +45,6 @@ dev = [
     "pytest>=9.2",
     "ruff>=0.17.8",
 ]
-
-[tool.hatch.metadata.hooks.fancy-pypi-readme]
-content-type = "text/markdown"
-fragments = [{ path = "README.en.md" }]
-
-# PyPI 页面跟随发布标签。先让图片指向原始文件，再把其余相对链接指向 GitHub 文件页。
-[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
-pattern = '(!\[[^\]\n]*\]\()(?![a-zA-Z][\w+.-]*:|[/#])(?:\./)?'
-replacement = '\1https://raw.githubusercontent.com/Astrix74/splitfate/v$HFPR_VERSION/'
-
-[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
-pattern = '(\]\()(?![a-zA-Z][\w+.-]*:|[/#])(?:\./)?'
-replacement = '\1https://github.com/Astrix74/splitfate/blob/v$HFPR_VERSION/'
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/splitfate"]

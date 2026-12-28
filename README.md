@@ -33,7 +33,7 @@ splitfate [只用于细胞命运预测](docs/decisions/scope.md)。它比较许�
 
 ## 跑起来
 
-目前从源码运行。准备好 git、[uv](https://docs.astral.sh/uv/getting-started/installation/) 和 Python 3.12 或更新版本，依次执行：
+从源码运行。准备好 git、[uv](https://docs.astral.sh/uv/getting-started/installation/) 和 Python 3.12 或更新版本，依次执行：
 
 ```sh
 git clone https://github.com/Astrix74/splitfate.git && cd splitfate
@@ -43,6 +43,8 @@ uv run splitfate run benches/quickstart/study.toml --no-learning-curve --view bo
 ```
 
 这次运行用[随源码提供的 120 个模拟克隆](benches/quickstart/README.md)，无需下载真实数据。`check` 检查数据，`run` 打分。`--view terminal|web|both` 默认选终端。`web` 只看网页，`both` 两种都看，后两种需要 `--out`。上例保存 `out/clones/report.html`，交互终端会自动打开网页，重定向时只打印网页路径。按 `P` 可开始演示。
+
+要在自己的 Python 项目里调用，运行 `uv add git+https://github.com/Astrix74/splitfate`，再[接入模型](docs/guides/submit.md)。
 
 ## 两项小鼠血细胞实验中，哪些方法能预测命运？
 
