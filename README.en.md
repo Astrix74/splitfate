@@ -42,7 +42,7 @@ uv run splitfate check benches/quickstart/study.toml --lang en
 uv run splitfate run benches/quickstart/study.toml --lang en --no-learning-curve --html --out out/clones-en
 ```
 
-The [120 simulated clones](benches/quickstart/README.md) come with the source. You can check the data and score the models without downloading either experiment. Read the results in the terminal or open `out/clones-en/report-fate.html` offline. Study questions and labels keep their original language.
+The [120 simulated clones](benches/quickstart/README.md) come with the source. You can check the data and score the models without downloading either experiment. Scores appear in the terminal by default. With `--html`, the entire study is also saved to `out/clones-en/report.html` for offline reading. Press `P` to present, use the arrow keys or space to turn pages, press `F` to toggle full screen and `Esc` to return to your reading position. Study questions and labels keep their original language.
 
 ## What the three LARRY experiments tell us
 

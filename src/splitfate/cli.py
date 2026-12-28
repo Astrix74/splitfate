@@ -19,10 +19,10 @@ from .models import fold_numbers
 from .output import save, show
 from .overview import render_checks
 from .shares import grade
-from .starter import initialize
+from .starter import day_numbers, initialize
 from .study import run_study, warn_coordinates
 from .tables import InputError, load_bench, read_config, read_exams
-from .terminal import Page, pad
+from .terminal import Page, Progress, diagnostic, pad
 from .types import Bench, Check, Exam, Language, Result, Study, StudyResult, Table
 from .wording import points, time_label, warning
 
@@ -170,14 +170,12 @@ def _parser(zh: bool) -> _Parser:
                 sub.add_argument("--" + flag, help=chinese if zh else english)
             sub.add_argument(
                 "--start-days",
-                type=float,
                 nargs="+",
                 default=[],
                 help="早期观测日，需要特征" if zh else "Observation days (requires features)",
             )
             sub.add_argument(
                 "--fate-days",
-                type=float,
                 nargs="+",
                 default=[],
                 help="结局日" if zh else "Outcome days",
@@ -214,8 +212,8 @@ def _parser(zh: bool) -> _Parser:
             sub.add_argument(
                 "--question",
                 action="append",
-                metavar="题目短名" if zh else "KEY",
-                help="指定研究中的题目，可重复。交表或导出分组时只能选一道"
+                metavar="KEY",
+                help="按短名选题，可重复。交表或导出分组时只能选一道"
                 if zh
                 else "Select questions by key (repeatable). Select just one for submissions or splits",
             )
@@ -229,7 +227,9 @@ def _parser(zh: bool) -> _Parser:
             sub.add_argument(
                 "--html",
                 action="store_true",
-                help="另外生成网页成绩单" if zh else "Also write an offline HTML report",
+                help="另存整份离线成绩单 report.html"
+                if zh
+                else "Also save the offline report as report.html",
             )
             sub.add_argument(
                 "--no-walk",
@@ -250,7 +250,7 @@ def _parser(zh: bool) -> _Parser:
                     option,
                     action="append",
                     default=[],
-                    metavar="名称=文件.csv" if zh else "NAME=FILE.csv",
+                    metavar="NAME=FILE.csv",
                     help=purpose + ("，可多次使用" if zh else " (repeatable)"),
                 )
             sub.add_argument(
@@ -317,7 +317,8 @@ def _load(args: argparse.Namespace) -> Bench | Study:
 def _printable(value: object, stream: object) -> str:
     """输出编码不支持用户路径或错误原文时，转义无法显示的字符，保留可复核的文件名。"""
     encoding = getattr(stream, "encoding", None) or "utf-8"
-    return str(value).encode(encoding, "backslashreplace").decode(encoding)
+    text = str(value).encode(encoding, "backslashreplace").decode(encoding)
+    return diagnostic(text) if stream is sys.stderr else text
 
 
 def _example_ids(groups: tuple[str, ...], page: Page) -> str:
@@ -396,7 +397,11 @@ def _check(task: Bench | Study, lang: Language, zh: bool, *, initializing: bool 
                     page.add(warning("coordinate_leakage", zh))
     else:
         exams = _checked_exams(task)
-        print("检查通过，可以判卷。" if zh else "Checks passed. The bench is ready for scoring.")
+        page.add(
+            "检查通过，可以判卷。" if zh else "Checks passed. The bench is ready for scoring.",
+            style="32",
+        )
+        page.add()
         _counts(page, exams)
     if not initializing:
         page.add()
@@ -554,74 +559,95 @@ def _chaos_comparison(result: Result, zh: bool) -> list[str]:
     return rows
 
 
+def _display_folder(folder: Path) -> Path:
+    """优先从当前目录写起，其他位置只缩写主目录，避免在清单里逐层回退。"""
+    path = Path(os.path.abspath(folder))
+    if path.is_relative_to(Path.cwd()):
+        return path.relative_to(Path.cwd())
+    home = Path.home()
+    return Path("~") / path.relative_to(home) if path.is_relative_to(home) else path
+
+
 def _files(result: Result | StudyResult, folder: Path, html: bool, demo: bool, zh: bool) -> None:
     """只列出本次写出的文件，旧网页保留在原处并单独提示。"""
+    display = _display_folder(folder)
+    page = Page("zh" if zh else "en", shutil.get_terminal_size().columns, sys.stdout.isatty())
+
+    def listing(title: str, files: list[str]) -> None:
+        """标题和路径分开缩进，长目录在交互终端只列一次。"""
+        print()
+        print("  " + page.paint(title, "1"))
+        paths = [_printable(display / name, sys.stdout) for name in files]
+        if sys.stdout.isatty() and not all(page.fits(path, indent=2) for path in paths):
+            page.add(_printable(display, sys.stdout) + os.sep, indent=2)
+            for name in files:
+                page.add(_printable(name, sys.stdout), indent=4)
+            print("\n".join(page.lines))
+            page.lines.clear()
+        else:
+            for path in paths:
+                print("    " + path)
+
     if demo:
-        print("  演示数据和参考答卷" if zh else "  Demo data and reference predictions")
         config = "study.toml" if isinstance(result, StudyResult) else "bench.toml"
-        for name in [config, *(item.name for item in result.inputs)]:
-            print("  " + _printable(folder / name, sys.stdout))
+        listing(
+            "演示数据和参考答卷" if zh else "Demo data and reference predictions",
+            [config, *(item.name for item in result.inputs)],
+        )
     if isinstance(result, StudyResult):
-        keys = [q.key for q in result.questions if q.result is not None]
-        files = ["study.json", *(f"groups-{key}.csv" for key in keys)]
-        pages = [f"report-{key}.html" for key in keys]
+        files = ["study.json", *(f"groups-{q.key}.csv" for q in result.questions if q.result)]
     else:
         files = ["result.json", "groups.csv"]
-        pages = ["report.html"]
     if html:
-        files.extend(pages)
-    print("  结果文件" if zh else "  Results")
-    for filename in files:
-        print("  " + _printable(folder / filename, sys.stdout))
-    for page in pages:
-        if not html and (folder / page).is_file():
-            print(
-                f"  已有的 {page} 未更新，加 --html 可重新生成。"
-                if zh
-                else f"  {page} was not updated. Add --html to refresh it."
-            )
+        files.append("report.html")
+    listing("结果文件" if zh else "Results", files)
+    if not html and (folder / "report.html").is_file():
+        print(
+            "  已有的 report.html 未更新，加 --html 可重新生成。"
+            if zh
+            else "  report.html was not updated. Add --html to refresh it."
+        )
 
 
 def _score(args: argparse.Namespace, zh: bool) -> int:
     """判卷和演示共用一行进度。停止项未放行时只显示体检，不写成绩。"""
-    interactive = sys.stderr.isatty()
     demo = args.command == "demo"
-
-    def status(text: str) -> None:
-        """只在终端上覆盖原行，保留标准输出给可以直接保存的成绩单。"""
-        if interactive:
-            print("\r\x1b[2K" + _printable(text, sys.stderr), end="", file=sys.stderr, flush=True)
+    status = Progress(4 if demo else 3, zh)
 
     def progress(index: int, total: int) -> None:
         """把计算层传来的时间点序号翻译成读者选择的语言。"""
-        status(f"正在判卷，时间点 {index}/{total}" if zh else f"Scoring time point {index}/{total}")
+        status.update(
+            2, f"正在判卷，时间点 {index}/{total}" if zh else f"Scoring time point {index}/{total}"
+        )
 
     def question(index: int, total: int, name: str) -> None:
         """按所选题目重新编号，避免把题名里的换行和控制字符写入终端。"""
         title = Page(args.lang, shutil.get_terminal_size().columns, False).clean(name)
-        status(
+        status.update(
+            2,
             f"正在判卷，第 {index}/{total} 题  {title}"
             if zh
-            else f"Scoring question {index}/{total}  {title}"
+            else f"Scoring question {index}/{total}  {title}",
         )
 
     comparison = []
     result: Result | StudyResult
     try:
         if demo:
-            status(
+            status.update(
+                1,
                 "正在生成演示数据和参考答卷"
                 if zh
-                else "Preparing the demo and reference predictions"
+                else "Preparing the demo and reference predictions",
             )
             task, answers = _demo(args.out, args.example, args.lang)
         else:
-            status("正在读取试题和答卷" if zh else "Reading the task and submissions")
+            status.update(1, "正在读取试题和答卷" if zh else "Reading the task and submissions")
             task = _load(args)
             answers = _submissions("--predictions", args.predictions)
         curve = not demo and not args.no_learning_curve
         if isinstance(task, Study):
-            status("正在进行数据体检" if zh else "Checking the study data")
+            status.update(1, "正在进行数据体检" if zh else "Checking the study data")
             result = run_study(
                 task,
                 predictions=answers,
@@ -633,11 +659,12 @@ def _score(args: argparse.Namespace, zh: bool) -> int:
             if not result.questions:
                 result = replace(result, checks=_named_checks(task, result.checks))
             elif demo:
+                status.update(3, "正在计算对照结果" if zh else "Computing reference scores")
                 comparison = _clone_comparison(result, zh, answers)
         else:
             result = run(task, predictions=answers, learning_curve=curve, progress=progress)
             if demo:
-                status("正在计算对照结果" if zh else "Computing reference scores")
+                status.update(3, "正在计算对照结果" if zh else "Computing reference scores")
                 comparison = (
                     _world_comparison(result, zh, answers)
                     if args.example == "world"
@@ -645,10 +672,10 @@ def _score(args: argparse.Namespace, zh: bool) -> int:
                 )
         stopped = isinstance(result, StudyResult) and not result.questions
         if not stopped:
-            status("正在保存成绩" if zh else "Saving results")
+            status.update(status.total, "正在保存成绩" if zh else "Saving results")
             save(result, args.out, html=args.html, lang=args.lang)
     finally:
-        status("")
+        status.close()
 
     show(result, args.lang)
     if stopped:
@@ -673,8 +700,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 args.data,
                 columns={key: getattr(args, key) for key in ("clone", "day", "type", "branch")},
                 features=args.features,
-                start_days=args.start_days,
-                fate_days=args.fate_days,
+                start_days=day_numbers("--start-days", args.start_days),
+                fate_days=day_numbers("--fate-days", args.fate_days),
                 drop=args.drop,
                 out=args.out,
                 zh=zh,

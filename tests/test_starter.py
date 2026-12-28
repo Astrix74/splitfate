@@ -306,3 +306,18 @@ def test_day_precision_in_suggestion(tmp_path: Path, capsys: pytest.CaptureFixtu
     assert main(["init", str(path), "--start-days", "2.50123456", "--fate-days", "4", "6.0"]) == 2
     line = capsys.readouterr().out.splitlines()[-1]
     assert "--start-days 2.50123456 --fate-days 4 6 " in line
+
+
+@pytest.mark.parametrize("lang", ["zh", "en"])
+@pytest.mark.parametrize(
+    ("option", "label", "number"),
+    [("--start-days", "Day 2", "2"), ("--fate-days", "Day 4.5", "4.5")],
+)
+def test_day_arguments(
+    lang: str, option: str, label: str, number: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """日期列允许文字，命令行只收数字。报错要点明错在哪个值并给出可照抄的改法。"""
+    assert main(["init", "sample.h5ad", "--lang", lang, option, "1", label]) == 2
+    error = capsys.readouterr().err
+    assert ("数字" if lang == "zh" else "number") in error
+    assert label in error and f"{option} {number}" in error

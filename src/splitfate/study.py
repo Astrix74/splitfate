@@ -288,6 +288,7 @@ def _score(
         result,
         strata=_strata(study, question, exam, point),
         variants=_variants(bench, exam),
+        branch=question.branch,
     )
 
 
