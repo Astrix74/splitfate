@@ -11,6 +11,7 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 
+from benches import method_comparison
 from benches.celltag import run
 from splitfate import Cells, Question, Study, TimeResult, run_study
 
@@ -58,7 +59,7 @@ def study() -> Study:
 @pytest.fixture(scope="module")
 def original(study: Study) -> TimeResult:
     """同一份主问题留出预测供各对照共用。"""
-    return run.fate(run_study(study, learning_curve=False))
+    return method_comparison.point(run_study(study, learning_curve=False))
 
 
 def test_day_shift(study: Study) -> None:
@@ -140,7 +141,7 @@ def test_stop_preserves_summary(tmp_path: Path) -> None:
     with (
         patch.object(run, "load_study"),
         patch.object(run, "run_study") as grade,
-        patch.object(run, "show") as show,
+        patch.object(method_comparison, "show") as show,
         pytest.raises(SystemExit) as exc,
     ):
         grade.return_value.questions = ()
@@ -186,6 +187,33 @@ def test_reference() -> None:
         stratum = next(s for s in q["strata"] if s["column"] == column)
         assert (variant["groups"], stratum["groups"]) == minimum
         assert stratum["scores"].keys() == point["entries"].keys()
+
+
+def test_method_sample() -> None:
+    """另判三份命运表时只缩小游走图，评估克隆、起点上限和早期模型保持原样。"""
+    culture = report()
+    data = json.loads((FOLDER / "results/methods.json").read_bytes())
+    assert data["settings"]["seed"] == 0
+    assert data["study"]["cells"] == culture["study"]["cells"] - 47_813 + 9_000
+    assert data["inputs"][:2] == culture["inputs"]
+    (question,) = data["questions"]
+    assert question["key"] == "fate"
+    result = question["result"]
+    main = culture["questions"][0]["result"]
+    assert result["counts"]["graded"] == main["counts"]["graded"]
+    assert result["ceiling"] == main["ceiling"]
+    entries = result["entries"]
+    for method in ("logistic", "forest"):
+        assert entries[method]["score"] == main["entries"][method]["score"]
+    assert entries["walk"]["score"] != main["entries"]["walk"]["score"]
+    guide = (FOLDER / "README.md").read_text(encoding="utf-8")
+    for key in ("walk", "walk_fit"):
+        assert shown(entries[key]["score"]) in guide
+    for method in ("cellrank", "cospar", "transport"):
+        assert entries[method]["source"] == entries[method + "_fit"]["source"] == "fates"
+        assert data["versus_raw_walk"][method]["estimate"] == pytest.approx(
+            entries[method]["score"]["estimate"] - entries["walk"]["score"]["estimate"]
+        )
 
 
 @pytest.mark.parametrize("name", ["README.md", "README.en.md"])

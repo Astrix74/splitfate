@@ -1,12 +1,10 @@
-"""先体检，再判 CellTag-multi 的两道题和主问题的两项坐标对照。仓库只保留汇总。"""
+"""判 CellTag-multi 的两道题和两项坐标对照，也可单独比较主问题的逐细胞命运表。"""
 
 import argparse
-import json
 import os
 import sys
 from dataclasses import asdict, replace
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from time import perf_counter
 
 if __name__ == "__main__":
@@ -24,36 +22,13 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from benches.downloads import fingerprint
-from splitfate import (
-    Array,
-    Study,
-    StudyResult,
-    TimeResult,
-    load_study,
-    make_bench,
-    run_study,
-    save,
-    show,
-)
+from benches.method_comparison import compare, point, progress, summary, write_report
+from splitfate import Array, Study, TimeResult, load_study, make_bench, run_study
 from splitfate import run as grade
 
 # 仅用于两天是否混合的检查。正式游走的邻居数由 splitfate 决定。
 NEIGHBORS = 15
-
-
-def progress(index: int, total: int, name: str) -> None:
-    """体检通过后，在每道题开始时显示进度。"""
-    print(f"正在计算第 {index}/{total} 题，{name}", flush=True)
-
-
-def fate(result: StudyResult) -> TimeResult:
-    """取主问题的逐克隆留出预测。任一套坐标的体检要求停止时都保留上次汇总。"""
-    if not result.questions:
-        show(result)
-        raise SystemExit(3)
-    answer = next(q.result for q in result.questions if q.key == "fate")
-    assert answer is not None
-    return answer.timepoints[0]
+_FOLDER = Path(__file__).parent
 
 
 def paired(study: Study, first: TimeResult, second: TimeResult, method: str) -> dict[str, float]:
@@ -87,7 +62,7 @@ def paired(study: Study, first: TimeResult, second: TimeResult, method: str) -> 
 def rescore(study: Study, features: Array, *, walk: bool) -> TimeResult:
     """只替换特征，沿用原来的克隆分组、折数和种子。对照不重复计算学习曲线。"""
     changed = replace(study, cells=replace(study.cells, features=features), inputs=())
-    return fate(run_study(changed, questions=["fate"], walk=walk, learning_curve=False))
+    return point(run_study(changed, questions=["fate"], walk=walk, learning_curve=False))
 
 
 def early_models(study: Study, original: TimeResult, path: Path) -> dict[str, object]:
@@ -168,10 +143,8 @@ def run(folder: Path, destination: Path) -> None:
     """正式题和两个对照依次运行，全部成功后才写入不含逐克隆明细的汇总。"""
     study = load_study(folder / "culture/study.toml")
     result = run_study(study, progress=progress)
-    original = fate(result)
-    with TemporaryDirectory() as tmp:
-        save(result, tmp)
-        summary = json.loads((Path(tmp) / "study.json").read_bytes())
+    original = point(result)
+    report = summary(result)
     print("正在用仅由早期细胞建立的坐标复算早期模型", flush=True)
     start = perf_counter()
     early = early_models(study, original, folder / "culture/data/features_early.npz")
@@ -179,21 +152,21 @@ def run(folder: Path, destination: Path) -> None:
     start = perf_counter()
     walk = walk_diagnostic(study, original)
     print(f"游走诊断用时 {perf_counter() - start:.1f} 秒", flush=True)
-    summary["sensitivity"] = {"early_only": early, "day_shift": walk}
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(
-        json.dumps(summary, ensure_ascii=False, allow_nan=False, indent=2) + "\n", encoding="utf-8"
-    )
-    print(f"已保存 results/{destination.name}", flush=True)
+    report["sensitivity"] = {"early_only": early, "day_shift": walk}
+    write_report(report, destination)
 
 
 def main() -> None:
     """从工作目录中的谱系表和特征复算仓库内的汇总。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", required=True, type=Path, help="制表时指定的工作目录")
+    parser.add_argument("--fates", type=Path, help="指定逐细胞命运表目录时，只重算 methods.json")
     args = parser.parse_args()
     try:
-        run(args.data, Path(__file__).parent / "results/culture.json")
+        if args.fates is None:
+            run(args.data, _FOLDER / "results/culture.json")
+        else:
+            compare(args.data, args.fates, _FOLDER / "results/methods.json")
     except (OSError, ValueError, KeyError) as exc:
         parser.error(str(exc))
 

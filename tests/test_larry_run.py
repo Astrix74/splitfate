@@ -13,6 +13,8 @@ from urllib.parse import unquote, urlsplit
 import numpy as np
 import pytest
 
+from benches import method_comparison
+from benches.celltag import run as celltag
 from benches.larry import run
 from methods.common import read_study
 from splitfate import Cells, Question, Study, StudyResult, load_study, run_study, save
@@ -71,7 +73,7 @@ def test_summary(graded: tuple[Study, StudyResult], tmp_path: Path) -> None:
     assert result.questions[-1].conditions
     save(result, tmp_path)
     assert not (tmp_path / "groups-conditions.csv").exists()
-    text = json.dumps(run.summary(result), allow_nan=False)
+    text = json.dumps(method_comparison.summary(result), allow_nan=False)
     assert json.loads(text) == json.loads((tmp_path / "study.json").read_bytes())
     assert not any(item in text for item in ("forecasts", "branches", "clues", str(tmp_path)))
     assert all(name not in text for name in (*study.cells.cell, *study.cells.clone) if name)
@@ -91,8 +93,8 @@ def test_summary_uses_public_save(
         path = Path(folder) / "study.json"
         path.write_text(json.dumps({**json.loads(path.read_bytes()), "extra": True}))
 
-    monkeypatch.setattr(run, "save", save_extra)
-    assert run.summary(result)["extra"] is True
+    monkeypatch.setattr(method_comparison, "save", save_extra)
+    assert method_comparison.summary(result)["extra"] is True
     assert not folders[0].exists()
 
 
@@ -169,17 +171,19 @@ def test_check_stops_grading(
     assert path.read_text(encoding="utf-8") == "旧成绩"
 
 
+@pytest.mark.parametrize("bench", [run, celltag])
 def test_select_methods(
-    graded: tuple[Study, StudyResult], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    bench: Any, graded: tuple[Study, StudyResult], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """命运表缺一份时不覆盖旧结果，齐全时只给 fate 交三份表，临时输入路径不进成绩单。"""
     tables = tmp_path / "tables"
     tables.mkdir()
-    monkeypatch.setattr(run, "_FOLDER", tmp_path)
+    monkeypatch.setattr(bench, "_FOLDER", tmp_path)
+    selection = ["--study", "methods"] if bench is run else []
     monkeypatch.setattr(
         sys,
         "argv",
-        ["run.py", "--study", "methods", "--data", str(tmp_path), "--fates", str(tables)],
+        ["run.py", *selection, "--data", str(tmp_path), "--fates", str(tables)],
     )
     names = ("cellrank", "cospar", "transport")
     for name in names[:2]:
@@ -188,12 +192,12 @@ def test_select_methods(
     output.parent.mkdir()
     output.write_text("旧成绩", encoding="utf-8")
     with pytest.raises(SystemExit, match="2"):
-        run.main()
+        bench.main()
     assert output.read_text(encoding="utf-8") == "旧成绩"
 
     (tables / "transport.csv").touch()
     study, result = graded
-    monkeypatch.setattr(run, "_MAX_CELLS", 7)
+    monkeypatch.setattr(method_comparison, "_MAX_CELLS", 7)
 
     def load(path: Path) -> Study:
         """检查单项运行也从指定研究目录读取配置。"""
@@ -217,9 +221,9 @@ def test_select_methods(
         answer = replace(question.result, timepoints=(replace(point, groups=groups),))
         return replace(result, questions=(replace(question, result=answer),))
 
-    monkeypatch.setattr(run, "load_study", load)
-    monkeypatch.setattr(run, "run_study", score)
-    run.main()
+    monkeypatch.setattr(method_comparison, "load_study", load)
+    monkeypatch.setattr(method_comparison, "run_study", score)
+    bench.main()
     assert list(output.parent.iterdir()) == [output]
     report = json.loads(output.read_bytes())
     assert report["study"]["clones"] == 6
@@ -234,7 +238,7 @@ def test_same_sample_for_walk_and_methods() -> None:
     path = _ROOT / "benches/quickstart/study.toml"
     states, _, _, _ = read_study(path, "fate", 400)
     study = load_study(path)
-    sample = run.method_study(study, 400)
+    sample = method_comparison.method_study(study, 400)
     cells = sample.cells
     allowed = (cells.clone == "") | (cells.day == 2)
     order = np.lexsort((cells.cell[allowed], cells.day[allowed]))

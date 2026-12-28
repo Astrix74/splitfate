@@ -1047,6 +1047,7 @@ t=1.5 时，`forest` 有 72 分还没预测到。参考模型多拿到约 8 分�
 │   ├── quickstart/      随仓库提供的小研究
 │   ├── downloads.py     下载和核对原始文件指纹
 │   ├── expression.py    两个实验室共用的表达预处理与主成分
+│   ├── method_comparison.py  两套小鼠培养实验共用的抽样、判卷和汇总
 │   ├── larry/           小鼠血细胞的三个实验
 │   ├── celltag/         CellTag-multi 小鼠血细胞培养
 │   └── fatemap/         人类黑色素瘤细胞用药后的走向

@@ -109,9 +109,25 @@ uv run python benches/celltag/run.py --data "$work"
 
 [制表脚本](prepare.py)写出 `"$work/culture/study.toml"` 和 `"$work/culture/data/"` 下约 64 MiB 的谱系表和两套坐标。正式坐标保存在 `features.npz`，只用早期细胞建立的坐标保存在 `features_early.npz`。只做体检可运行 `uv run splitfate check "$work/culture/study.toml"`。两天的姐妹相似性和九个文库检查均通过。两题的条码撞车均显示“未检查”，因为没有独立批次。
 
-[判卷脚本](run.py)先体检，通过后才替换 [results/culture.json](results/culture.json)。汇总含制表产物的指纹、软件版本、训练设置、各份答卷和学习曲线，1 表示 100 分。两项对照只重跑主问题，不重复计算学习曲线。结果分别写入 `sensitivity.early_only` 和 `sensitivity.day_shift`。逐克隆明细随临时目录清除。核对汇总后可删除本次新建的工作目录。
+[判卷脚本](run.py)先体检，通过后才替换 [results/culture.json](results/culture.json)。汇总含制表产物的指纹、软件版本、训练设置、各份答卷和学习曲线，1 表示 100 分。两项对照只重跑主问题，不重复计算学习曲线。结果分别写入 `sensitivity.early_only` 和 `sensitivity.day_shift`。逐克隆明细随临时目录清除。若还要复算已发表的方法，请保留工作目录。
 
 在 Apple M1 Pro、Python 3.12.13 上复用已核验的原文件，按顺序运行。用 `/usr/bin/time -l` 测得制表用时 83 秒，最大常驻内存 5.87 GiB。两道正式题连同学习曲线和两项对照共用时 10 分 47 秒，最大常驻内存 0.55 GiB。其中早期坐标对照用时 72.5 秒，游走诊断用时 74.2 秒。加入对照前后，谱系表、正式坐标和汇总中原有的两道题逐字节一致。
+
+### 复算已发表的方法
+
+以下比较只判主问题 `fate`。依次运行三个独立脚本，使用各自的默认参数，抽样种子为 0。每种方法和随机游走都从 47,813 个可用细胞里取同一批 9,000 个，保留全部有克隆编号的早期细胞。带编号的晚期细胞只供体检和判卷。抽样及校准步骤见[方法说明](../../methods/README.md)。
+
+```sh
+study="$work/culture/study.toml"
+fates="$work/fates"
+uv run splitfate check "$study" --question fate
+uv run methods/run_cellrank.py "$study" --question fate --max-cells 9000 --out "$fates/cellrank.csv"
+uv run methods/run_cospar.py "$study" --question fate --max-cells 9000 --out "$fates/cospar.csv"
+uv run methods/transport.py "$study" --question fate --max-cells 9000 --out "$fates/transport.csv"
+uv run python benches/celltag/run.py --data "$work" --fates "$fates"
+```
+
+指定 `--fates` 时，[判卷脚本](run.py)只写 [results/methods.json](results/methods.json)。它保留校准前后的全部答卷，`versus_raw_walk` 给出各方法直接使用时相对未校准游走的配对分差。在这批样本上，随机游走直接使用得 -61.8 [-80.9, -47.3] 分，校准后得 22.6 [16.1, 28.2] 分。正文的坐标对照仍用全部可用细胞。核对汇总后可删除本次新建的工作目录。
 
 ## 数据来源与许可
 
