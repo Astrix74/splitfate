@@ -78,6 +78,16 @@ def _array(node: Any) -> Array:
     return values
 
 
+def _dense(node: Any) -> bool:
+    """只接受有特征列的二维实数数组，避免把整数以外的编码或复数强转成浮点。"""
+    return (
+        isinstance(node, h5py.Dataset)
+        and node.ndim == 2
+        and node.shape[1] > 0
+        and node.dtype.kind in "iuf"
+    )
+
+
 class Annotations:
     """在文件打开期间按需访问 obs 和 obsm。只列坐标名时不加载坐标矩阵。"""
 
@@ -167,16 +177,6 @@ class Annotations:
                 f"Supply {where}/{name} as a dense two-dimensional numeric array. Sparse matrices and data frames are unsupported.",
             )
         return np.asarray(node[:], dtype=float)
-
-
-def _dense(node: Any) -> bool:
-    """只接受有特征列的二维实数数组，避免把整数以外的编码或复数强转成浮点。"""
-    return (
-        isinstance(node, h5py.Dataset)
-        and node.ndim == 2
-        and node.shape[1] > 0
-        and node.dtype.kind in "iuf"
-    )
 
 
 @contextmanager

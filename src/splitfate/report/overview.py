@@ -2,10 +2,11 @@
 
 from collections.abc import Mapping, Sequence
 
-from ..scoring.rules import ZERO_TOLERANCE
-from ..types import Check, Language, QuestionResult, StudyResult, time_label
+from ..types import Check, Language, QuestionResult, ScoreRules, StudyResult, time_label
+from . import checks as labels
 from . import terminal, wording
-from .terminal import Page
+from .details import controls
+from .layout import Page, pad
 from .wording import points, span, text
 
 
@@ -16,18 +17,18 @@ def _checks(
     zh = page.zh
     page.add("数据体检" if zh else "Data checks", bold=True)
     if any(c.code == "similarity" for c in checks):
-        page.add(text(wording.SIMILARITY, zh))
+        page.add(text(labels.SIMILARITY, zh))
     for check in checks:
-        label = text(wording.CHECK_NAMES[check.code], zh)
-        state = text(wording.CHECK_STATES[check.status], zh)
+        label = text(labels.CHECK_NAMES[check.code], zh)
+        state = text(labels.CHECK_STATES[check.status], zh)
         if check.status == "stop" and check.code in accepted:
             state = "已放行" if zh else "Accepted"
         scope = page.clean(names.get(check.question, check.question) if check.question else "")
         if check.day is not None:
             day = time_label(check.day)
             scope = f"第 {day} 天" if zh else f"Day {day}"
-        detail = wording.check_detail(check.code, check.status, check.values, check.names, zh)
-        prefix = terminal.pad(label, 14 if zh else 20) + "  " + terminal.pad(state, 6 if zh else 8)
+        detail = labels.check_detail(check.code, check.status, check.values, check.names, zh)
+        prefix = pad(label, 14 if zh else 20) + "  " + pad(state, 6 if zh else 8)
         line = "  ".join(filter(None, [prefix, scope, page.clean(detail)]))
         style = {"pass": "32", "warn": "33", "stop": "31", "skip": "2"}[check.status]
         if check.question and not page.fits(line, indent=2):
@@ -36,9 +37,9 @@ def _checks(
         else:
             page.add(line.rstrip(), indent=2, style=style)
         if check.status == "stop":
-            page.add(wording.stop_advice(check.code, zh), indent=4)
+            page.add(labels.stop_advice(check.code, zh), indent=4)
     for code, reason in accepted.items():
-        label = text(wording.CHECK_NAMES[code], zh)
+        label = text(labels.CHECK_NAMES[code], zh)
         prefix = "放行理由" if zh else "Reason for acceptance"
         page.add(
             f"{prefix} · {label}  {page.clean(reason)}"
@@ -57,7 +58,29 @@ def render_checks(
     return "\n".join(page.lines)
 
 
-def _overview(page: Page, study: StudyResult) -> None:
+def _scale_notes(page: Page, numeric: set[bool], has_entries: bool) -> None:
+    """按研究包含的题型说明共同刻度，条件题没有总分。"""
+    zh = page.zh
+    if not numeric:
+        return
+    page.add()
+    page.add(wording.scale(numeric == {True}, zh))
+    if len(numeric) == 2:
+        page.add(
+            "数值题每次都猜平均值得 0 分。"
+            if zh
+            else "For numeric outcomes, guessing the mean averages 0."
+        )
+    page.add(text(wording.INTERVAL, zh), style="2")
+    if has_entries:
+        page.add(
+            "差距是上限减去得分。观测中缺失的线索，换模型也未必能补上。"
+            if zh
+            else "The gap is the ceiling minus the score. A better model may still lack key observations."
+        )
+
+
+def _overview(rules: ScoreRules, page: Page, study: StudyResult) -> None:
     """按出题顺序列全研究里的题。条件对之间的克隆可能重叠，不能相加当作总数。"""
     zh = page.zh
     rows = []
@@ -70,7 +93,8 @@ def _overview(page: Page, study: StudyResult) -> None:
             rows.append([title, "", link, "-", "-"])
             continue
         if any(
-            p.warnings or p.ceiling.estimate < -ZERO_TOLERANCE for p in question.result.timepoints
+            p.warnings or p.ceiling.estimate < -rules.zero_tolerance
+            for p in question.result.timepoints
         ):
             title = ("[提醒] " if zh else "[Note] ") + title
         point = question.result.timepoints[0]
@@ -100,23 +124,7 @@ def _overview(page: Page, study: StudyResult) -> None:
         rows = [row[:-2] for row in rows]
     page.add()
     page.table(headers, rows)
-    if not numeric:
-        return
-    page.add()
-    page.add(wording.scale(numeric == {True}, zh))
-    if len(numeric) == 2:
-        page.add(
-            "数值题每次都猜平均值得 0 分。"
-            if zh
-            else "For numeric outcomes, guessing the mean averages 0."
-        )
-    page.add(text(wording.INTERVAL, zh), style="2")
-    if has_entries:
-        page.add(
-            "差距是上限减去得分。观测中缺失的线索，换模型也未必能补上。"
-            if zh
-            else "The gap is the ceiling minus the score. A better model may still lack key observations."
-        )
+    _scale_notes(page, numeric, has_entries)
 
 
 def _conditions(page: Page, question: QuestionResult) -> None:
@@ -193,17 +201,17 @@ def _strata(page: Page, question: QuestionResult, names: dict[str, str], *, earl
         page.table(headers, rows)
 
 
-def _details(page: Page, question: QuestionResult) -> None:
+def _details(rules: ScoreRules, page: Page, question: QuestionResult) -> None:
     """在答卷、类型与涨幅后接上克隆分层，提醒读者筛法和打乱对照不改变判分。"""
     result = question.result
     if result is None:
         _conditions(page, question)
         return
     zh = page.zh
-    names = terminal.question(page, result, study=True)
+    names = terminal.question(rules, page, result, study=True)
     _strata(page, question, names, early=True)
     if names and any(
-        e.missed.estimate > ZERO_TOLERANCE
+        e.missed.estimate > rules.zero_tolerance
         for point in result.timepoints
         for e in point.entries.values()
     ):
@@ -226,11 +234,11 @@ def _details(page: Page, question: QuestionResult) -> None:
             else:
                 ceiling = wording.missing_ceiling(variant.groups, zh)
             page.add(f"{rule}  {count}" + ("，" if zh else ", ") + ceiling)
-    terminal.controls(page, result, study=True)
+    controls(page, result, study=True)
     _strata(page, question, names, early=False)
 
 
-def render(result: StudyResult, lang: Language, width: int, color: bool) -> str:
+def render(rules: ScoreRules, result: StudyResult, lang: Language, width: int, color: bool) -> str:
     """生成一整份研究成绩单。体检停止时到核对建议为止，不显示空成绩或文件提示。"""
     page = Page(lang, width, color)
     zh = page.zh
@@ -262,7 +270,7 @@ def render(result: StudyResult, lang: Language, width: int, color: bool) -> str:
     page.add()
     _checks(page, result.checks, result.accepted, {q.key: q.name for q in result.questions})
     if result.questions:
-        _overview(page, result)
+        _overview(rules, page, result)
         for i, question in enumerate(result.questions, 1):
             page.add()
             title = (
@@ -271,6 +279,6 @@ def render(result: StudyResult, lang: Language, width: int, color: bool) -> str:
                 else page.clean(question.name) + f"  ({page.clean(question.key)})"
             )
             page.add(f"{i} / {len(result.questions)}  {title}", bold=True)
-            _details(page, question)
+            _details(rules, page, question)
         terminal.footer(page, result)
     return "\n".join(page.lines)

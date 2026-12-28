@@ -32,7 +32,7 @@ def _exam(features: Array, branches: Array, rows: Array | None = None) -> Exam:
 
 
 def _score(exam: Exam, predictions: Array) -> float:
-    """按设计稿第 2.4 节独立计算得分，不依赖判卷模块。"""
+    """按 docs/specs/scoring.md 独立计算得分，不依赖判卷模块。"""
     y = np.array([p.mean(0) for p in exam.branches])[exam.graded]
     f = predictions[exam.graded]
     n = len(y)

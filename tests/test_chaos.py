@@ -7,14 +7,15 @@ from statistics import NormalDist
 import numpy as np
 import pytest
 
-from splitfate.data.tables import load_bench, read_exams
+from splitfate.data.config import load_bench
+from splitfate.data.tables import read_exams
 from splitfate.demos import chaos
 from splitfate.models.baselines import CLASSIFIERS, cross_fit, fold_numbers
 from splitfate.types import Array
 
 
 def _grade(branches: tuple[Array, ...], forecasts: Mapping[str, Array]) -> dict[str, float]:
-    """按设计稿第 2.4 节独立核对上限和得分。这里每组分支数相同，可以一起计算。"""
+    """按 docs/specs/scoring.md 独立核对上限和得分。这里每组分支数相同，可以一起计算。"""
     n = len(branches)
     p = np.stack(branches)
     b = p.shape[1]
@@ -117,7 +118,7 @@ def test_seed_and_independent_starts(tmp_path: Path, monkeypatch: pytest.MonkeyP
 
 
 def test_full_bench(tmp_path: Path) -> None:
-    """按默认规模从文件判卷，核对第 9.3 节的量级和第 11.4 节的全部混沌演示阈值。"""
+    """按默认规模从文件判卷，核对 docs/specs/demos.md 的混沌演示量级和阈值。"""
     config = chaos.write_bench(tmp_path, 0)
     assert config == tmp_path / "bench.toml"
     bench = load_bench(config)
@@ -126,7 +127,7 @@ def test_full_bench(tmp_path: Path) -> None:
     copies = chaos.many_copies(0)
     assert list(copies) == [exam.time for exam in exams] == [1.5 * i for i in range(11)]
 
-    # 依次为参考答卷得分、两份上限和 24 份上限。独立模拟与设计稿中的样本会有抽样波动。
+    # 依次为参考答卷得分、两份上限和 24 份上限。独立模拟与 docs/specs/demos.md 中的样本会有抽样波动。
     expected = {
         0.0: (0.88, 1.00, 0.99),
         1.5: (0.30, 0.97, 0.95),

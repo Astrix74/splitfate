@@ -15,7 +15,7 @@ import pytest
 
 from methods.common import read_study
 from splitfate import load_study, run_study, save
-from splitfate.cli import main
+from splitfate.cli.main import main
 
 _DATA = Path(__file__).parent / "data"
 _QUICK = Path(__file__).parents[1] / "benches" / "quickstart"

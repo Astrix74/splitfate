@@ -9,6 +9,7 @@ from unicodedata import category, east_asian_width
 import pytest
 
 from splitfate.report.overview import render, render_checks
+from splitfate.scoring.rules import RULES
 from splitfate.types import Check, ConditionPair, Language, Variant
 from tests.data.samples import large_study_result, study_result
 
@@ -30,8 +31,8 @@ def test_large_study_width(
     study = large_study_result()
     monkeypatch.delenv("NO_COLOR", raising=False)
     monkeypatch.setattr(sys, "stdout", SimpleNamespace(encoding=encoding))
-    page = render(study, lang, width, False)
-    color = render(study, lang, width, True)
+    page = render(RULES, study, lang, width, False)
+    color = render(RULES, study, lang, width, True)
     assert "\x1b[" in color and _STYLE.sub("", color) == page
     assert page.isascii() == (encoding == "ascii")
     assert all(_width(line) <= width and line == line.rstrip() for line in page.splitlines())
@@ -46,13 +47,13 @@ def test_large_study_width(
         assert "类型-01" in rows[9] and "walk_fit" in rows[9]
         assert len({_width(line) for line in rows}) == 1
     monkeypatch.setenv("NO_COLOR", "1")
-    assert render(study, lang, width, True) == page
+    assert render(RULES, study, lang, width, True) == page
 
 
 def test_order_and_values() -> None:
     """读表从总数和主上限到答卷、分层与对照。各自的上限不能混用，拆分后行列仍要对应。"""
     study = study_result()
-    page = render(study, "zh", 80, False)
+    page = render(RULES, study, "zh", 80, False)
     order = [
         "数据体检",
         "题目",
@@ -103,7 +104,7 @@ def test_condition_overview_and_headers(lang: Language) -> None:
         for d in (4, 6)
     )
     checks = tuple(replace(study.checks[-1], question=q.key) for q in questions)
-    page = render(replace(study, questions=questions, checks=checks), lang, 80, False)
+    page = render(RULES, replace(study, questions=questions, checks=checks), lang, 80, False)
     summary = page.split("1 / 2")[0]
     for q in questions:
         assert summary.count(q.name) == 2 and q.key not in summary
@@ -126,7 +127,9 @@ def test_long_check_name_and_missing_ceilings() -> None:
     point = fate.result.timepoints[0]
     point = replace(point, by_class=point.by_class[:1], rare_classes=point.classes[1:])
     fate = replace(fate, result=replace(fate.result, timepoints=(point,)))
-    page = render(replace(study, questions=(fate,), checks=study.checks[:-1]), "zh", 80, False)
+    page = render(
+        RULES, replace(study, questions=(fate,), checks=study.checks[:-1]), "zh", 80, False
+    )
     checks = page.split("题目")[0]
     assert fate.name in "".join(checks.split()) and "fate" not in checks
     assert "每个分支至少 2 个细胞" in page and "19 组，不足 20 组，未计算" in page
@@ -139,7 +142,7 @@ def test_condition_labels_stay_distinct_in_ascii(monkeypatch: pytest.MonkeyPatch
     """纯英文终端不能直接显示中文条件名，列头和行名须共用能区分两种条件的序号。"""
     study = study_result()
     monkeypatch.setattr(sys, "stdout", SimpleNamespace(encoding="ascii"))
-    page = render(replace(study, questions=study.questions[1:]), "en", 80, False)
+    page = render(RULES, replace(study, questions=study.questions[1:]), "en", 80, False)
     assert page.isascii() and re.search(r"Condition +#1 +#2", page)
     assert re.search(r"#1 +40.1 +40.6", page) and re.search(r"#2 +40.6 +- 11", page)
 
@@ -153,7 +156,7 @@ def test_check_stop_and_acceptance() -> None:
     )
     study = replace(study_result(), checks=checks, questions=())
     for lang in ("zh", "en"):
-        page = render(study, lang, 80, False)
+        page = render(RULES, study, lang, 80, False)
         summary = render_checks(checks, {}, lang, 80, False)
         assert page.endswith(summary) and "study.json" not in page
         assert "50.1%" in page and "49.00%" in page and "37.0%" in page
@@ -195,7 +198,7 @@ def test_only_ceiling_and_rare_classes() -> None:
         point, entries={}, by_class=(), rare_classes=point.classes, adjusted=None, shuffled=None
     )
     fate = replace(fate, result=replace(result, timepoints=(point,)), strata=(), variants=())
-    page = render(replace(study, questions=(fate,)), "zh", 80, False)
+    page = render(RULES, replace(study, questions=(fate,)), "zh", 80, False)
     assert "起点上限" in page and "不足 20 组的类型" in page and page.count("粒细胞") == 1
     for absent in (
         "最高得分",

@@ -13,6 +13,7 @@ import pytest
 from splitfate import save
 from splitfate.report import overview, terminal, wording
 from splitfate.report.html import render
+from splitfate.scoring.rules import RULES
 from splitfate.types import Check, InputFile, Interval, Language
 from tests.data.samples import multi_result, single_result, study_result
 
@@ -41,7 +42,7 @@ def test_excessive_collisions(lang: Language, tmp_path: Path) -> None:
     save(study, tmp_path, html=True, lang=lang)
     assert '"phi": 1.75' in (tmp_path / "study.json").read_text()
     for page in (
-        overview.render(study, lang, 160, False),
+        overview.render(RULES, study, lang, 160, False),
         (tmp_path / "report.html").read_text(),
     ):
         assert "175.0%" not in page and "batch" in page
@@ -73,8 +74,8 @@ def test_sparse_class_warning(lang: Language) -> None:
         changed = replace(result, timepoints=(point,))
         phrase = "误差范围可能过窄" if lang == "zh" else "intervals may be too narrow"
         for page, name in [
-            (terminal.render(changed, lang, 140, False), "A<B"),
-            (render(changed, lang), "A&lt;B"),
+            (terminal.render(RULES, changed, lang, 140, False), "A<B"),
+            (render(RULES, changed, lang), "A&lt;B"),
         ]:
             assert (phrase in page) == warn
             assert page.count(name) == 1 + int(warn)
@@ -84,7 +85,7 @@ def test_sparse_class_warning(lang: Language) -> None:
 def test_single_report_in_reading_order() -> None:
     """首句说出最高分答卷，条形图仍按交卷顺序列全，基准不能跟着最高分变。"""
     result = single_result()
-    page = render(result, "zh")
+    page = render(RULES, result, "zh")
     assert page.index(result.bench.question) < page.index("「跟着试抽猜」得分最高")
     assert (
         page.index("起点上限")
@@ -133,7 +134,7 @@ def test_single_report_in_reading_order() -> None:
 def test_study_overview_and_reading_order() -> None:
     """多题总览复用阅读页的链接，单题从问题开始。英文阅读也先看得分，再看上限与分支。"""
     study = study_result()
-    page = render(study, "en")
+    page = render(RULES, study, "en")
     assert page.count('<section data-slide="overview"') == 1
     assert page.index('<section data-slide="overview"') < page.index('data-slide="question"')
     assert (
@@ -142,14 +143,14 @@ def test_study_overview_and_reading_order() -> None:
         < page.index("Two outcomes from the same start")
     )
     assert 'id="overview"' in page and "<kbd>O</kbd>" in page
-    one = render(replace(study, questions=study.questions[:1]), "en")
+    one = render(RULES, replace(study, questions=study.questions[:1]), "en")
     assert '<section data-slide="overview"' not in one and 'id="overview"' not in one
 
 
 @pytest.mark.parametrize("lang", ["zh", "en"])
 def test_multiple_times_and_save(tmp_path: Path, lang: Language) -> None:
     """两个时刻先给曲线，异常时刻保留负数和排查提示。直接渲染与重新计算后保存必须相同。"""
-    page = render(multi_result(), lang)
+    page = render(RULES, multi_result(), lang)
     save(multi_result(), tmp_path, html=True, lang=lang)
     assert (tmp_path / "report.html").read_bytes() == page.encode()
     assert f'<html lang="{lang}">' in page and "40.6 → -39.5" in page
@@ -177,7 +178,7 @@ def test_time_headings_with_ignored_groups() -> None:
     result = multi_result()
     first, last = result.timepoints
     first = replace(first, counts=replace(first.counts, ignored_predictions={"skipped": 3}))
-    page = render(replace(result, timepoints=(first, last)), "zh")
+    page = render(RULES, replace(result, timepoints=(first, last)), "zh")
     assert "忽略的预测组 · skipped" in page and "<h3>各类组数 · 时刻 1.5</h3>" in page
 
 
@@ -191,7 +192,7 @@ def test_endpoint_estimates_and_group_ids(lang: Language) -> None:
         if changed:
             groups[0] = replace(groups[0], group="other")
         times = (first, replace(last, groups=tuple(groups)))
-        page = render(replace(result, timepoints=times), lang)
+        page = render(RULES, replace(result, timepoints=times), lang)
         lead = page.split('<p class="lead">')[1].split("</p>")[0]
         if lang == "zh":
             assert lead.startswith("时刻 0 的起点上限估计为 40.6 分，时刻 1.5 为 -39.5 分。")
@@ -207,7 +208,7 @@ def test_eleven_times_and_no_learning() -> None:
     p = result.timepoints[0]
     entries = {name: replace(e, learning_curve=None) for name, e in p.entries.items()}
     times = tuple(replace(p, time=i * 1.5, entries=entries) for i in range(11))
-    page = render(replace(result, timepoints=times), "en")
+    page = render(RULES, replace(result, timepoints=times), "en")
     assert page.count('<details class="time">') == 11
     assert page.count("<polyline ") == 4 and page.count("<article>") == 33
     assert "Time 0 → Time 15" in page and "Time 13.5" in page
@@ -227,7 +228,7 @@ def test_no_submissions_or_breakdown() -> None:
         all_pairs_ceiling=Interval(0.555, 0.3, 0.7, 0.1),
         warnings=("weighted", "branch_order_unchecked"),
     )
-    page = render(replace(result, timepoints=(p,)), "zh")
+    page = render(RULES, replace(result, timepoints=(p,)), "zh")
     assert "没有答卷" in page and "全部成对组 (82)" in page and "55.5" in page and "40.6" in page
     assert "权重" in page and "没有检查各分支" in page
     assert "分支内混合" not in page and "<article>" not in page and "每种类型" in page
@@ -252,12 +253,12 @@ def test_conclusion_and_gain_use_different_rules() -> None:
         undecided_parts=None,
     )
     result = replace(result, timepoints=(p,))
-    page = render(result, "zh")
+    page = render(RULES, result, "zh")
     assert "没有证据表明起点能决定结局" in page and "提交的模型" in page
     assert "这次没有测出涨幅" in page and "增加训练数据仍在提高得分" not in page
     assert "各分支的条件可能不同" in page and "无法拆分" in page and "评估组不足" in page
     assert "时刻 0.5" in page and "换模型或加数据也未必补得上" in page
-    english = render(result, "en")
+    english = render(RULES, result, "en")
     assert "no clear evidence" in english and "Conditions may differ" in english
 
 
@@ -271,7 +272,7 @@ def test_clues_are_ranked_per_entry() -> None:
         clues["forest"] = float(group.group == "bag59")
         clues["logistic"] = float(group.group == "bag60")
         groups.append(replace(group, clues=clues))
-    page = render(replace(result, timepoints=(replace(p, groups=tuple(groups)),)), "zh")
+    page = render(RULES, replace(result, timepoints=(replace(p, groups=tuple(groups)),)), "zh")
     ids = re.findall(r'<th scope="row">(bag\d+)', page)
     first = [f"bag{i:02}" for i in range(1, 11)]
     assert ids == ["bag60", *first[:9], "bag59", *first[:9], *first]
@@ -317,7 +318,7 @@ def test_all_input_surfaces_are_plain_text() -> None:
         software={"version" + payload: payload},
         timepoints=tuple(times),
     )
-    page = render(result, "zh")
+    page = render(RULES, result, "zh")
     _OfflinePage().feed(page)
     assert "default-src 'none'" in page and "@import" not in page and "url(" not in page
     assert payload not in page
@@ -347,7 +348,7 @@ def test_study_sections(lang: Language) -> None:
     """网页展示本题的体检、赛道、配对比较、分层及参考上限，不混入其他题的撞车结果。"""
     study = study_result()
     fate = study.questions[0]
-    page = render(replace(study, questions=(fate,)), lang)
+    page = render(RULES, replace(study, questions=(fate,)), lang)
     _OfflinePage().feed(page)
     assert "2.0%" in page and "假姐妹约占 3.0%" not in page and "pairs  3.0%" not in page
     assert "40.1 <small>[19.7, 59.6]" in page and "0.50%" in page
@@ -401,7 +402,7 @@ def test_shared_conclusion_and_tied_scores(lang: Language) -> None:
     baseline = point.entries["logistic"]
     entries = {"logistic": baseline, "forest": baseline}
     point = replace(point, entries=entries, by_class=point.by_class[:1], rare_classes=("red",))
-    page = render(replace(result, timepoints=(point,)), lang)
+    page = render(RULES, replace(result, timepoints=(point,)), lang)
     zh = lang == "zh"
     common = wording.conclusion(baseline.conclusion, zh)
     assert page.count(common) == 1 and common in page.split("<article>")[0]
@@ -413,7 +414,7 @@ def test_shared_conclusion_and_tied_scores(lang: Language) -> None:
 
 def test_conclusions_within_each_time() -> None:
     """首个时刻逐份解释不同结论，第二个时刻才把共同结论放到该时刻的开头。"""
-    first, last = render(multi_result(), "zh").split('<details class="time">')[1:]
+    first, last = render(RULES, multi_result(), "zh").split('<details class="time">')[1:]
     assert all("<p>" in article for article in re.findall("<article>(.*?)</article>", first))
     assert "全部答卷" not in first
     assert "全部答卷" in last.split("<article>")[0]
@@ -435,7 +436,7 @@ def test_study_inputs_escaped() -> None:
         timepoints=(replace(point, by_class=(item,), rare_classes=("rare" + payload,)),),
     )
     page = render(
-        replace(study, questions=(replace(question, result=result, strata=(layer,)),)), "zh"
+        RULES, replace(study, questions=(replace(question, result=result, strata=(layer,)),)), "zh"
     )
     assert payload not in page
     for label in ["library", "reason", "col", "value", "type", "rare"]:
@@ -446,7 +447,7 @@ def test_study_inputs_escaped() -> None:
 def test_trusted_script_digest() -> None:
     """只放行随包的那一段脚本。数据、题数和语言都不能影响它的内容。"""
     scripts = set()
-    for page in (render(single_result(), "zh"), render(study_result(), "en")):
+    for page in (render(RULES, single_result(), "zh"), render(RULES, study_result(), "en")):
         _OfflinePage().feed(page)
         (script,) = re.findall(r"<script>(.*?)</script>", page, re.DOTALL)
         scripts.add(script)

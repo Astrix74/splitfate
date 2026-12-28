@@ -6,15 +6,9 @@ from itertools import combinations, permutations, product
 import numpy as np
 import pytest
 
-from splitfate.scoring.shares import (
-    agreement,
-    branch_order_p,
-    by_class,
-    grade,
-    shuffled,
-    split_shares,
-    split_undecided,
-)
+from splitfate.scoring.breakdown import by_class, split_undecided
+from splitfate.scoring.controls import agreement, branch_order_p, shuffled
+from splitfate.scoring.shares import grade, split_shares
 from splitfate.types import Array, Interval, UndecidedParts
 from tests.data.samples import example_exam, single_result
 

@@ -1,12 +1,16 @@
 """公开读入谱系研究、创建试题、提交答卷、读取成绩和单独计算分数的 Python 接口。"""
 
-from .data.cells import cells_from_anndata, load_study, make_bench
-from .data.tables import load_bench
+from pathlib import Path
+
+from .data.bench import make_bench
+from .data.cells import cells_from_anndata, load_study
+from .data.config import load_bench
 from .demos.clones import write_study as write_clone_study
 from .errors import InputError
 from .grading.analysis import run
 from .grading.study import run_study
-from .report.output import save, show
+from .report import output
+from .scoring.rules import RULES
 from .scoring.shares import split_shares
 from .types import (
     Array,
@@ -14,6 +18,7 @@ from .types import (
     Cells,
     Entry,
     Interval,
+    Language,
     Model,
     ModelFactory,
     Question,
@@ -52,3 +57,15 @@ __all__ = [
     "split_shares",
     "write_clone_study",
 ]
+
+
+def show(result: Result | StudyResult, lang: Language = "zh") -> None:
+    """按判卷时的规则在当前终端展示成绩。"""
+    output.show(RULES, result, lang)
+
+
+def save(
+    result: Result | StudyResult, folder: str | Path, html: bool = False, lang: Language = "zh"
+) -> None:
+    """保存成绩和逐组明细，用同一套规则生成可选的网页。"""
+    output.save(RULES, result, folder, html, lang)

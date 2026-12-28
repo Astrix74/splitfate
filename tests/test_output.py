@@ -9,6 +9,7 @@ from unittest.mock import Mock
 import pytest
 
 from splitfate import save, show
+from splitfate.scoring.rules import RULES
 from tests.data.samples import large_study_result, multi_result, single_result, study_result
 
 
@@ -19,7 +20,7 @@ def test_show(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str
     monkeypatch.setenv("COLUMNS", "76")
     result = single_result()
     show(result)
-    render.assert_called_once_with(result, "zh", 76, False)
+    render.assert_called_once_with(RULES, result, "zh", 76, False)
     assert capsys.readouterr().out == "试抽成绩\n"
 
 
@@ -36,10 +37,10 @@ def test_save(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, multiple: bool) -
     summary = (folder / "result.json").read_bytes()
     details = (folder / "groups.csv").read_bytes()
     save(result, folder, html=True)
-    render.assert_called_once_with(result, "zh")
+    render.assert_called_once_with(RULES, result, "zh")
     assert (folder / "report.html").read_text(encoding="utf-8") == render.return_value
     save(result, str(folder), html=True, lang="en")
-    render.assert_called_with(result, "en")
+    render.assert_called_with(RULES, result, "en")
     assert summary == (folder / "result.json").read_bytes()
     assert details == (folder / "groups.csv").read_bytes()
     data = json.loads(summary)

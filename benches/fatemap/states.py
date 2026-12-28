@@ -63,7 +63,7 @@ def cluster(features: Array, reference: Array, values: Array, genes: Array, k: i
 
 
 def classify(matrix: csc_array, genes: Array, samples: Array, reference: Array) -> States:
-    """按第 9.4 节选基因、截断并拟合主成分。投影是线性的，减各基因均值可在投影后等价完成。"""
+    """用无条码参考细胞选基因、截断并拟合主成分。投影是线性的，减各基因均值可在投影后等价完成。"""
     if reference.sum() < expression.COMPONENTS:
         raise ValueError("无条码细胞不足以拟合主成分。")
     mean, variance = mean_variance_axis(matrix[reference], axis=0)

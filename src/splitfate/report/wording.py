@@ -1,10 +1,9 @@
-"""统一结论与补充说明的判零尺度和双语原文，不包含标记或布局。"""
+"""按计分规则选择中英文判词和提示，供终端和网页共用。"""
 
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Literal
 
-from ..scoring.rules import ZERO_TOLERANCE, sparse_outcomes
-from ..types import time_label
+from ..types import ScoreRules, time_label
 
 # 判卷时已经按优先级选好结论。这里仅把同一结论写给两种语言的读者。
 _CONCLUSIONS: dict[str, tuple[str, str]] = {
@@ -202,14 +201,14 @@ def warning(code: str, zh: bool) -> str:
 
 
 def warning_sections(
-    codes: Iterable[str], ceiling: float, zh: bool, *, has_entries: bool
+    rules: ScoreRules, codes: Iterable[str], ceiling: float, zh: bool, *, has_entries: bool
 ) -> dict[WarningTarget, list[str]]:
     """把原文分到上限和得分两处。负上限的解释来自估计值，不是结果文件中的提醒代码。"""
     sections: dict[WarningTarget, list[str]] = {"scores": [], "ceiling": []}
     for code in codes:
         target = _WARNINGS[code][0] if has_entries else "ceiling"
         sections[target].append(warning(code, zh))
-    if ceiling < -ZERO_TOLERANCE:
+    if ceiling < -rules.zero_tolerance:
         sections["ceiling"].append(text(NEGATIVE, zh))
     return sections
 
@@ -233,14 +232,14 @@ def time_scope(times: Sequence[str], indices: list[int], zh: bool) -> str:
 
 
 def timed_warnings(
-    moments: Iterable[tuple[float | None, Iterable[str], float]], zh: bool
+    rules: ScoreRules, moments: Iterable[tuple[float | None, Iterable[str], float]], zh: bool
 ) -> list[str]:
     """曲线和时间表同时列出两类数字，逐条合并相同提醒并标明实际出现的时刻。"""
     labels = []
     grouped: dict[str, list[int]] = {}
     for i, (value, codes, ceiling) in enumerate(moments):
         labels.append("" if value is None else time_label(value))
-        sections = warning_sections(codes, ceiling, zh, has_entries=True)
+        sections = warning_sections(rules, codes, ceiling, zh, has_entries=True)
         for messages in sections.values():
             for message in messages:
                 grouped.setdefault(message, []).append(i)
@@ -265,26 +264,11 @@ def gain_note(improved: bool, zh: bool) -> str:
     )
 
 
-CHECK_NAMES = {
-    "similarity": ("姐妹细胞更相像", "Sister similarity"),
-    "libraries": ("个别文库", "Individual libraries"),
-    "collisions": ("条码撞车", "Barcode collisions"),
-}
-CHECK_STATES = {
-    "pass": ("通过", "Pass"),
-    "warn": ("提醒", "Warning"),
-    "stop": ("停止", "Stop"),
-    "skip": ("未检查", "Skipped"),
-}
 VARIANTS = {
     "min2": ("每个分支至少 2 个细胞", "At least 2 cells per branch"),
     "min5": ("每个分支至少 5 个细胞", "At least 5 cells per branch"),
     "split_batch": ("同名按批次拆分", "Separate matching names across batches"),
 }
-SIMILARITY = (
-    "同一克隆的姐妹与随机配对相比，若亲缘没有影响，姐妹更像的概率是 50%。",
-    "Chance that sisters are more alike than a random pair (50% if unrelated).",
-)
 WALK = (
     "walk 沿相似细胞随机游走，walk_fit 用训练组校准它给出的概率。",
     "walk follows similar cells at random. walk_fit calibrates its probabilities on training groups.",
@@ -306,9 +290,11 @@ STRATA = (
 UNEXPLAINED = ("其余差距未能归因。", "The rest of the gap remains unexplained.")
 
 
-def class_warning(counts: Iterable[tuple[str, int]], total: int, zh: bool) -> str:
+def class_warning(
+    rules: ScoreRules, counts: Iterable[tuple[str, int]], total: int, zh: bool
+) -> str:
     """只列出逐类表中已有估计且样本占比偏低的类型。未达 20 组的类型另列。"""
-    names = [name for name, groups in counts if sparse_outcomes(groups, total)]
+    names = [name for name, groups in counts if rules.sparse_outcomes(groups, total)]
     if not names:
         return ""
     if zh:
@@ -338,82 +324,6 @@ def missing_ceiling(groups: int, zh: bool) -> str:
     if groups < 20:
         return "不足 20 组，未计算" if zh else "not calculated (fewer than 20 groups)"
     return "结局没有差异，未计算" if zh else "not calculated (identical outcomes)"
-
-
-def check_detail(
-    code: str, status: str, values: Mapping[str, float], names: tuple[str, ...], zh: bool
-) -> str:
-    """按体检提供的证据解释结果。未检查时列出缺失条件，避免把缺失当作零。"""
-    if code == "similarity":
-        pairs = values.get("pairs")
-        if status == "skip":
-            if pairs is not None and pairs < 100:
-                return (
-                    f"只有 {pairs:,g} 对姐妹，少于 100 对"
-                    if zh
-                    else f"{pairs:,g} sister pairs, fewer than 100"
-                )
-            if "same_type" in values:
-                fraction = f"{values['same_type']:.1%}"
-                return (
-                    f"随机配对已有 {fraction} 同类型"
-                    if zh
-                    else f"{fraction} of random pairs share a type"
-                )
-            return "可比的姐妹对不足" if zh else "Too few comparable pairs"
-        items = []
-        if "probability" in values:
-            items.append(f"{values['probability']:.1%}")
-        if pairs is not None:
-            items.append(f"{pairs:,g} 对姐妹" if zh else f"{pairs:,g} sister pairs")
-        if status == "stop" and "p" in values:
-            p = f"{values['p']:.2%}"
-            items.append(
-                f"打乱后追平或超过原值的机会 {p}"
-                if zh
-                else f"Chance of matching or beating this after shuffling {p}"
-            )
-        return ("，" if zh else ", ").join(items)
-    if code == "libraries":
-        if status == "skip":
-            return (
-                "没有可检查的文库，需至少 40 对姐妹"
-                if zh
-                else "No eligible library with at least 40 sister pairs"
-            )
-        if names:
-            return ("姐妹更相像的概率低于 55%  " if zh else "Below 55%  ") + ", ".join(names)
-        if "checked" in values:
-            count = f"{values['checked']:,g}"
-            return f"已查 {count} 个文库" if zh else f"Libraries checked  {count}"
-        return ""
-    if "phi" in values:
-        if values["phi"] > 1:
-            return (
-                "估计超过 100%，同名克隆大多来自不同祖先"
-                if zh
-                else "The estimate exceeds 100%. Most clones with matching names come from different ancestors."
-            )
-        phi = f"{values['phi']:.1%}"
-        return f"不同祖先的假姐妹约占 {phi}" if zh else f"Estimated false sister pairs  {phi}"
-    if "rate" in values:
-        return "分支之间没有同名克隆" if zh else "No matching clone names across branches"
-    return "没有两个独立批次可比" if zh else "No two independent batches to compare"
-
-
-def stop_advice(code: str, zh: bool) -> str:
-    """分别说明相似性和撞车异常的可能原因，以及回到原表核对的办法。"""
-    if code == "similarity":
-        return (
-            "姐妹细胞没有明显更相像。克隆编号可能与细胞错行，请按细胞编号逐一核对原始条码和谱系表。"
-            if zh
-            else "Sisters were not clearly more alike. Clone labels may be out of alignment. Match the original barcodes to the lineage table by cell ID."
-        )
-    return (
-        "假姐妹过多会压低上限。不同祖先可能共用条码，也可能串样或填错了 batch。请核对原始条码，确认各批次确实独立加了条码。"
-        if zh
-        else "False pairs can lower the ceiling. Ancestors may share barcodes, samples may be mixed, or batch may be wrong. Check the original barcodes and confirm batches were barcoded independently."
-    )
 
 
 def track_titles(sources: Mapping[str, str], zh: bool, study: bool) -> dict[str, str]:

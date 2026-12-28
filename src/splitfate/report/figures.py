@@ -1,6 +1,7 @@
 """把判好的成绩排成内嵌 SVG。坐标在写文件时确定，浏览器只负责排版和联动。"""
 
 from bisect import bisect_left
+from collections.abc import Callable
 from html import escape
 from math import floor, log10
 
@@ -14,6 +15,66 @@ def _range(value: Interval) -> str:
     return f"{points(value.estimate)} {span(value.low, value.high)}"
 
 
+def _ticks(low: float, high: float) -> list[float]:
+    """按分数跨度选择整齐的刻度，让微小的学习涨幅和跨过零的变化都看得清。"""
+    # 显示分数只保留一位小数。微小变化不能占满纵轴或产生重复的刻度标签。
+    if high - low < 0.4:
+        # 特别大的负分加减一分后可能仍是原数，按量级给水平线留出空间。
+        margin = max(1.0, abs(low) * 0.1)
+        low, high = low - margin, high + margin
+    target = (high - low) / 4
+    unit = 10.0 ** floor(log10(target))
+    step = next(m * unit for m in (1, 2, 2.5, 5, 10) if m * unit >= target)
+    first = floor(low / step)
+    last = -floor(-high / step)
+    return [i * step for i in range(first, last + 1)]
+
+
+def _score_strips(
+    point: TimeResult,
+    zh: bool,
+    study: bool,
+    labels: tuple[str, ...],
+    ceiling: float,
+    x: Callable[[float], float],
+) -> list[str]:
+    """沿用主图的横轴绘制每份答卷，标出得分、差距和误差线。"""
+
+    def strip(kind: str, start: float, end: float) -> str:
+        """在两个真实端点间填色，保留极窄差距，不给零宽条添最小宽度。"""
+        return (
+            f'<rect class="{kind}" x="{x(min(start, end))}%" width="{abs(x(end) - x(start))}%" '
+            'height="52%" y="40%"/>'
+        )
+
+    tracks = wording.track_titles({k: e.source for k, e in point.entries.items()}, zh, study)
+    rows = []
+    for name, entry in point.entries.items():
+        title = f'<h3 class="track">{tracks[name]}</h3>' if name in tracks else ""
+        value = entry.score
+        estimate = value.estimate
+        # 上限可低于零，灰底仍从上限延伸到满分。负分用虚线框叠在底色上，保留完整差距。
+        shapes = strip("rest", ceiling, 1.0) if ceiling < 1 else ""
+        if ceiling > estimate:
+            shapes += strip("missed", estimate, ceiling)
+        shapes += strip("score" if estimate >= 0 else "negative", 0, estimate)
+        # 误差线放在条的上方，避免遮盖很小的差距。区间两端和点估计各有独立标记。
+        a, b = x(value.low), x(value.high)
+        whisker = (
+            f'<line x1="{a}%" x2="{b}%" y1="19%" y2="19%"/>'
+            + "".join(f'<line x1="{v}%" x2="{v}%" y1="7%" y2="31%"/>' for v in (a, b))
+            + f'<circle cx="{x(estimate)}%" cy="19%" r="3"/>'
+        )
+        label = escape(name)
+        tip = f"{label} · {labels[1]} {_range(value)} · {labels[2]} {_range(entry.missed)}"
+        rows.append(
+            f'{title}<div class="entry" data-entry="{label}" data-tip="{tip}" tabindex="0">'
+            f'<b>{label}</b><svg role="img" aria-label="{tip}"><title>{tip}</title>{shapes}{whisker}</svg>'
+            f"<strong>{points(estimate)}</strong><span>{points(entry.missed.estimate)}</span></div>"
+        )
+    return rows
+
+
 def ruler(point: TimeResult, zh: bool, study: bool) -> str:
     """所有答卷共享同一横轴。越界时扩展整幅图，零分、满分、上限和误差线都保持原位。"""
     limit = point.ceiling
@@ -24,13 +85,6 @@ def ruler(point: TimeResult, zh: bool, study: bool) -> str:
     def x(value: float) -> float:
         """把数值换成占绘图区宽度的百分比，标记与数据条共用。"""
         return 100 * (value - low) / (high - low)
-
-    def strip(kind: str, start: float, end: float) -> str:
-        """在两个真实端点间填色，保留极窄差距，不给零宽条添最小宽度。"""
-        return (
-            f'<rect class="{kind}" x="{x(min(start, end))}%" width="{abs(x(end) - x(start))}%" '
-            'height="52%" y="40%"/>'
-        )
 
     score, missed, rest = (
         ("预测到了", "还没预测到", "起点决定不了") if zh else ("Predicted", "Missed", "Uncertain")
@@ -58,31 +112,7 @@ def ruler(point: TimeResult, zh: bool, study: bool) -> str:
         f'<rect class="band" x="{x(limit.low)}%" width="{x(limit.high) - x(limit.low)}%" height="100%"/></svg>'
         f'<svg class="field boundary" aria-hidden="true"><line x1="{x(ceiling)}%" x2="{x(ceiling)}%" y2="100%"/></svg>'
     )
-    tracks = wording.track_titles({k: e.source for k, e in point.entries.items()}, zh, study)
-    rows = []
-    for name, entry in point.entries.items():
-        title = f'<h3 class="track">{tracks[name]}</h3>' if name in tracks else ""
-        value = entry.score
-        estimate = value.estimate
-        # 上限可低于零，灰底仍从上限延伸到满分。负分用虚线框叠在底色上，保留完整差距。
-        shapes = strip("rest", ceiling, 1.0) if ceiling < 1 else ""
-        if ceiling > estimate:
-            shapes += strip("missed", estimate, ceiling)
-        shapes += strip("score" if estimate >= 0 else "negative", 0, estimate)
-        # 误差线放在条的上方，避免遮盖很小的差距。区间两端和点估计各有独立标记。
-        a, b = x(value.low), x(value.high)
-        whisker = (
-            f'<line x1="{a}%" x2="{b}%" y1="19%" y2="19%"/>'
-            + "".join(f'<line x1="{v}%" x2="{v}%" y1="7%" y2="31%"/>' for v in (a, b))
-            + f'<circle cx="{x(estimate)}%" cy="19%" r="3"/>'
-        )
-        label = escape(name)
-        tip = f"{label} · {labels[1]} {_range(value)} · {labels[2]} {_range(entry.missed)}"
-        rows.append(
-            f'{title}<div class="entry" data-entry="{label}" data-tip="{tip}" tabindex="0">'
-            f'<b>{label}</b><svg role="img" aria-label="{tip}"><title>{tip}</title>{shapes}{whisker}</svg>'
-            f"<strong>{points(estimate)}</strong><span>{points(entry.missed.estimate)}</span></div>"
-        )
+    rows = _score_strips(point, zh, study, labels, ceiling, x)
     return (
         f'<figure class="comparison"><figcaption><b>{labels[3]} {_range(limit)}</b>'
         f'<span>{ci}</span></figcaption><div class="ruler">{background}'
@@ -128,21 +158,10 @@ def _dots(group: GroupResult, low: float, high: float) -> tuple[str, str]:
     return line + dots, labels
 
 
-def outcomes(
-    point: TimeResult,
-    zh: bool,
-    *,
-    slide: bool = True,
-    unit: str | None = None,
-    branch: str | None = None,
-) -> str:
-    """按一致程度从高到低排列评估组。大样本等距选取含首尾的 400 组，只缩减图面。"""
-    groups = sorted(point.groups, key=lambda g: (-g.agreement, tuple(g.branches.values()), g.group))
-    total = len(groups)
-    if not total:
-        return ""
-    if total > _SAMPLE:
-        groups = [groups[round(i * (total - 1) / (_SAMPLE - 1))] for i in range(_SAMPLE)]
+def _branch_labels(
+    groups: list[GroupResult], branch: str | None, total: int, time: float | None, zh: bool
+) -> tuple[tuple[str, ...], str, str]:
+    """按各组实际的分支名选择列标题，注明取样时刻和省略的组数。"""
     n = len(groups)
     branch_names = max((tuple(g.branches) for g in groups), key=len)
     constant = all(tuple(g.branches) == branch_names for g in groups)
@@ -167,10 +186,31 @@ def outcomes(
         if zh
         else f"Each row is one start. The closest matches are at the top. {total:,} groups in all."
     )
-    if point.time is not None:
-        caption = f"{'时刻' if zh else 'Time'} {time_label(point.time)} · {caption}"
+    if time is not None:
+        caption = f"{'时刻' if zh else 'Time'} {time_label(time)} · {caption}"
     if total > n:
         caption += f"图中等距选取了 {n} 组。" if zh else f" Showing {n} evenly spaced groups."
+    return branches, heading, caption
+
+
+def outcomes(
+    point: TimeResult,
+    zh: bool,
+    *,
+    slide: bool = True,
+    unit: str | None = None,
+    branch: str | None = None,
+) -> str:
+    """按一致程度从高到低排列评估组。大样本等距选取含首尾的 400 组，只缩减图面。"""
+    groups = sorted(point.groups, key=lambda g: (-g.agreement, tuple(g.branches.values()), g.group))
+    total = len(groups)
+    if not total:
+        return ""
+    if total > _SAMPLE:
+        groups = [groups[round(i * (total - 1) / (_SAMPLE - 1))] for i in range(_SAMPLE)]
+    n = len(groups)
+    branches, heading, caption = _branch_labels(groups, branch, total, point.time, zh)
+    cols = len(branches)
     if point.classes:
         axis = "".join(f"<span>{escape(s)}</span>" for s in branches)
         colors = point.classes
@@ -213,19 +253,24 @@ def outcomes(
 _STYLES = (("sea", "9 4"), ("rust", "2 4"), ("iris", "10 4 2 4"), ("muted", "5 3 2 3 2 3"))
 
 
-def _ticks(low: float, high: float) -> list[float]:
-    """按分数跨度选择整齐的刻度，让微小的学习涨幅和跨过零的变化都看得清。"""
-    # 显示分数只保留一位小数。微小变化不能占满纵轴或产生重复的刻度标签。
-    if high - low < 0.4:
-        # 特别大的负分加减一分后可能仍是原数，按量级给水平线留出空间。
-        margin = max(1.0, abs(low) * 0.1)
-        low, high = low - margin, high + margin
-    target = (high - low) / 4
-    unit = 10.0 ** floor(log10(target))
-    step = next(m * unit for m in (1, 2, 2.5, 5, 10) if m * unit >= target)
-    first = floor(low / step)
-    last = -floor(-high / step)
-    return [i * step for i in range(first, last + 1)]
+def _axes(
+    ticks: list[float], height: Callable[[float], float], xs: list[float], labels: list[str]
+) -> tuple[str, list[str]]:
+    """在分数轴上画网格，横轴按相邻文字的间隔选择刻度。"""
+    # 纵轴空间固定，千分以上用科学记数。读屏文字与分数表仍保留完整分数。
+    tick_format = ".1e" if max(map(abs, ticks)) >= 1000 else "z.1f"
+    grid = "".join(
+        f'<span style="top:{height(mark)}%">{mark:{tick_format}}</span>' for mark in ticks
+    )
+    # 只在相邻文字有足够间隔时加中间刻度，两端固定保留。
+    axis = [f"<span>{labels[0]}</span>"]
+    last = 0.0
+    for x, label in zip(xs[1:-1], labels[1:-1], strict=True):
+        if x - last >= 20 and x <= 80 and len(label) <= 5:
+            axis.append(f'<span style="left:{x}%">{label}</span>')
+            last = x
+    axis.append(f"<span>{labels[-1]}</span>")
+    return grid, axis
 
 
 def line_chart(
@@ -243,19 +288,7 @@ def line_chart(
     distance = times[-1] - times[0]
     xs = [100 * (t - times[0]) / distance for t in times]
     labels = [f"{t * 100:g}%" if percent else time_label(t) for t in times]
-    # 纵轴空间固定，千分以上用科学记数。读屏文字与分数表仍保留完整分数。
-    tick_format = ".1e" if max(map(abs, ticks)) >= 1000 else "z.1f"
-    grid = "".join(
-        f'<span style="top:{height(mark)}%">{mark:{tick_format}}</span>' for mark in ticks
-    )
-    # 只在相邻文字有足够间隔时加中间刻度，两端固定保留。
-    axis = [f"<span>{labels[0]}</span>"]
-    last = 0.0
-    for x, label in zip(xs[1:-1], labels[1:-1], strict=True):
-        if x - last >= 20 and x <= 80 and len(label) <= 5:
-            axis.append(f'<span style="left:{x}%">{label}</span>')
-            last = x
-    axis.append(f"<span>{labels[-1]}</span>")
+    grid, axis = _axes(ticks, height, xs, labels)
     curves, legend, description, markers, dots = [], [], [], [], []
     # 时间图首列是上限，学习曲线的每列都是答卷。
     entries = len(series) if percent else len(series) - 1

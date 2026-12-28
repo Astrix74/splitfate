@@ -91,7 +91,7 @@ def test_walk_excludes_tagged_late_cells_and_held_answers(monkeypatch: pytest.Mo
     calibrated = Mock(wraps=cross_fit)
     trained = Mock(wraps=cross_fit)
     monkeypatch.setattr("splitfate.grading.study.cross_fit", calibrated)
-    monkeypatch.setattr("splitfate.grading.analysis.cross_fit", trained)
+    monkeypatch.setattr("splitfate.grading.forecasts.cross_fit", trained)
 
     def forecasts(data: Cells) -> dict[str, dict[str, tuple[float, ...]]]:
         """核对两次拟合的折号和训练组，并按组取出预测。"""

@@ -13,7 +13,7 @@ from sklearn.linear_model import Ridge
 
 from splitfate import Array, Bench, InputError, Interval, load_bench, run, save
 from splitfate.models.baselines import CLASSIFIERS, fold_numbers
-from splitfate.scoring.rules import _conclusion
+from splitfate.scoring.rules import classify_score
 from splitfate.scoring.shares import grade
 from splitfate.types import Counts, TimeResult
 
@@ -37,8 +37,8 @@ _QUICK = Path(__file__).parents[1] / "benches" / "quickstart"
     ],
 )
 def test_conclusion_priority(lower: float, missed: Interval, expected: str) -> None:
-    """逐条检查第 6.7 节，特别是上限接近零也应优先发现泄漏。"""
-    assert _conclusion(Interval(0.3, lower, 0.6, 0.15), missed) == expected
+    """逐条检查 docs/specs/grading.md，特别是上限接近零也应优先发现泄漏。"""
+    assert classify_score(Interval(0.3, lower, 0.6, 0.15), missed) == expected
 
 
 def test_no_observations() -> None:

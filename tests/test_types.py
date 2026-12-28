@@ -82,7 +82,7 @@ def test_shortcuts_require_one_timepoint() -> None:
 
 
 def test_results_match_individual_groups() -> None:
-    """按设计稿的通用公式重算两份样例，核对答卷、拆分、学习曲线和结论。"""
+    """按 docs/specs/scoring.md 的通用公式重算两份样例，核对答卷、拆分、学习曲线和结论。"""
     multiple = multi_result()
     assert multiple.schema_version == 2
     assert multiple.settings["shuffles"] == 200 and "scipy" in multiple.software

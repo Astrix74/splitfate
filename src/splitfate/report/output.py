@@ -9,45 +9,20 @@ from collections.abc import Mapping
 from dataclasses import fields, is_dataclass
 from pathlib import Path
 
-from ..types import Language, QuestionResult, Result, StudyResult, TimeResult
+from ..types import Language, QuestionResult, Result, ScoreRules, StudyResult, TimeResult
 from .html import render as render_html
 from .overview import render as render_study
 from .terminal import render as render_text
 
 
-def show(result: Result | StudyResult, lang: Language = "zh") -> None:
+def show(rules: ScoreRules, result: Result | StudyResult, lang: Language = "zh") -> None:
     """按照当前终端宽度打印成绩，管道、文件和设置了 NO_COLOR 的终端不用颜色。"""
     color = sys.stdout.isatty() and "NO_COLOR" not in os.environ
     width = shutil.get_terminal_size().columns
     if isinstance(result, StudyResult):
-        print(render_study(result, lang, width, color))
+        print(render_study(rules, result, lang, width, color))
     else:
-        print(render_text(result, lang, width, color))
-
-
-def save(
-    result: Result | StudyResult, folder: str | Path, html: bool = False, lang: Language = "zh"
-) -> None:
-    """独立试题按时间点保存，研究按题目保存。需要分享时将所有题写进同一份网页。"""
-    summary = json.dumps(
-        result, default=_summary_fields, ensure_ascii=False, allow_nan=False, indent=2
-    )
-    path = Path(folder)
-    path.mkdir(parents=True, exist_ok=True)
-    if isinstance(result, StudyResult):
-        (path / "study.json").write_text(summary + "\n", encoding="utf-8")
-        for question in result.questions:
-            # 条件对照只有汇总结果，已经写入 study.json。
-            if question.result is None:
-                continue
-            _write_groups(question.result, path / f"groups-{question.key}.csv")
-        if not result.questions:
-            return
-    else:
-        (path / "result.json").write_text(summary + "\n", encoding="utf-8")
-        _write_groups(result, path / "groups.csv")
-    if html:
-        (path / "report.html").write_text(render_html(result, lang), encoding="utf-8")
+        print(render_text(rules, result, lang, width, color))
 
 
 def _write_groups(result: Result, path: Path) -> None:
@@ -93,3 +68,32 @@ def _summary_fields(value: object) -> dict[str, object]:
             if not (isinstance(value, TimeResult) and item.name == "groups")
         }
     raise TypeError(f"无法将 {type(value).__name__} 写入结果文件。")
+
+
+def save(
+    rules: ScoreRules,
+    result: Result | StudyResult,
+    folder: str | Path,
+    html: bool = False,
+    lang: Language = "zh",
+) -> None:
+    """独立试题按时间点保存，研究按题目保存。需要分享时将所有题写进同一份网页。"""
+    summary = json.dumps(
+        result, default=_summary_fields, ensure_ascii=False, allow_nan=False, indent=2
+    )
+    path = Path(folder)
+    path.mkdir(parents=True, exist_ok=True)
+    if isinstance(result, StudyResult):
+        (path / "study.json").write_text(summary + "\n", encoding="utf-8")
+        for question in result.questions:
+            # 条件对照只有汇总结果，已经写入 study.json。
+            if question.result is None:
+                continue
+            _write_groups(question.result, path / f"groups-{question.key}.csv")
+        if not result.questions:
+            return
+    else:
+        (path / "result.json").write_text(summary + "\n", encoding="utf-8")
+        _write_groups(result, path / "groups.csv")
+    if html:
+        (path / "report.html").write_text(render_html(rules, result, lang), encoding="utf-8")

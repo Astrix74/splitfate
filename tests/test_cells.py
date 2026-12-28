@@ -9,8 +9,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from splitfate.data.cells import cells_from_anndata, load_study, make_bench, read_fates, start_cells
-from splitfate.data.tables import load_bench
+from splitfate.data.bench import make_bench, read_fates, start_cells
+from splitfate.data.cells import cells_from_anndata, load_study
+from splitfate.data.config import load_bench
 from splitfate.errors import InputError
 from splitfate.grading.analysis import run
 from splitfate.grading.checks import inspect

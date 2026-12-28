@@ -6,215 +6,47 @@ from dataclasses import replace
 from functools import partial
 from importlib.metadata import version
 from itertools import combinations
-from math import fsum, isfinite
 from platform import python_version
-from statistics import fmean
-from weakref import WeakValueDictionary
 
 import numpy as np
 
 from ..data.tables import read_exams
-from ..errors import InputError, PredictionError
-from ..models.baselines import CLASSIFIERS, REGRESSORS, cross_fit, fold_numbers
-from ..scoring.rules import _conclusion, sparse_outcomes
-from ..scoring.shares import (
-    SHUFFLES,
-    agreement,
-    branch_order_p,
-    by_class,
-    grade,
-    largest_share,
-    shuffled,
-    split_undecided,
-)
+from ..errors import InputError
+from ..models.baselines import CLASSIFIERS, REGRESSORS
+from ..scoring.breakdown import by_class, split_undecided
+from ..scoring.controls import SHUFFLES, agreement, branch_order_p, shuffled
+from ..scoring.rules import classify_score
+from ..scoring.shares import grade
 from ..types import (
     Array,
     Bench,
     BenchInfo,
-    Counts,
     Entry,
     Exam,
     Grade,
     GroupResult,
     Interval,
     LearningCurve,
-    LearningPoint,
-    Model,
     ModelFactory,
     Result,
     Source,
     Study,
     Table,
     TimeResult,
+    UndecidedParts,
     WarningCode,
 )
+from .forecasts import (
+    LEARNING_REPEATS,
+    TRAINING_FRACTIONS,
+    forecasts_for,
+    fresh_models,
+)
+from .inputs import count_groups, input_warnings, selected_branches
 
 # 抽样次数、学习曲线的训练比例与重复次数由判卷规则固定，随成绩一起保存。
 DRAWS = 2000
-_FRACTIONS = (0.25, 0.5, 0.75, 1.0)
-_LEARNING_REPEATS = 3
 _RESERVED = CLASSIFIERS.keys() | REGRESSORS.keys()
-
-
-def training_folds(bench: Bench, exam: Exam, learning_curve: bool) -> Array:
-    """检查和判卷使用同一批折号。所有观测都在同一折时，留出这一折就没有组可训。"""
-    repeats = max(bench.repeats, _LEARNING_REPEATS) if learning_curve else bench.repeats
-    folds = fold_numbers(exam.groups, bench.folds, repeats, bench.seed)
-    observed = np.unique(exam.rows)
-    for repeat, assignment in enumerate(folds):
-        fold = assignment[observed[0]]
-        if np.all(assignment[observed] == fold):
-            curve = repeat >= bench.repeats
-            when = "" if exam.time is None else f"时刻 {exam.time}，"
-            time = "" if exam.time is None else f" at time {exam.time}"
-            raise InputError(
-                f"{when}{'学习曲线' if curve else ''}第 {repeat + 1} 轮留出折号 {fold} 后没有带观测的训练组，请调整 folds 或 seed。",
-                f"Change folds or seed because holding out fold {fold} in {'learning curve ' if curve else ''}round {repeat + 1}{time} leaves no training groups with observations.",
-            )
-    return folds
-
-
-def count_groups(exam: Exam) -> Counts:
-    """按读表时确定的评估范围统计组数，供检查命令和成绩单使用。"""
-    pairs = sum(len(p) >= 2 for p in exam.branches)
-    graded = int(exam.graded.sum())
-    return Counts(
-        graded=graded,
-        training=len(np.unique(exam.rows)),
-        pairs=pairs,
-        single=len(exam.groups) - pairs,
-        unobserved_pairs=pairs - graded,
-        unmatched_observations=exam.unmatched_observations,
-        ignored_predictions=exam.ignored_predictions,
-    )
-
-
-def _selected(exam: Exam, indices: Array) -> tuple[tuple[Array, ...], tuple[Array, ...] | None]:
-    """按同一组序截取分支和对应的方差，供主成绩、学习曲线和全部成对组上限共用。"""
-    branches = tuple(exam.branches[i] for i in indices)
-    spreads = None if exam.spreads is None else tuple(exam.spreads[i] for i in indices)
-    return branches, spreads
-
-
-def _is_number(label: str) -> bool:
-    """识别可读作有限数值的类别名，只提示出题人，不自动改变题型。"""
-    try:
-        return isfinite(float(label))
-    except ValueError:
-        return False
-
-
-def input_warnings(exam: Exam) -> list[WarningCode]:
-    """在训练前就能发现的样本量、量纲和列名问题，检查命令与成绩单用同一套判断。"""
-    notices: list[WarningCode] = []
-    graded = np.flatnonzero(exam.graded)
-    if len(graded) < 50:
-        notices.append("few_groups")
-    branches, spreads = _selected(exam, graded)
-    if spreads is None:
-        # 每个并列第一的类别都要检查。只有纯属该类的组没有其他结局。
-        proportions = np.array([p.mean(axis=0) for p in branches])
-        totals = np.array([fsum(col) for col in proportions.T])
-        pure = np.count_nonzero(proportions, axis=1) == 1
-        common = np.flatnonzero(totals == totals.max())
-        rare = min(int(np.count_nonzero(~pure | (proportions[:, k] == 0))) for k in common)
-        if rare < 20 or sparse_outcomes(rare, len(graded)):
-            notices.append("rare_outcomes")
-    elif largest_share(branches, spreads) > 0.25:
-        notices.append("dominant_group")
-    if len(exam.classes) > 10 and all(map(_is_number, exam.classes)):
-        notices.append("numeric_classes")
-    return notices
-
-
-def fresh_models(factories: Mapping[str, ModelFactory]) -> dict[str, ModelFactory]:
-    """让同一次判卷或整项研究中的用户工厂共用一份记录，阻止跨折、跨题复用实例。"""
-    # 只按身份比较，不要求模型可哈希。实例释放后弱引用自动消失，地址也可以安全复用。
-    live: WeakValueDictionary[int, Model] = WeakValueDictionary()
-    retained: dict[int, Model] = {}
-
-    def create(factory: ModelFactory) -> Model:
-        """少数实例不能被弱引用，直接保留到本次判卷结束，防止隔折复用。"""
-        model = factory()
-        key = id(model)
-        if key in live or key in retained:
-            raise InputError(
-                "不同折或不同题拿到了同一个模型实例，请让工厂每次创建新模型。",
-                "The factory returned the same instance across folds or questions. Create a fresh model each time.",
-            )
-        try:
-            live[key] = model
-        except TypeError:
-            retained[key] = model
-        return model
-
-    return {name: partial(create, factory) for name, factory in factories.items()}
-
-
-def _forecast(
-    exam: Exam, name: str, make_model: ModelFactory, folds: Array, seed: int, fraction: float
-) -> tuple[Array, float]:
-    """交叉拟合时记录实际训练组数和出错步骤。只把评估组的预测送去计分。"""
-    sizes: list[int] = []
-    step = ("划分训练组", "splitting training groups")
-
-    class TrackedModel:
-        """每折创建一份新模型，记录调用位置，不改变传给模型的数据。"""
-
-        def __init__(self) -> None:
-            """创建本折模型，单独标明构造函数出错的情况。"""
-            nonlocal step
-            step = ("创建模型", "creating the model")
-            self.model = make_model()
-
-        def fit(self, x: Array, y: Array, weight: Array) -> None:
-            """每组所有观测的权重之和是 1，可据此统计每折真正送入训练的组数。"""
-            nonlocal step
-            step = ("训练（fit）", "training (fit)")
-            sizes.append(round(float(weight.sum())))
-            self.model.fit(x, y, weight)
-
-        def predict(self, x: Array) -> Array:
-            """预测只接收留出组的特征，返回值也由交叉拟合模块检查。"""
-            nonlocal step
-            step = ("预测（predict）", "predicting (predict)")
-            return self.model.predict(x)
-
-    try:
-        predictions = cross_fit(exam, TrackedModel, folds, seed, fraction)
-    except Exception as exc:
-        when = "" if exam.time is None else f"时间点 {exam.time}，"
-        time = "" if exam.time is None else f" at time {exam.time}"
-        zh, en = (
-            (exc.zh, exc.en)
-            if isinstance(exc, (InputError, PredictionError))
-            else (str(exc), str(exc))
-        )
-        raise InputError(
-            f"{when}模型「{name}」在{step[0]}时出错：{zh}",
-            f"Model {name} failed while {step[1]}{time}. {en}",
-        ) from exc
-    return predictions[exam.graded], fmean(sizes)
-
-
-def _learning_curve(
-    exam: Exam,
-    evaluate: Callable[[Mapping[str, Array]], Grade],
-    name: str,
-    make_model: ModelFactory,
-    folds: Array,
-    seed: int,
-) -> LearningCurve:
-    """用同一批留出组比较四档训练量。把 75% 作为基准，直接取出最后两档的配对涨幅。"""
-    forecasts: dict[str, Array] = {}
-    sizes = {}
-    for q in _FRACTIONS:
-        forecasts[f"{q:.0%}"], sizes[q] = _forecast(exam, name, make_model, folds, seed, q)
-    # grade 把第一份当作基准，展示时仍按训练量递增。
-    ordered = {"75%": forecasts.pop("75%"), **forecasts}
-    paired = evaluate(ordered)
-    points = tuple(LearningPoint(q, sizes[q], paired.entries[f"{q:.0%}"].score) for q in _FRACTIONS)
-    return LearningCurve(points, paired.entries["100%"].versus_baseline)
 
 
 def _groups(
@@ -258,35 +90,14 @@ def _adjusted(
     return agreement(data, pairs, DRAWS, seed, least=5)[1]
 
 
-def _timepoint(
-    bench: Bench,
-    exam: Exam,
+def _entries(
+    scores: Grade,
     models: Mapping[str, ModelFactory],
-    learning_curve: bool,
     sources: Mapping[str, Source],
-    walk: str | None,
-) -> TimeResult:
-    """独立判一个时间点的全部答卷，再用全部成对组补充上限、分支拆分和可交换性检查。"""
-    counts = count_groups(exam)
-    graded = np.flatnonzero(exam.graded)
-    branches, spreads = _selected(exam, graded)
-    evaluate = partial(grade, branches, draws=DRAWS, seed=bench.seed, spreads=spreads)
-    forecasts: dict[str, Array] = {}
-    curves = {}
-    if models:
-        # 两套判卷使用相同种子，从同一串固定分组的开头取各自需要的重复次数。
-        folds = training_folds(bench, exam, learning_curve)
-        for name, factory in models.items():
-            forecasts[name], _ = _forecast(
-                exam, name, factory, folds[: bench.repeats], bench.seed, 1.0
-            )
-            if learning_curve:
-                curves[name] = _learning_curve(
-                    exam, evaluate, name, factory, folds[:_LEARNING_REPEATS], bench.seed
-                )
-    forecasts.update({name: f[graded] for name, f in exam.predictions.items()})
-    scores = evaluate(forecasts, walk=walk)
-    entries = {
+    curves: Mapping[str, LearningCurve],
+) -> dict[str, Entry]:
+    """按交卷顺序为每份得分附上来源、学习曲线和结论。"""
+    return {
         name: Entry(
             score=s.score,
             missed=s.missed,
@@ -300,22 +111,16 @@ def _timepoint(
             if name in models
             else sources.get(name, "predictions"),
             learning_curve=curves.get(name),
-            conclusion=_conclusion(scores.ceiling, s.missed),
+            conclusion=classify_score(scores.ceiling, s.missed),
         )
         for name, s in scores.entries.items()
     }
 
-    pairs = np.flatnonzero([len(p) >= 2 for p in exam.branches])
-    names = tuple(exam.branch_names[i] for i in graded)
-    classes = by_class(branches, exam.classes, forecasts, DRAWS, bench.seed)
-    reported = {c.name for c in classes}
-    all_classes = tuple(replace(c, scores={}) for c in classes)
-    all_ceiling = scores.ceiling
-    if counts.unobserved_pairs:
-        all_branches, all_spreads = _selected(exam, pairs)
-        all_ceiling = grade(all_branches, {}, DRAWS, bench.seed, all_spreads).ceiling
-        all_classes = by_class(all_branches, exam.classes, {}, DRAWS, bench.seed)
-    parts = split_undecided(exam, DRAWS, bench.seed)
+
+def _warnings(
+    exam: Exam, pairs: Array, parts: UndecidedParts | None, seed: int
+) -> tuple[WarningCode, ...]:
+    """合并输入检查、分支拆分与交换性检验产生的提醒。"""
     notices = input_warnings(exam)
     if exam.records is None:
         notices.append("weighted")
@@ -328,12 +133,41 @@ def _timepoint(
             notices.append("split_unstable")
         elif not enough and any(np.any(s > 1) for s in sizes):
             notices.append("few_replicates")
-    p = branch_order_p(exam, bench.seed)
+    p = branch_order_p(exam, seed)
     if p is None:
         notices.append("branch_order_unchecked")
     elif p < 0.01:
         notices.append("branch_order_suspect")
 
+    return tuple(notices)
+
+
+def _timepoint(
+    bench: Bench,
+    exam: Exam,
+    models: Mapping[str, ModelFactory],
+    learning_curve: bool,
+    sources: Mapping[str, Source],
+    walk: str | None,
+) -> TimeResult:
+    """独立判一个时间点的全部答卷，再用全部成对组补充上限、分支拆分和可交换性检查。"""
+    counts = count_groups(exam)
+    graded = np.flatnonzero(exam.graded)
+    branches, spreads = selected_branches(exam, graded)
+    evaluate = partial(grade, branches, draws=DRAWS, seed=bench.seed, spreads=spreads)
+    forecasts, curves = forecasts_for(bench, exam, models, learning_curve, evaluate)
+    scores = evaluate(forecasts, walk=walk)
+    pairs = np.flatnonzero([len(p) >= 2 for p in exam.branches])
+    names = tuple(exam.branch_names[i] for i in graded)
+    classes = by_class(branches, exam.classes, forecasts, DRAWS, bench.seed)
+    reported = {c.name for c in classes}
+    all_classes = tuple(replace(c, scores={}) for c in classes)
+    all_ceiling = scores.ceiling
+    if counts.unobserved_pairs:
+        all_branches, all_spreads = selected_branches(exam, pairs)
+        all_ceiling = grade(all_branches, {}, DRAWS, bench.seed, all_spreads).ceiling
+        all_classes = by_class(all_branches, exam.classes, {}, DRAWS, bench.seed)
+    parts = split_undecided(exam, DRAWS, bench.seed)
     return TimeResult(
         time=exam.time,
         classes=exam.classes,
@@ -348,8 +182,8 @@ def _timepoint(
         adjusted=_adjusted(branches, names, bench.seed) if exam.classes else None,
         shuffled=shuffled(branches, names, bench.seed, spreads),
         typical_errors=scores.typical_errors,
-        entries=entries,
-        warnings=tuple(notices),
+        entries=_entries(scores, models, sources, curves),
+        warnings=_warnings(exam, pairs, parts, bench.seed),
         groups=_groups(exam, graded, forecasts, scores),
     )
 
@@ -377,8 +211,8 @@ def settings(
         "permutations": 1000,
         "shuffles": SHUFFLES,
         "learning_curve": learning_curve,
-        "fractions": _FRACTIONS,
-        "learning_repeats": _LEARNING_REPEATS,
+        "fractions": TRAINING_FRACTIONS,
+        "learning_repeats": LEARNING_REPEATS,
     }
 
 

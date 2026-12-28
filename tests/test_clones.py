@@ -37,7 +37,7 @@ def _sample_scores(rng: np.random.Generator) -> Array:
 
 
 def test_quadrature_matches_sampling() -> None:
-    """用 64 批独立抽样估计各项标准误，并核对设计稿公布的舍入值。"""
+    """用 64 批独立抽样估计各项标准误，并核对 docs/specs/demos.md 公布的舍入值。"""
     exact = clones.exact_scores()
     values = np.array(
         [exact[k] for k in ("A", "B", "C", "ceiling", "seen_only", "within", "between")]
@@ -88,7 +88,7 @@ def _forecast(folder: Path, name: str, names: Array) -> Array:
 
 
 def _score(counts: Array, forecasts: Array) -> Array:
-    """把第 2.4 节的两孔参考实现按组向量化，同时给多份答卷计分。"""
+    """把 docs/specs/scoring.md 的两孔参考实现按组向量化，同时给多份答卷计分。"""
     paired = (counts.sum(axis=2) > 0).all(axis=1)
     records = counts[paired]
     p = records / records.sum(axis=2, keepdims=True)
@@ -104,7 +104,7 @@ def _score(counts: Array, forecasts: Array) -> Array:
 
 
 def _split(counts: Array) -> Array:
-    """按第 2.3 节另选两个孔各有至少两个成熟细胞的克隆，在这批克隆上重算分母。"""
+    """按 docs/specs/scoring.md 另选两个孔各有至少两个成熟细胞的克隆，在这批克隆上重算分母。"""
     records = counts[(counts.sum(axis=2) >= 2).all(axis=1)]
     n = len(records)
     sizes = records.sum(axis=2)

@@ -2,15 +2,14 @@
 
 from html import escape
 
-from ...scoring.rules import ZERO_TOLERANCE
-from ...types import QuestionResult, Result, TimeResult
+from ...types import QuestionResult, Result, ScoreRules, TimeResult
 from .. import wording
 from ..figures import line_chart
 from ..wording import points
-from . import estimate, table
+from .layout import estimate, table
 
 
-def _breakdown(point: TimeResult, zh: bool) -> str:
+def _breakdown(rules: ScoreRules, point: TimeResult, zh: bool) -> str:
     """只在拆分有效时展示两种差异，明确这里重新选过组。"""
     parts = point.undecided_parts
     if parts is None:
@@ -39,7 +38,7 @@ def _breakdown(point: TimeResult, zh: bool) -> str:
             if zh
             else "Between branches<small>Average outcomes differ across branches.</small>"
         )
-    if parts.between.estimate < -ZERO_TOLERANCE:
+    if parts.between.estimate < -rules.zero_tolerance:
         label = "分支间差异" if zh else "Between branches"
         between = f"{label}<small>{wording.text(wording.NEGATIVE_BETWEEN, zh)}</small>"
     rows = [(within, estimate(parts.within)), (between, estimate(parts.between))]
@@ -193,7 +192,7 @@ def _clues(point: TimeResult, zh: bool) -> str:
     return "".join(text)
 
 
-def _classes(point: TimeResult, zh: bool) -> str:
+def _classes(rules: ScoreRules, point: TimeResult, zh: bool) -> str:
     """用变异份额给类型排序，只在有答卷时列出最高分及其提交者。"""
     if not point.by_class and not point.rare_classes:
         return ""
@@ -217,7 +216,7 @@ def _classes(point: TimeResult, zh: bool) -> str:
         guide = wording.class_share(bool(point.rare_classes), zh)
         body += f"<p>{guide}</p>{table(headers, rows)}"
         warning = wording.class_warning(
-            ((c.name, c.groups) for c in point.by_class), point.counts.graded, zh
+            rules, ((c.name, c.groups) for c in point.by_class), point.counts.graded, zh
         )
         if warning:
             body += f'<p class="note">{escape(warning)}</p>'
@@ -305,7 +304,13 @@ def _controls(point: TimeResult, result: Result, zh: bool, study: bool) -> str:
 
 
 def analysis(
-    point: TimeResult, result: Result, zh: bool, question: QuestionResult | None, *, slides: bool
+    rules: ScoreRules,
+    point: TimeResult,
+    result: Result,
+    zh: bool,
+    question: QuestionResult | None,
+    *,
+    slides: bool,
 ) -> str:
     """先解释差距和类型，再给出各项比较与明细。多时刻只把总曲线带入演示。"""
 
@@ -318,17 +323,17 @@ def analysis(
     body = _learning(point, result, zh, slides)
     if question:
         early = _strata(question, zh, early=True)
-        if any(e.missed.estimate > ZERO_TOLERANCE for e in point.entries.values()):
+        if any(e.missed.estimate > rules.zero_tolerance for e in point.entries.values()):
             if not early:
                 early = "<h2>差距从哪里来？</h2>" if zh else "<h2>What explains the gap?</h2>"
             early += f"<p>{wording.text(wording.UNEXPLAINED, zh)}</p>"
         body += section("early", early)
-    body += section("classes", _classes(point, zh))
+    body += section("classes", _classes(rules, point, zh))
     if point.entries:
         body += _comparison(point, zh)
     if question:
         body += _variants(question, zh)
-    body += _controls(point, result, zh, question is not None) + _breakdown(point, zh)
+    body += _controls(point, result, zh, question is not None) + _breakdown(rules, point, zh)
     if question:
         body += _strata(question, zh, early=False)
     if point.entries:

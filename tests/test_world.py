@@ -5,7 +5,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from splitfate.data.tables import load_bench, read_exams
+from splitfate.data.config import load_bench
+from splitfate.data.tables import read_exams
 from splitfate.demos import world
 from splitfate.scoring.shares import grade
 
@@ -44,7 +45,7 @@ def test_independent_slips() -> None:
 
 
 def test_reference_scores() -> None:
-    """与设计稿第 9.2 节逐项核对，允许成绩单保留一位小数产生的舍入误差。"""
+    """与 docs/specs/demos.md 逐项核对，允许成绩单保留一位小数产生的舍入误差。"""
     scores = world.exact_scores(0)
     assert list(scores) == [0, 1, 2, 4, 8, 16, 32]
     expected = [

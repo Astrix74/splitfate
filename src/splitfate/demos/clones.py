@@ -125,6 +125,33 @@ strata = ["start_cells"]
 '''
 
 
+def _write_cells(
+    path: Path,
+    cells: Array,
+    order: Array,
+    parent: Array,
+    early: Array,
+    types: Array,
+    wells: Array,
+    barcode: Array,
+) -> None:
+    """按抽取的行序写出细胞编号、谱系和批次，保留真实祖先供核对模拟故障。"""
+    table = StringIO()
+    writer = csv.writer(table, lineterminator="\n")
+    writer.writerow(["cell", "clone", "day", "type", "well", "batch", "library", "ancestor"])
+    for cell, row in zip(cells, order, strict=True):
+        ancestor = int(parent[row]) + 1
+        batch = 1 + (ancestor - 1) % 2
+        offset = row - len(early)
+        day = 2 if offset < 0 else 6
+        label = "" if offset < 0 else types[offset]
+        well = "" if offset < 0 else wells[offset]
+        library = f"b{batch}d2" if offset < 0 else f"b{batch}d6w{well}"
+        writer.writerow([cell, barcode[row], day, label, well, batch, library, ancestor])
+    # 固定压缩头时间戳，同一种子在不同目录也能生成相同指纹。
+    (path / "cells.csv.gz").write_bytes(gzip.compress(table.getvalue().encode(), mtime=0))
+
+
 def write_study(
     folder: str | Path,
     seed: int,
@@ -171,20 +198,7 @@ def write_study(
         barcode[rows] = np.roll(barcode[rows], 1)
 
     cells = np.arange(1, len(parent) + 1).astype(str)
-    table = StringIO()
-    writer = csv.writer(table, lineterminator="\n")
-    writer.writerow(["cell", "clone", "day", "type", "well", "batch", "library", "ancestor"])
-    for cell, row in zip(cells, order, strict=True):
-        ancestor = int(parent[row]) + 1
-        batch = 1 + (ancestor - 1) % 2
-        offset = row - len(early)
-        day = 2 if offset < 0 else 6
-        label = "" if offset < 0 else types[offset]
-        well = "" if offset < 0 else wells[offset]
-        library = f"b{batch}d2" if offset < 0 else f"b{batch}d6w{well}"
-        writer.writerow([cell, barcode[row], day, label, well, batch, library, ancestor])
-    # 固定压缩头时间戳，同一种子在不同目录也能生成相同指纹。
-    (path / "cells.csv.gz").write_bytes(gzip.compress(table.getvalue().encode(), mtime=0))
+    _write_cells(path, cells, order, parent, early, types, wells, barcode)
     np.savez_compressed(path / "features.npz", cell=cells, values=values[order].astype(np.float32))
 
     full, seen = probabilities[:groups], _seen_only(x[:groups])

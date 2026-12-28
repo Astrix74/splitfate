@@ -154,7 +154,7 @@ def _collisions(study: Study, question: Question) -> Check:
         across += len(left) * len(right) - sum(n * other_batches[b] for b, n in batches.items())
         matches += sum(n * other_names[c] for c, n in names.items()) - shared
         overlap += len(names.keys() & other_names.keys())
-        # 先乘四以便用整数精确求和，最后再除回去，式子见设计稿第 4.3 节。
+        # 先乘四以便用整数精确求和，最后再除回去，式子见 docs/specs/checks.md。
         weight += (2 * len(left) - shared) * (2 * len(right) - shared)
     values["overlap"] = overlap
     status: CheckStatus = "skip"

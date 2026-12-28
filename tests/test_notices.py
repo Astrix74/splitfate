@@ -12,6 +12,7 @@ import pytest
 
 from splitfate.report import html as report
 from splitfate.report import overview, terminal, wording
+from splitfate.scoring.rules import RULES
 from splitfate.types import Language, WarningCode
 from tests.data.samples import single_result, study_result
 
@@ -41,8 +42,8 @@ def test_warning_positions(lang: Language, scored: bool) -> None:
     )
     result = replace(result, timepoints=(p,))
     zh = lang == "zh"
-    html = report.render(result, lang)
-    plain = terminal.render(result, lang, 140, False)
+    html = report.render(RULES, result, lang)
+    plain = terminal.render(RULES, result, lang, 140, False)
     ceiling = _section(html, "ceiling")
     branch, coordinates, walk = (wording.warning(c, zh) for c in p.warnings)
     assert branch in ceiling
@@ -74,13 +75,13 @@ def test_time_and_overview_notices(lang: Language) -> None:
         study, questions=(replace(q, result=replace(q.result, timepoints=moments)), other)
     )
     zh = lang == "zh"
-    html = report.render(study, lang)
+    html = report.render(RULES, study, lang)
     nav = _section(html, "overview").split("<nav>")[1]
     trend = _section(html, "trend")
     message = wording.warning("few_groups", zh)
     assert nav.count("! 提醒" if zh else "! Note") == 1 and message in nav
     assert trend.count(message) == 1
-    plain = overview.render(study, lang, 140, False)
+    plain = overview.render(RULES, study, lang, 140, False)
     scope = "时刻 1, 3" if zh else "Time 1, 3"
     assert scope in trend and scope in plain
     assert ("[提醒] 成熟类型" if zh else "[Note] 成熟类型") in plain
@@ -101,7 +102,7 @@ def test_presenter_paginates_notices(tmp_path: Path, multiple: bool) -> None:
     times = (
         (replace(point, time=0, warnings=()), replace(point, time=1.5)) if multiple else (point,)
     )
-    html = report.render(replace(result, timepoints=times), "en")
+    html = report.render(RULES, replace(result, timepoints=times), "en")
     # 外层页面仅负责点按真实控件和读取几何位置，不改变内层报告的脚本与内容安全策略。
     harness = tmp_path / "slides.html"
     harness.write_text(

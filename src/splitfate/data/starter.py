@@ -4,18 +4,19 @@ import json
 import math
 import re
 from collections import Counter
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from itertools import islice
 from operator import ne
 from pathlib import Path
 
 from ..errors import InputError
-from ..types import time_label
-from .cells import missing_label
+from ..types import Study, time_label
+from .cells import load_study
+from .lineage import missing_label
 
 # 只认完整的常用列名。比如细胞条码 barcode 不能直接当成克隆条码。
-_ALIASES = {
+ALIASES = {
     "clone": {"clone", "cloneid", "clonalid", "clonebarcode", "lineage", "lineageid"},
     "day": {"day", "days", "time", "timepoint", "samplingday"},
     "type": {"type", "celltype", "cellannotation", "fate"},
@@ -24,13 +25,13 @@ _ALIASES = {
 _NUMBER = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?")
 
 
-def _quote(text: str) -> str:
+def quote(text: str) -> str:
     """用 TOML 基本字符串转义列名、路径和样例中的控制字符。"""
     return json.dumps(text, ensure_ascii=False).replace("\x7f", "\\u007f")
 
 
 @dataclass
-class _Inventory:
+class Inventory:
     """逐列统计后只留下清单、候选列名、日期写法和缺失标记，避免常驻整张 obs。"""
 
     names: tuple[str, ...]
@@ -59,7 +60,7 @@ class _Inventory:
         if key == self.chosen.get("clone") and counts:
             name, size = counts.most_common(1)[0]
             self.largest = name, size, counts.total()
-        sample = ", ".join(_quote(v) for v in islice(counts, 3))
+        sample = ", ".join(quote(v) for v in islice(counts, 3))
         self.rows.append((title or key, str(len(counts)), str(missing), sample))
 
 
@@ -107,44 +108,72 @@ def _days(labels: set[str], path: Path, column: str) -> str | None:
     if numeric:
         return None
     return (
-        "days = { " + ", ".join(f"{_quote(k)} = {time_label(v)}" for k, v in mapped.items()) + " }"
+        "days = { " + ", ".join(f"{quote(k)} = {time_label(v)}" for k, v in mapped.items()) + " }"
     )
 
 
-def _configuration(
-    path: Path,
-    data: _Inventory,
-    features: str | None,
-    start: Sequence[float],
-    fate: Sequence[float],
-    drop: Sequence[str],
-    zh: bool,
-    emit: Callable[[str], None],
-) -> str:
-    """把已确认的字段写成一道题。坐标来源、同一起点和分支共享条件由实验者核实。"""
+@dataclass(frozen=True)
+class Options:
+    """把初始化时选定的列、日期和路径传给命令建议和配置生成两个步骤。"""
+
+    path: Path
+    columns: Mapping[str, str | None]
+    features: str | None
+    start_days: Sequence[float]
+    fate_days: Sequence[float]
+    drop: Sequence[str]
+    out: Path | None
+
+
+@dataclass(frozen=True)
+class Draft:
+    """配置正文和其中需要使用者确认的两项换算，写入前先展示换算。"""
+
+    target: Path
+    text: str
+    days: str | None
+    missing: str | None
+
+
+def configuration(options: Options, data: Inventory, folder: Path, zh: bool) -> Draft:
+    """把已确认的字段写成一道题，保留采样日和缺失标记的转换。"""
+    path = options.path
+    features, start, fate, drop = (
+        options.features,
+        options.start_days,
+        options.fate_days,
+        options.drop,
+    )
+    target = options.out or Path("study.toml")
+    if target.parent == Path("."):
+        target = path.parent / target
+    if target.parent.resolve() != folder:
+        raise InputError(
+            "配置要和数据放在一起，请用 --out 指定同目录下的新文件名。",
+            "Use --out to name a new configuration in the data file's folder.",
+        )
     names = data.chosen
     days = _days(data.days, path, names["day"])
     lines = [
-        f"name = {_quote(path.stem)}",
+        f"name = {quote(path.stem)}",
         "# 请按实验核对 same_start 和 shared，并在使用特征时补充 coordinates。"
         if zh
         else "# Check same_start and shared against your experiment. Set coordinates if using features.",
         'same_start = "同一克隆编号的细胞算作同一个起点。"'
         if zh
         else 'same_start = "Cells with the same clone ID are treated as one starting group."',
-        f"cells = {_quote(path.name)}",
+        f"cells = {quote(path.name)}",
     ]
-    aliases = [f"{k} = {_quote(names[k])}" for k in ("clone", "day", "type") if names[k] != k]
+    aliases = [f"{k} = {quote(names[k])}" for k in ("clone", "day", "type") if names[k] != k]
     if aliases:
         lines.append("columns = { " + ", ".join(aliases) + " }")
     if features is not None:
-        lines.append(f"features = {_quote(features)}")
+        lines.append(f"features = {quote(features)}")
     if days:
-        emit(("采样日换算  " if zh else "Day mapping  ") + days)
         lines.append(days)
+    missing = None
     if data.missing:
         missing = "missing = " + json.dumps(sorted(data.missing), ensure_ascii=False)
-        emit(("克隆编号和类型中的缺失写法  " if zh else "Missing clone or type labels  ") + missing)
         lines.append(missing)
     lines += [
         "",
@@ -157,11 +186,46 @@ def _configuration(
         'shared = "同一克隆的各分支共享分开前的条件。"'
         if zh
         else 'shared = "Branches of one clone share the conditions before the split."',
-        f"branch = {_quote(names['branch'])}",
+        f"branch = {quote(names['branch'])}",
         "fate_days = [" + ", ".join(map(time_label, fate)) + "]",
     ]
     if start:
         lines.append("start_days = [" + ", ".join(map(time_label, start)) + "]")
     if drop:
-        lines.append("drop = [" + ", ".join(map(_quote, drop)) + "]")
-    return "\n".join(lines) + "\n"
+        lines.append("drop = [" + ", ".join(map(quote, drop)) + "]")
+    return Draft(target, "\n".join(lines) + "\n", days, missing)
+
+
+def select_columns(names: tuple[str, ...], options: Mapping[str, str | None]) -> Inventory:
+    """显式填写的列优先，自动选择只在一个候选列时生效。"""
+    chosen = {}
+    for role, aliases in ALIASES.items():
+        requested = options.get(role)
+        if requested is not None:
+            chosen[role] = requested
+        else:
+            matches = [name for name in names if re.sub(r"[ _-]", "", name.casefold()) in aliases]
+            if len(matches) == 1:
+                chosen[role] = matches[0]
+    return Inventory(names, chosen)
+
+
+def write_config(draft: Draft) -> Study:
+    """独占创建配置并重新读入验证，读不通时只撤回本次创建的文件。"""
+    target = draft.target
+    try:
+        stream = target.open("x", encoding="utf-8")
+    except FileExistsError:
+        raise InputError(
+            f"{target.name} 已存在，请用 --out 换一个文件名。",
+            f"{target.name} already exists. Choose another filename with --out.",
+        ) from None
+    try:
+        with stream:
+            stream.write(draft.text)
+        study = load_study(target)
+    except (InputError, OSError):
+        target.unlink(missing_ok=True)
+        raise
+
+    return study

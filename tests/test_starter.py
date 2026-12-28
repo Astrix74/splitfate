@@ -9,10 +9,11 @@ import h5py
 import pytest
 
 from splitfate import load_study, run_study
-from splitfate.cli import main
+from splitfate.cli.main import main
+from splitfate.report.layout import display_width
 from splitfate.report.overview import render
-from splitfate.report.terminal import _columns
 from splitfate.report.wording import warning
+from splitfate.scoring.rules import RULES
 
 _SAMPLE = Path(__file__).parent / "data/anndata-0.14.0.h5ad"
 _CSV = """cell,clone_id,time,cell_type,well
@@ -140,7 +141,7 @@ def test_warning_by_question(
         assert main(["check", str(config), "--lang", lang]) == 0
         prefix = warning(code, lang == "zh")[:12]
         assert capsys.readouterr().out.count(prefix) == expected
-        assert render(report, lang, 150, False).count(prefix) == expected
+        assert render(RULES, report, lang, 150, False).count(prefix) == expected
         assert main(["check", str(config), "--question", "ceiling", "--lang", lang]) == 0
         assert prefix not in capsys.readouterr().out
 
@@ -294,9 +295,9 @@ def test_column_width_and_index(
     start = next(i for i, line in enumerate(rows) if index in line)
     body = rows[start : start + 8]
     assert "_index" not in "\n".join(body)
-    assert len(body) == 8 and all(_columns(line) <= 80 for line in body)
+    assert len(body) == 8 and all(display_width(line) <= 80 for line in body)
     assert "名字e\u0301" in body[-1] and body[-1].endswith("…")
-    assert len({_columns(line[: line.index('"')]) for line in body}) == 1
+    assert len({display_width(line[: line.index('"')]) for line in body}) == 1
 
 
 def test_day_precision_in_suggestion(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

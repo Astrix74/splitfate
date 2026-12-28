@@ -12,7 +12,9 @@ import pytest
 from splitfate import load_bench, run
 from splitfate.report import html as report
 from splitfate.report import wording
-from splitfate.report.terminal import Progress, render
+from splitfate.report.layout import Progress
+from splitfate.report.terminal import render
+from splitfate.scoring.rules import RULES
 from splitfate.types import Interval, Language, Result, WarningCode
 from tests.data.samples import multi_result, single_result, study_result
 
@@ -63,8 +65,8 @@ def test_width_and_color(columns: int, lang: Language, monkeypatch: pytest.Monke
     """窄屏不漏条目，宽屏不撑破边界。控制台颜色不应改变任何缩进或文字。"""
     monkeypatch.delenv("NO_COLOR", raising=False)
     for result in single_result(), multi_result(), _eleven():
-        plain = render(result, lang, columns, False)
-        color = render(result, lang, columns, True)
+        plain = render(RULES, result, lang, columns, False)
+        color = render(RULES, result, lang, columns, True)
         assert "\x1b[" in color and _STYLE.sub("", color) == plain
         assert all(c == "\n" or c.isprintable() for c in plain)
         assert all(_width(line) <= columns for line in plain.splitlines())
@@ -90,7 +92,7 @@ def test_main_numbers_and_reproduction() -> None:
         software={"splitfate": "1.2.3"},
         settings={**r.settings, "seed": 123, "draws": 5000},
     )
-    page = render(r, "zh", 80, False)
+    page = render(RULES, r, "zh", 80, False)
     assert "60 个起点，每个起点 2 份结局，共 120 份" in page and r.bench.shared in page
     assert "40.6" in page and "[20.0, 59.1]" in page
     a, b, c = _bars(page)
@@ -100,7 +102,7 @@ def test_main_numbers_and_reproduction() -> None:
     assert "起点决定不了 59.4" in page and "分支内混合 39.6" in page and "分支间差异 19.8" in page
     assert "4.2  [3.1, 5.4]" in page and "提醒" not in page
     assert "splitfate 1.2.3  种子 123  抽样 5000 次" in page.splitlines()[-1]
-    wide = _bars(render(r, "zh", 120, False))[0]
+    wide = _bars(render(RULES, r, "zh", 120, False))[0]
     assert wide.count("█") > a.count("█")
     # 区间端点占一格。得分尾端的细分块仍与真实分数相符。
     bar = _BAR.search(a).group()
@@ -116,7 +118,7 @@ def test_progress_clock_and_width(
     monkeypatch.setenv("COLUMNS", "80")
     monkeypatch.setattr(sys.stderr, "isatty", lambda: True)
     now = 10.0
-    monkeypatch.setattr("splitfate.report.terminal.monotonic", lambda: now)
+    monkeypatch.setattr("splitfate.report.layout.monotonic", lambda: now)
     status = Progress(4, False)
     try:
         now += 65.9
@@ -131,7 +133,7 @@ def test_progress_clock_and_width(
 def test_time_scope_and_codes() -> None:
     """相同结论只出现一次，时间范围不得跨过例外。答卷序号必须能回查到名字。"""
     result = _eleven()
-    page = render(result, "zh", 60, False)
+    page = render(RULES, result, "zh", 60, False)
     assert "时刻 0 至 6, 9 至 15" in page and "时刻 7.5  全部答卷" in page
     assert page.count("得分超过了起点上限") == 1
     assert page.count("各分支的条件可能不同") == 1
@@ -157,13 +159,13 @@ def test_scores_on_both_sides_of_scale() -> None:
         for name, v in [("high", 1.25), ("low", -0.25), ("narrow", 0.49999)]
     }
     p = replace(p, entries=entries, ceiling=ceiling)
-    page = render(replace(result, timepoints=(p,)), "en", 80, False)
+    page = render(RULES, replace(result, timepoints=(p,)), "en", 80, False)
     high, low, narrow = _bars(page)
     assert "125.0" in high and "135.0" in high and high.endswith("-75.0")
     assert "-25.0" in low and "█" not in low
     assert narrow.endswith(" 0.0") and "clipped" in page
     negative = multi_result().timepoints[-1]
-    page = render(replace(result, timepoints=(negative,)), "zh", 80, False)
+    page = render(RULES, replace(result, timepoints=(negative,)), "zh", 80, False)
     assert "139.5" in page and "-39.5" in page and "-43.9" in page
 
 
@@ -178,7 +180,7 @@ def test_timeline_rounding() -> None:
         )
     }
     page = render(
-        replace(result, timepoints=(replace(point, entries=entries), other)), "zh", 80, False
+        RULES, replace(result, timepoints=(replace(point, entries=entries), other)), "zh", 80, False
     )
     assert _bars(page)[0].split()[-3:] == ["0.0", "0.0", "100.0"]
 
@@ -190,7 +192,7 @@ def test_ceiling_only_and_unequal_branches() -> None:
     g = p.groups[0]
     groups = (replace(g, branches={**g.branches, "C": (1.0, 0.0)}), *p.groups[1:])
     p = replace(p, entries={}, groups=groups, warnings=("weighted",), undecided_parts=None)
-    page = render(replace(result, timepoints=(p,)), "zh", 80, False)
+    page = render(RULES, replace(result, timepoints=(p,)), "zh", 80, False)
     assert "2-3 份结局，共 121 份" in page
     assert "起点上限" in page and "没有提交答卷" in page and "权重" in page
     assert not _bars(page) and "训练量" not in page and "分支内混合" not in page
@@ -221,21 +223,21 @@ def test_names_and_control_sequences(monkeypatch: pytest.MonkeyPatch) -> None:
         software={"splitfate": attack + "1"},
         settings={"seed": attack + "2", "draws": 500},
     )
-    plain = render(r, "zh", 80, False)
+    plain = render(RULES, r, "zh", 80, False)
     assert "hidden" not in plain and long not in plain and "蓝" in plain and "红" in plain
     assert all(c == "\n" or c.isprintable() for c in plain)
     assert len({row.split()[0] for row in _bars(plain)}) == 3
     assert all(_width(line) <= 80 for line in plain.splitlines())
-    assert _STYLE.sub("", render(r, "zh", 80, True)) == plain
+    assert _STYLE.sub("", render(RULES, r, "zh", 80, True)) == plain
     monkeypatch.setenv("NO_COLOR", "1")
-    assert render(r, "zh", 80, True) == plain
+    assert render(RULES, r, "zh", 80, True) == plain
 
 
 def test_ascii_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
     """模拟只能写单字节字符的管道。方块、中文输入和样式都不能妨碍重定向。"""
     result = single_result()
     monkeypatch.setattr(sys, "stdout", SimpleNamespace(encoding="ascii"))
-    page = render(result, "zh", 80, False)
+    page = render(RULES, result, "zh", 80, False)
     assert page.isascii() and "\x1b" not in page
     assert "Ceiling" in page and "35.7" in page and "##" in page and "==" in page
 
@@ -254,8 +256,8 @@ def test_wording_agrees_with_web(lang: Language) -> None:
     )
     entries = {**a.entries, "forest": replace(a.entries["forest"], conclusion="no_evidence")}
     r = replace(r, timepoints=(replace(a, entries=entries, warnings=codes), b))
-    web = report.render(r, lang)
-    plain = "".join(render(r, lang, 80, False).split())
+    web = report.render(RULES, r, lang)
+    plain = "".join(render(RULES, r, lang, 80, False).split())
     zh = lang == "zh"
     messages = [
         *(wording.conclusion(e.conclusion, zh) for p in r.timepoints for e in p.entries.values()),
@@ -275,8 +277,8 @@ def test_score_guide_and_negative_between(lang: Language) -> None:
     parts = point.undecided_parts
     point = replace(point, undecided_parts=replace(parts, between=Interval(-0.017, -0.1, 0.1, 0.1)))
     result = replace(r, timepoints=(point,))
-    web = report.render(result, lang)
-    page = render(result, lang, 80, False)
+    web = report.render(RULES, result, lang)
+    page = render(RULES, result, lang, 80, False)
     for clue in (
         ("命中率", "没有测出稳定的分支间差异")
         if lang == "zh"
@@ -297,8 +299,8 @@ def test_uncertainty_when_start_determines_everything(lang: Language, definition
     outcomes = {"group": list("aabb"), "branch": list("1212"), "outcome": list("xxyy")}
     result = run(replace(bench, outcomes=outcomes))
     assert result.ceiling.estimate == 1
-    assert definition in report.render(result, lang)
-    assert "".join(definition.split()) in "".join(render(result, lang, 60, False).split())
+    assert definition in report.render(RULES, result, lang)
+    assert "".join(definition.split()) in "".join(render(RULES, result, lang, 60, False).split())
 
 
 @pytest.mark.parametrize(
@@ -306,7 +308,7 @@ def test_uncertainty_when_start_determines_everything(lang: Language, definition
 )
 def test_breakdown_explains_different_groups(lang: Language, detail: str) -> None:
     """拆分会另外筛选有重复记录的组，不能要求它们的和等于主表总分。"""
-    page = render(single_result(), lang, 80, False)
+    page = render(RULES, single_result(), lang, 80, False)
     assert "".join(detail.split()) in "".join(page.split())
 
 
@@ -325,8 +327,8 @@ def test_zero_tolerance_in_notes(value: float, negative: bool) -> None:
     )
     for times in [(p,), (replace(p, time=1), replace(p, time=2))]:
         result = replace(r, timepoints=times)
-        page = render(result, "zh", 80, False)
-        web = report.render(result, "zh")
+        page = render(RULES, result, "zh", 80, False)
+        web = report.render(RULES, result, "zh")
         assert ("图形只画" in page) == negative
         assert ("上限为负" in page) == negative
         assert ("上限为负" in web) == negative
@@ -347,7 +349,7 @@ def test_one_prediction_source_line(lang: Language, note: str) -> None:
             if external:
                 entries.update(dict.fromkeys(["trial", "other"], p.entries["跟着试抽猜"]))
             times.append(replace(p, entries=entries))
-        text = render(replace(r, timepoints=tuple(times)), lang, 60, False)
+        text = render(RULES, replace(r, timepoints=tuple(times)), lang, 60, False)
         lines = [line for line in text.splitlines() if note in line]
         assert len(lines) == int(external)
         if external:
@@ -370,7 +372,7 @@ def test_many_prediction_tables_fit_one_line(
     entries.update({f"external-model-{i}": entry for i in range(count)})
     result = replace(r, timepoints=(replace(point, entries=entries),))
     for lang, label in [("zh", zh), ("en", en)]:
-        lines = render(result, lang, 60, False).splitlines()
+        lines = render(RULES, result, lang, 60, False).splitlines()
         assert sum(label in line.lower() for line in lines) == 1
         assert all(_width(line) <= 60 for line in lines)
 
@@ -386,8 +388,8 @@ def test_numeric_reports(
     folder = Path(__file__).parent / "data" / "numeric"
     bench = replace(load_bench(folder / "bench.toml"), observations=None, unit="s")
     result = run(bench, predictions={"fixed": folder / "predictions.csv"})
-    web = report.render(result, lang)
-    page = render(result, lang, 80, False)
+    web = report.render(RULES, result, lang)
+    page = render(RULES, result, lang, 80, False)
     line = next(line for line in page.splitlines() if label in line)
     for content in (line, web.split(label)[1]):
         assert content.index("2.52") < content.index("fixed 2.24") < content.index("1.41")
@@ -395,19 +397,19 @@ def test_numeric_reports(
         assert guide in content
         assert ("再开平方" if lang == "zh" else "square root") in content
         assert ("结局类别" if lang == "zh" else "Hit rate") not in content
-    narrow = render(result, lang, 38, False)
+    narrow = render(RULES, result, lang, 38, False)
     assert all(_width(line) <= 38 for line in narrow.splitlines())
     assert "fixed 2.24" in narrow and "1.41" in narrow
     # 单位很长时标题独占一行，数字紧跟在下面，中间不能出现空行。
     long = replace(result, bench=replace(result.bench, unit="mg per kg of body weight per day"))
-    rows = [row.strip() for row in render(long, lang, 60, False).splitlines()]
+    rows = [row.strip() for row in render(RULES, long, lang, 60, False).splitlines()]
     start = next(i for i, row in enumerate(rows) if row.endswith(("per day）", "per day)")))
     assert "2.52" in rows[start + 1] and "fixed 2.24" in rows[start + 1]
     attack = replace(result, bench=replace(result.bench, unit="<em>秒</em>"))
-    html = report.render(attack, lang)
+    html = report.render(RULES, attack, lang)
     assert "&lt;em&gt;秒&lt;/em&gt;" in html and "<em>秒</em>" not in html
     monkeypatch.setattr(sys, "stdout", SimpleNamespace(encoding="ascii"))
-    ascii_page = render(result, lang, 80, False)
+    ascii_page = render(RULES, result, lang, 80, False)
     assert ascii_page.isascii() and "Typical error (s)" in ascii_page and "2.52" in ascii_page
 
 
@@ -423,22 +425,24 @@ def test_numeric_multi_time_and_ceiling_only() -> None:
     result = run(replace(bench, observations=None, outcomes=outcomes))
     a, b = result.timepoints
     assert b.typical_errors.full_start == 2 * a.typical_errors.full_start
-    assert "通常差多少" not in render(result, "zh", 80, False)
-    assert report.render(result, "zh").count("通常差多少") == 2
-    assert "通常差多少" in render(replace(result, timepoints=(a,)), "zh", 80, False)
+    assert "通常差多少" not in render(RULES, result, "zh", 80, False)
+    assert report.render(RULES, result, "zh").count("通常差多少") == 2
+    assert "通常差多少" in render(RULES, replace(result, timepoints=(a,)), "zh", 80, False)
 
 
 def test_bench_controls_and_tracks() -> None:
     """两张通用表也能显示逐类上限和对照。只有确有晚期来源时才解释细胞及其赛道。"""
     ordinary = single_result()
-    page = render(ordinary, "zh", 80, False)
+    page = render(RULES, ordinary, "zh", 80, False)
     assert "细胞" not in page and "克隆" not in page
     assert page.index("█") < page.index("每种类型") < page.index("打乱组号")
     assert "扣除环境差异后的上限" in page and "0.50%" in page
     result = study_result().questions[0].result
     point = result.timepoints[0]
     entries = {**point.entries, "提交方法": replace(point.entries["walk"], source="fates")}
-    page = render(replace(result, timepoints=(replace(point, entries=entries),)), "zh", 80, False)
+    page = render(
+        RULES, replace(result, timepoints=(replace(point, entries=entries),)), "zh", 80, False
+    )
     assert (
         page.index("只学早期细胞")
         < page.index("logistic")

@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 from splitfate import Array, load_bench, load_study, run
-from splitfate.cli import main
+from splitfate.cli.main import main
 from splitfate.demos.clones import exact_scores, write_study
 
 _HAND = Path(__file__).parent / "data" / "hand"
@@ -228,7 +228,7 @@ def test_output_options(
     output = capsys.readouterr()
     assert output.out.startswith("Scores\n") and output.out.isascii() and not output.err
     assert "result.json" in output.out and "groups.csv" in output.out
-    result, lang, width, actual_color = render.call_args.args
+    _, result, lang, width, actual_color = render.call_args.args
     assert render.call_count == 1 and (lang, width, actual_color) == ("en", 90, color)
     assert result.timepoints[0].warnings.count("few_groups") == 1
     page = tmp_path / "report.html"
@@ -422,7 +422,7 @@ def test_demo(
             assert sum(2 if east_asian_width(c) in "WF" else 1 for c in line) <= 60
     for filename in ("groups.csv", "result.json", "report.html"):
         assert "    " + os.path.relpath(tmp_path / filename) in output.out.splitlines()
-    result = render.call_args.args[0]
+    result = render.call_args.args[1]
     assert result.settings["learning_curve"] is False
     if world:
         names = ["看清起点", "只知道行号"] if language == "zh" else ["Full start", "Row only"]
@@ -698,7 +698,7 @@ def test_study_commands(
 ) -> None:
     """检查列出全部题，判卷按配置顺序只跑所选题，计分题和条件对照共用一份网页。"""
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("splitfate.grading.analysis.cross_fit", Mock(side_effect=AssertionError))
+    monkeypatch.setattr("splitfate.grading.forecasts.cross_fit", Mock(side_effect=AssertionError))
     assert main(["check", str(study_path)]) == 0
     checks = capsys.readouterr().out
     assert "数据体检" in checks and "训练的组 115" in checks and checks.count("评估组 89") == 2
