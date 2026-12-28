@@ -92,14 +92,17 @@ def paired(ids: Samples, barcodes: Barcodes, minimum: int) -> int:
 
 def write_cells(
     data: Path, cultures: list[Culture], barcodes: Barcodes, experiment: Experiment, eligible: bool
-) -> list[int]:
+) -> dict[str, list[int]]:
     """写出本地谱系表。只有入选研究才做分类和标志基因题，未入选实验只保留跨实验核对所需的条码。"""
     if not np.array_equal(cultures[0].genes, cultures[1].genes):
         raise ValueError("两份培养的基因编号或名称不同。")
     keys = [(i, cell) for i, culture in enumerate(cultures) for cell in culture.cells.tolist()]
     samples = np.asarray([i for i, _ in keys])
     ids = np.asarray([f"{experiment.samples[i].split('_')[0]}:{cell}" for i, cell in keys])
-    reference = np.asarray([cell not in barcodes.seen[i] for i, cell in keys])
+    # 无达标条码和完全无读段分别拟合。未获克隆编号的多重命中不能混入任何一套参考细胞。
+    qualifying = barcodes.qualifying(experiment.minimum)
+    reference = np.asarray([key not in qualifying for key in keys])
+    strict = np.asarray([cell not in barcodes.seen[i] for i, cell in keys])
     assignments = barcodes.clones(experiment.minimum)
     clones = [assignments.get(key, "") for key in keys]
     columns: dict[str, Array] = {}
@@ -109,6 +112,8 @@ def write_cells(
         symbols = cultures[0].genes[:, 1]
         states = classify(matrix, symbols, samples, reference)
         columns.update(states.labels)
+        original = classify(matrix, symbols, samples, strict)
+        columns.update({f"strict_{key}": values for key, values in original.labels.items()})
         for marker in MARKERS:
             (gene,) = np.flatnonzero(symbols == marker)
             columns[marker] = matrix[:, [gene]].toarray().ravel()
@@ -119,7 +124,9 @@ def write_cells(
         io.TextIOWrapper(packed, encoding="utf-8", newline="") as stream,
     ):
         writer = csv.writer(stream, lineterminator="\n")
-        writer.writerow(["cell", "clone", "day", "culture", "reference", *columns])
+        writer.writerow(
+            ["cell", "clone", "day", "culture", "reference", "strict_reference", *columns]
+        )
         for j, (i, _) in enumerate(keys):
             writer.writerow(
                 [
@@ -128,10 +135,14 @@ def write_cells(
                     0,
                     experiment.samples[i].split("_")[0],
                     int(reference[j]),
+                    int(strict[j]),
                     *(col[j] for col in columns.values()),
                 ]
             )
-    return [int(np.sum(reference & (samples == i))) for i in range(2)]
+    return {
+        name: [int(np.sum(mask & (samples == i))) for i in range(2)]
+        for name, mask in (("reference", reference), ("strict_reference", strict))
+    }
 
 
 def prepare(folder: Path, name: str) -> None:
@@ -166,7 +177,7 @@ def prepare(folder: Path, name: str) -> None:
         "minimum": experiment.minimum,
         "before_qc": [len(x) for x in all_ids],
         "after_qc": [len(x) for x in filtered],
-        "reference": reference,
+        **reference,
         "pairs_before_qc": paired(all_ids, barcodes, experiment.minimum),
         "pairs": pairs,
         "included": eligible,

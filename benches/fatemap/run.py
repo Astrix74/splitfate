@@ -20,8 +20,8 @@ import numpy as np
 
 from benches.downloads import fingerprint
 from benches.fatemap.barcodes import EXPERIMENTS
-from benches.fatemap.states import SENSITIVITY
-from splitfate import Study, load_study, make_bench, run, run_study, save
+from benches.fatemap.states import MARKERS, SENSITIVITY
+from splitfate import Array, Study, load_study, make_bench, run, run_study, save
 
 RESULTS = Path(__file__).parent / "results"
 STUDIES = ("wm989", "wm983b", "untreated")
@@ -53,37 +53,110 @@ def screening(folder: Path) -> dict[str, object]:
     }
 
 
-def sensitivity(study: Study, path: Path) -> dict[str, object]:
-    """体检通过后只替换状态列，按编号对齐，保留同一批克隆、分支和重抽样设置。"""
-    with gzip.open(path, "rt", encoding="utf-8", newline="") as stream:
-        labels = {
-            row["cell"]: tuple(row[name] for name in SENSITIVITY) for row in csv.DictReader(stream)
+def paired_cells(study: Study) -> Array:
+    """标记两份培养都出现的克隆对应的行，用于识别结局没有变异的题。"""
+    clones = study.cells.clone
+    samples = study.cells.columns["culture"]
+    left, right = np.unique(samples)
+    common = (set(clones[samples == left]) & set(clones[samples == right])) - {""}
+    return np.isin(clones, list(common))
+
+
+def profile(study: Study, labels: Array, reference: Array, paired: Array) -> dict[str, object]:
+    """按六类汇总质控后的全部细胞。培养占比以各自的细胞数为分母，标志基因用未减均值的对数表达。"""
+    cells = study.cells
+    samples = cells.columns["culture"]
+    cultures = {str(name): samples == name for name in np.unique(samples)}
+    tagged = cells.clone != ""
+    if np.any(tagged & reference):
+        raise ValueError("参考细胞里出现了有克隆编号的细胞，请重新制表。")
+    markers = {gene: cells.columns[gene].astype(float) for gene in MARKERS}
+    result: dict[str, object] = {}
+    for label in np.unique(labels):
+        members = labels == label
+        size = int(members.sum())
+        row: dict[str, object] = {
+            "cells": size,
+            "paired_cells": int(np.sum(members & paired)),
+            "by_culture": {name: float(members[mask].mean()) for name, mask in cultures.items()},
+            "marker_means": {
+                gene: float(values[members].mean()) for gene, values in markers.items()
+            },
         }
-    rows = np.asarray([labels[cell] for cell in study.cells.cell])
+        # 两个方向都列出，分别回答“该类中多少是参考细胞”和“参考细胞有多少落在该类”。
+        for key, mask in (("reference", reference), ("tagged", tagged)):
+            count = int(np.sum(mask & members))
+            row[key] = {
+                "cells": count,
+                "share_of_class": count / size,
+                "share_of_group": count / int(mask.sum()),
+            }
+        result[str(label)] = row
+    return result
+
+
+def score_states(study: Study, labels: Array, paired: Array) -> dict[str, object]:
+    """仅有一种成对结局时上限无定义。其余情况交给公开接口，其他输入错误照常抛出。"""
+    classes = np.unique(labels[paired])
+    summary: dict[str, object] = {
+        "pairs": len(np.unique(study.cells.clone[paired])),
+        "classes": classes.tolist(),
+    }
+    if len(classes) == 1:
+        return {**summary, "ceiling": None, "reason": "no_variation"}
     question = next(q for q in study.questions if q.key == "fate")
+    changed = replace(study, cells=replace(study.cells, type=labels), questions=(question,))
+    point = run(make_bench(changed, question), learning_curve=False).timepoints[0]
+    return {**summary, "ceiling": asdict(point.ceiling)}
+
+
+def sensitivity(study: Study, path: Path, paired: Array) -> dict[str, object]:
+    """体检通过后按细胞编号对齐两套参考口径的各项分类，保持克隆、培养和重抽样设置不变。"""
+    with gzip.open(path, "rt", encoding="utf-8", newline="") as stream:
+        by_id = {row["cell"]: row for row in csv.DictReader(stream)}
+    rows = [by_id[cell] for cell in study.cells.cell]
     results: dict[str, object] = {}
-    for name, states in zip(SENSITIVITY, rows.T, strict=True):
-        changed = replace(study, cells=replace(study.cells, type=states), questions=(question,))
-        point = run(make_bench(changed, question), learning_curve=False).timepoints[0]
-        results[name] = {
-            "pairs": point.counts.pairs,
-            "classes": point.classes,
-            "ceiling": asdict(point.ceiling),
+    for rule, prefix in (("no_qualifying_barcode", ""), ("no_reads", "strict_")):
+        reference = np.asarray([row[prefix + "reference"] == "1" for row in rows])
+        labels = np.asarray([row[prefix + "type"] for row in rows])
+        alternatives = {}
+        for name in SENSITIVITY:
+            states = np.asarray([row[prefix + name] for row in rows])
+            alternatives[name] = score_states(study, states, paired)
+        results[rule] = {
+            **score_states(study, labels, paired),
+            "profile": profile(study, labels, reference, paired),
+            "alternatives": alternatives,
         }
     return results
 
 
 def summarize(path: Path) -> dict[str, object]:
-    """保留正式题及五道数值题的公开汇总，含每份至少两个细胞的重算结果。逐克隆表只写入临时目录。"""
+    """正式题和五道数值题共用一次体检。无变异的题保留原因，不影响其余题和分类对照。"""
     study = load_study(path / "study.toml")
-    result = run_study(study, walk=False, learning_curve=False)
+    paired = paired_cells(study)
+    selected = []
+    for q in study.questions:
+        values = (
+            study.cells.type
+            if q.outcome == "type"
+            else study.cells.columns[q.outcome].astype(float)
+        )
+        if len(np.unique(values[paired])) != 1:
+            selected.append(q.key)
+    result = run_study(study, questions=selected, walk=False, learning_curve=False)
     if not result.questions:
         raise ValueError(f"{study.name} 的体检未通过，请先运行 splitfate check。")
     with TemporaryDirectory() as tmp:
         save(result, tmp)
-        summary: dict[str, object] = json.loads((Path(tmp) / "study.json").read_bytes())
-    summary["sensitivity"] = sensitivity(study, path / "data/cells.csv.gz")
-    return summary
+        summary = json.loads((Path(tmp) / "study.json").read_bytes())
+    scored = {q["key"]: q for q in summary["questions"]}
+    summary["questions"] = [
+        scored.get(q.key, {"key": q.key, "name": q.name, "result": None, "reason": "no_variation"})
+        for q in study.questions
+    ]
+    summary["sensitivity"] = sensitivity(study, path / "data/cells.csv.gz", paired)
+    return dict(summary)
 
 
 def write_summary(path: Path, summary: dict[str, object], start: float) -> None:

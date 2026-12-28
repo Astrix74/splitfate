@@ -186,7 +186,11 @@ def test_pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         ).read_bytes()
     with gzip.open(path / "data/cells.csv.gz", "rt", encoding="utf-8") as stream:
         rows = list(csv.DictReader(stream))
-    assert sum(int(r["reference"]) for r in rows) == 140
+    assert sum(int(r["reference"]) for r in rows) == 142
+    assert sum(int(r["strict_reference"]) for r in rows) == 140
+    # 第 48 号只有弱读段，第 49 号有两条达标条码。
+    assert rows[48]["reference"] == "1" and rows[48]["strict_reference"] == "0"
+    assert rows[49]["reference"] == "0" and rows[49]["clone"] == ""
     assert sum(bool(r["clone"]) for r in rows) == 96
     assert not any(r["reference"] == "1" and r["clone"] for r in rows)
     summary = run.summarize(path)
@@ -200,13 +204,60 @@ def test_pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         assert question["variants"][0]["rule"] == "min2"
         assert question["variants"][0]["groups"] == 24
         assert question["variants"][0]["ceiling"] == question["result"]["ceiling"]
-    assert set(summary["sensitivity"]) == set(states.SENSITIVITY)
-    assert all(row["pairs"] == 24 for row in summary["sensitivity"].values())
+    assert set(summary["sensitivity"]) == {"no_qualifying_barcode", "no_reads"}
+    for rule, prefix in (("no_qualifying_barcode", ""), ("no_reads", "strict_")):
+        result = summary["sensitivity"][rule]
+        assert result["pairs"] == 24
+        assert set(result["alternatives"]) == set(states.SENSITIVITY)
+        assert all(item["pairs"] == 24 for item in result["alternatives"].values())
+        for label, profile in result["profile"].items():
+            members = [row for row in rows if row[prefix + "type"] == label]
+            assert profile["cells"] == len(members)
+            assert profile["paired_cells"] == sum(bool(r["clone"]) for r in members)
+            for gene in states.MARKERS:
+                assert profile["marker_means"][gene] == pytest.approx(
+                    np.mean([float(r[gene]) for r in members])
+                )
+            for culture, share in profile["by_culture"].items():
+                assert share == pytest.approx(sum(r["culture"] == culture for r in members) / 120)
+            for key, column in (("reference", prefix + "reference"), ("tagged", "clone")):
+                count = sum(r[column] not in ("", "0") for r in members)
+                total = sum(r[column] not in ("", "0") for r in rows)
+                assert profile[key]["cells"] == count
+                assert profile[key]["share_of_class"] == pytest.approx(count / len(members))
+                assert profile[key]["share_of_group"] == pytest.approx(count / total)
+    assert (
+        summary["sensitivity"]["no_qualifying_barcode"]["ceiling"]
+        == summary["questions"][0]["result"]["ceiling"]
+    )
     assert "cell1_" not in json.dumps(summary)
     wrong = next((tmp_path / "b/raw").glob("*matrix*"))
     wrong.write_bytes(b"bad")
     with pytest.raises(ValueError, match="SHA-256"):
         prepare.prepare(tmp_path / "b", "FM01")
+
+
+def test_one_state_in_pairs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """只改成对组的两套分类使其退化，不可误报零分，也不能丢掉基因题和其他分类。"""
+    synthetic(tmp_path, monkeypatch, False)
+    path = tmp_path / "wm989"
+    table = path / "data/cells.csv.gz"
+    with gzip.open(table, "rt", encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    for row in rows:
+        if row["clone"]:
+            row["type"] = row["strict_type"] = row["k3"] = "only"
+    with gzip.open(table, "wt", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    summary = run.summarize(path)
+    assert summary["questions"][0]["result"] is None
+    assert all(q["result"]["ceiling"] for q in summary["questions"][1:])
+    for result in summary["sensitivity"].values():
+        assert result["ceiling"] is None and result["reason"] == "no_variation"
+        assert result["alternatives"]["k4"]["ceiling"] is not None
+    assert summary["sensitivity"]["no_qualifying_barcode"]["alternatives"]["k3"]["ceiling"] is None
 
 
 def test_cross_experiment_overlap(tmp_path: Path) -> None:

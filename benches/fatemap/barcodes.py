@@ -62,10 +62,18 @@ EXPERIMENTS = {
 
 @dataclass(frozen=True)
 class Barcodes:
-    """保留计数和原表里出现过的细胞。条码不可靠的细胞既不参加计分，也不用于学习分类。"""
+    """区分原表有读段、条码计数达标和最终能分配克隆编号三种情况，供两种参考细胞筛法使用。"""
 
     seen: Samples
     support: dict[tuple[str, int, str], int]
+
+    def qualifying(self, minimum: int) -> set[tuple[int, str]]:
+        """按样本和细胞编号列出有达标条码的细胞。包括多条命中和跨样本冲突，不让它们进入拟合。"""
+        return {
+            (sample, cell)
+            for (cell, sample, _), support in self.support.items()
+            if support >= minimum
+        }
 
     def clones(self, minimum: int) -> dict[tuple[int, str], str]:
         """先按样本和条码筛计数，再按作者的 group_by(cellID) 跨两份培养排除多重命中。"""
