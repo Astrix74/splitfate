@@ -62,17 +62,19 @@ We used day 2.5 gene expression from [CellTag-multi](benches/celltag/README.md) 
 
 ## Do descendants of the same human melanoma cell reach the same state after treatment?
 
-In [FateMap](benches/fatemap/README.md), imagine drawing one descendant of the same clone from each of two cultures. How often do they occupy the same expression state? We defined six states separately in each experiment. The ceiling measures agreement beyond chance, in points. Brackets show 95% intervals from resampling clones.
+[FateMap](benches/fatemap/README.md) split descendants of the same clone between two cultures. If we draw one descendant from each, do their expression states match? We defined six states per experiment using reference cells with no barcode meeting the count threshold. The ceiling measures agreement beyond chance, in points. Brackets show 95% intervals from resampling clones.
 
-| Experiment | Paired clones | No barcode met the threshold | No barcode reads (first run) |
+| Experiment | Paired clones | Mean subtracted (original rule) | Mean retained |
 |---|---:|---:|---:|
-| [FM01 · WM989 with vemurafenib](benches/fatemap/results/wm989.json) | 77 | 59.2 [47.9, 69.5] | 58.9 [47.3, 69.2] |
-| [FM05 · WM983B with vemurafenib](benches/fatemap/results/wm983b.json) | 313 | 23.4 [16.4, 29.9] | 1.7 [-1.6, 6.5] |
-| [FM06 · WM989 without drug](benches/fatemap/results/untreated.json) | 2,057 | 30.8 [28.0, 33.4] | Undefined (one state) |
+| [FM01 · WM989 with vemurafenib](benches/fatemap/results/wm989.json) | 77 | 59.2 [47.9, 69.5] | 43.0 [32.5, 52.5] |
+| [FM05 · WM983B with vemurafenib](benches/fatemap/results/wm983b.json) | 313 | 23.4 [16.4, 29.9] | 33.2 [25.2, 41.0] |
+| [FM06 · WM989 without drug](benches/fatemap/results/untreated.json) | 2,057 | 30.8 [28.0, 33.4] | 29.7 [26.9, 32.3] |
 
-**We changed which cells defined the states after seeing the first results.** Requiring zero barcode reads left just 54 reference cells in FM06. After fitting 50 principal components, all descendants of paired clones fell into one state. To align with LARRY and CellTag-multi, we included reference cells with reads but no barcode meeting the count threshold. Cells with multiple qualifying barcodes were excluded from both fitting and scoring. All other rules stayed fixed. FM05 was sensitive to this choice and to the number of states. With the new reference set and eight states, its ceiling was −12.6 points.
+**Neither 23.4 nor 33.2 points settles the question for FM05.** Subtracting each culture’s reference mean assumes the two reference populations have similar compositions. FM05 violated that assumption. A check added after we saw the results showed that subtraction moved two initially similar populations of descendants apart. Comparing individual genes avoids this step. The FM05 ceiling was 45.2 points for MLANA and −0.8 for ACTA2.
 
-[Goyal et al.](https://doi.org/10.1038/s41586-023-06342-8) compared the overall expression profiles of a clone’s descendants across cultures and concluded that the type of resistance was largely determined before treatment. Two similar populations can each contain a mix of states, so two draws can disagree. These scores cannot tell us what fraction of cells had a predetermined fate. Only clones that survived and were detected in both cultures qualified. FM01 and FM06 shared no barcodes, so we cannot predict a clone’s outcome from its untreated relatives or infer a drug effect from the difference in ceilings.
+The reference set matters too. Using only cells with no barcode reads gave 58.9 points for FM01 and 1.7 for FM05. All paired descendants in FM06 fell into one state. We adopted the reference set above after seeing this result. Cells with multiple qualifying barcodes were excluded from fitting and scoring. With the original reference set, FM05 still scored only 2.6 points when we retained the means. Why the two reference sets differ so much remains unclear.
+
+[Goyal et al.](https://doi.org/10.1038/s41586-023-06342-8) compared whole populations of descendants and concluded that the type of resistance was largely determined before treatment. Two similar populations can each contain several states, so two draws can disagree. These scores cannot tell us what fraction of cells had a predetermined fate. Only clones that survived and were detected in both cultures qualified. FM01 and FM06 shared no barcodes, so these comparisons cannot predict a clone’s outcome from untreated relatives or establish a drug effect.
 
 ## Bring your own data
 

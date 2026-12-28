@@ -17,10 +17,11 @@ if __name__ == "__main__":
     os.environ["VECLIB_MAXIMUM_THREADS"] = "1"
 
 import numpy as np
+from threadpoolctl import threadpool_limits
 
 from benches.downloads import fingerprint
+from benches.fatemap import diagnostics, states
 from benches.fatemap.barcodes import EXPERIMENTS
-from benches.fatemap.states import MARKERS, SENSITIVITY
 from splitfate import Array, Study, load_study, make_bench, run, run_study, save
 
 RESULTS = Path(__file__).parent / "results"
@@ -53,15 +54,6 @@ def screening(folder: Path) -> dict[str, object]:
     }
 
 
-def paired_cells(study: Study) -> Array:
-    """标记两份培养都出现的克隆对应的行，用于识别结局没有变异的题。"""
-    clones = study.cells.clone
-    samples = study.cells.columns["culture"]
-    left, right = np.unique(samples)
-    common = (set(clones[samples == left]) & set(clones[samples == right])) - {""}
-    return np.isin(clones, list(common))
-
-
 def profile(study: Study, labels: Array, reference: Array, paired: Array) -> dict[str, object]:
     """按六类汇总质控后的全部细胞。培养占比以各自的细胞数为分母，标志基因用未减均值的对数表达。"""
     cells = study.cells
@@ -70,7 +62,7 @@ def profile(study: Study, labels: Array, reference: Array, paired: Array) -> dic
     tagged = cells.clone != ""
     if np.any(tagged & reference):
         raise ValueError("参考细胞里出现了有克隆编号的细胞，请重新制表。")
-    markers = {gene: cells.columns[gene].astype(float) for gene in MARKERS}
+    markers = {gene: cells.columns[gene].astype(float) for gene in states.MARKERS}
     result: dict[str, object] = {}
     for label in np.unique(labels):
         members = labels == label
@@ -95,46 +87,69 @@ def profile(study: Study, labels: Array, reference: Array, paired: Array) -> dic
     return result
 
 
-def score_states(study: Study, labels: Array, paired: Array) -> dict[str, object]:
-    """仅有一种成对结局时上限无定义。其余情况交给公开接口，其他输入错误照常抛出。"""
-    classes = np.unique(labels[paired])
-    summary: dict[str, object] = {
-        "pairs": len(np.unique(study.cells.clone[paired])),
-        "classes": classes.tolist(),
-    }
-    if len(classes) == 1:
-        return {**summary, "ceiling": None, "reason": "no_variation"}
-    question = next(q for q in study.questions if q.key == "fate")
-    changed = replace(study, cells=replace(study.cells, type=labels), questions=(question,))
-    point = run(make_bench(changed, question), learning_curve=False).timepoints[0]
-    return {**summary, "ceiling": asdict(point.ceiling)}
+def score_states(
+    study: Study,
+    labels: Array,
+    paired: diagnostics.Pairs,
+    features: Array,
+    reference: Array,
+    k: int,
+) -> dict[str, object]:
+    """按固定分类计算上限、按培养校正的上限和比例差，再单独核对更换初始中心的影响。"""
+    summary = diagnostics.composition(paired, labels)
+    estimate = None
+    if len(np.unique(labels[paired.selected])) == 1:
+        summary.update(ceiling=None, adjusted=None, reason="no_variation")
+    else:
+        question = next(q for q in study.questions if q.key == "fate")
+        changed = replace(study, cells=replace(study.cells, type=labels), questions=(question,))
+        point = run(make_bench(changed, question), learning_curve=False).timepoints[0]
+        estimate = point.ceiling.estimate
+        summary["ceiling"] = asdict(point.ceiling)
+        summary["adjusted"] = asdict(point.adjusted) if point.adjusted is not None else None
+    summary["seed_range"] = diagnostics.seed_range(paired, features, reference, k, estimate)
+    return summary
 
 
-def sensitivity(study: Study, path: Path, paired: Array) -> dict[str, object]:
-    """体检通过后按细胞编号对齐两套参考口径的各项分类，保持克隆、培养和重抽样设置不变。"""
-    with gzip.open(path, "rt", encoding="utf-8", newline="") as stream:
+def sensitivity(study: Study, data: Path, paired: diagnostics.Pairs) -> dict[str, object]:
+    """体检通过后按细胞编号对齐两套投影和分类。所有对照共用成对克隆和抽样设置。"""
+    with gzip.open(data / "cells.csv.gz", "rt", encoding="utf-8", newline="") as stream:
         by_id = {row["cell"]: row for row in csv.DictReader(stream)}
     rows = [by_id[cell] for cell in study.cells.cell]
     results: dict[str, object] = {}
-    for rule, prefix in (("no_qualifying_barcode", ""), ("no_reads", "strict_")):
-        reference = np.asarray([row[prefix + "reference"] == "1" for row in rows])
-        labels = np.asarray([row[prefix + "type"] for row in rows])
-        alternatives = {}
-        for name in SENSITIVITY:
-            states = np.asarray([row[prefix + name] for row in rows])
-            alternatives[name] = score_states(study, states, paired)
-        results[rule] = {
-            **score_states(study, labels, paired),
-            "profile": profile(study, labels, reference, paired),
-            "alternatives": alternatives,
-        }
+    samples = study.cells.columns["culture"]
+    with np.load(data / "features.npz", allow_pickle=False) as archive, threadpool_limits(limits=1):
+        index = {cell: i for i, cell in enumerate(archive["cell"])}
+        order = [index[cell] for cell in study.cells.cell]
+        for rule, prefix in (("no_qualifying_barcode", ""), ("no_reads", "strict_")):
+            reference = np.asarray([row[prefix + "reference"] == "1" for row in rows])
+            raw = archive[prefix + "uncentered"][order]
+            centered = states.center(raw, samples, reference)
+            scores = {}
+            for name, k in {"type": 6, **states.SENSITIVITY}.items():
+                labels = np.asarray([row[prefix + name] for row in rows])
+                features = raw if name.startswith("uncentered") else centered
+                scores[name] = score_states(study, labels, paired, features, reference, k)
+            main = np.asarray([row[prefix + "type"] for row in rows])
+            results[rule] = {
+                **scores.pop("type"),
+                "cultures": paired.cultures.tolist(),
+                "reference_cells": int(reference.sum()),
+                "components": raw.shape[1],
+                "distance": {
+                    "uncentered": diagnostics.distance(paired, raw),
+                    "centered": diagnostics.distance(paired, centered),
+                },
+                "profile": profile(study, main, reference, paired.selected),
+                "alternatives": scores,
+            }
     return results
 
 
 def summarize(path: Path) -> dict[str, object]:
     """正式题和五道数值题共用一次体检。无变异的题保留原因，不影响其余题和分类对照。"""
     study = load_study(path / "study.toml")
-    paired = paired_cells(study)
+    paired = diagnostics.pairs(study.cells.clone, study.cells.columns["culture"])
     selected = []
     for q in study.questions:
         values = (
@@ -142,7 +157,7 @@ def summarize(path: Path) -> dict[str, object]:
             if q.outcome == "type"
             else study.cells.columns[q.outcome].astype(float)
         )
-        if len(np.unique(values[paired])) != 1:
+        if len(np.unique(values[paired.selected])) != 1:
             selected.append(q.key)
     result = run_study(study, questions=selected, walk=False, learning_curve=False)
     if not result.questions:
@@ -155,7 +170,14 @@ def summarize(path: Path) -> dict[str, object]:
         scored.get(q.key, {"key": q.key, "name": q.name, "result": None, "reason": "no_variation"})
         for q in study.questions
     ]
-    summary["sensitivity"] = sensitivity(study, path / "data/cells.csv.gz", paired)
+    summary["settings"]["coordinates"] = study.coordinates
+    summary["sensitivity_settings"] = {
+        "kmeans_seeds": list(states.SEEDS),
+        "kmeans_n_init": states.INITIALIZATIONS,
+        "swaps": diagnostics.SWAPS,
+        "swap_seed": diagnostics.SWAP_SEED,
+    }
+    summary["sensitivity"] = sensitivity(study, path / "data", paired)
     return dict(summary)
 
 

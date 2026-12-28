@@ -130,6 +130,10 @@ def test_reference_only(monkeypatch: pytest.MonkeyPatch) -> None:
     matrix[~reference] = rng.normal(300, 100, (50, 80))
     second = states.classify(csc_array(matrix), genes, samples, reference)
     np.testing.assert_array_equal(first.features[reference], second.features[reference])
+    np.testing.assert_array_equal(first.uncentered[reference], second.uncentered[reference])
+    np.testing.assert_array_equal(
+        first.features, states.center(first.uncentered, samples, reference)
+    )
     for i in (0, 1):
         np.testing.assert_allclose(
             first.features[reference & (samples == i)].mean(0), 0, atol=1e-12
@@ -194,6 +198,7 @@ def test_pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert sum(bool(r["clone"]) for r in rows) == 96
     assert not any(r["reference"] == "1" and r["clone"] for r in rows)
     summary = run.summarize(path)
+    assert summary["settings"]["coordinates"] == "unbarcoded"
     assert [q["key"] for q in summary["questions"]] == [
         "fate",
         *(m.lower() for m in states.MARKERS),
@@ -208,6 +213,9 @@ def test_pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     for rule, prefix in (("no_qualifying_barcode", ""), ("no_reads", "strict_")):
         result = summary["sensitivity"][rule]
         assert result["pairs"] == 24
+        assert result["components"] == 5
+        assert result["reference_cells"] == (140 if prefix else 142)
+        assert set(result["distance"]) == {"uncentered", "centered"}
         assert set(result["alternatives"]) == set(states.SENSITIVITY)
         assert all(item["pairs"] == 24 for item in result["alternatives"].values())
         for label, profile in result["profile"].items():
@@ -256,6 +264,8 @@ def test_one_state_in_pairs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     assert all(q["result"]["ceiling"] for q in summary["questions"][1:])
     for result in summary["sensitivity"].values():
         assert result["ceiling"] is None and result["reason"] == "no_variation"
+        assert result["adjusted"] is None and result["total_variation"] == 0
+        assert result["seed_range"]["estimates"][0] is None
         assert result["alternatives"]["k4"]["ceiling"] is not None
     assert summary["sensitivity"]["no_qualifying_barcode"]["alternatives"]["k3"]["ceiling"] is None
 

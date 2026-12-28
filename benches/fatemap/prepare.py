@@ -117,7 +117,14 @@ def write_cells(
         for marker in MARKERS:
             (gene,) = np.flatnonzero(symbols == marker)
             columns[marker] = matrix[:, [gene]].toarray().ravel()
-        np.savez_compressed(data / "features.npz", cell=ids, values=states.features)
+        # 通用体检仍只读 values。两种参考口径下的原始投影供位置核对和换种子使用。
+        np.savez_compressed(
+            data / "features.npz",
+            cell=ids,
+            values=states.features,
+            uncentered=states.uncentered,
+            strict_uncentered=original.uncentered,
+        )
     # day=0 以这次唯一的终点采样为时间原点，不推断实际培养天数。
     with (
         gzip.GzipFile(data / "cells.csv.gz", "wb", mtime=0) as packed,

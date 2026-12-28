@@ -1,5 +1,6 @@
 """离线核对公开成绩单、输入指纹和中英文首页，防止误发逐细胞或逐克隆记录。"""
 
+import csv
 import json
 import re
 from pathlib import Path
@@ -33,6 +34,13 @@ def test_published_summary(study: str) -> None:
     assert not re.search(r"[ACGT]{50}|GSM\d+:[ACGT]{16}", raw)
     data = json.loads(raw)
     assert not data["accepted"]
+    assert data["settings"]["coordinates"] == "unbarcoded"
+    assert data["sensitivity_settings"] == {
+        "kmeans_seeds": list(range(5)),
+        "kmeans_n_init": 10,
+        "swaps": 10_000,
+        "swap_seed": 0,
+    }
     assert not any(check["status"] == "stop" for check in data["checks"])
     assert any(
         check["code"] == "collisions" and check["status"] == "skip" for check in data["checks"]
@@ -48,13 +56,19 @@ def test_published_summary(study: str) -> None:
         profile = result["profile"].values()
         counts = record["strict_reference" if rule == "no_reads" else "reference"]
         assert sum(row["reference"]["cells"] for row in profile) == sum(counts)
+        assert result["reference_cells"] == sum(counts)
+        assert result["components"] == 50
+        assert result["cultures"] == [sample.split("_")[0] for sample in record["samples"]]
+        assert set(result["distance"]) == {"centered", "uncentered"}
+        for distance in result["distance"].values():
+            assert distance["observed"] >= 0
+            assert 0 < distance["swap_mean"] < distance["swap_p95"]
         for key in ("reference", "tagged"):
             assert sum(row[key]["share_of_group"] for row in profile) == pytest.approx(1.0)
         for sample in record["samples"]:
             column = sample.split("_")[0]
             assert sum(row["by_culture"][column] for row in profile) == pytest.approx(1.0)
         assert set(result["alternatives"]) == set(states.SENSITIVITY)
-        assert all(row["pairs"] == record["pairs"] for row in result["alternatives"].values())
         assert len(result["profile"]) == 6
         assert sum(row["cells"] for row in result["profile"].values()) == data["study"]["cells"]
         for row in result["profile"].values():
@@ -79,17 +93,85 @@ def test_published_summary(study: str) -> None:
         assert point["ceiling"] == point["all_pairs_ceiling"]
         min2 = next(v for v in q["variants"] if v["rule"] == "min2")
         assert (min2["ceiling"] is None) == (min2["groups"] < 20)
-    ceiling = data["questions"][0]["result"]["ceiling"]
-    assert ceiling == data["sensitivity"]["no_qualifying_barcode"]["ceiling"]
-    estimate, low, high = (100 * ceiling[k] for k in ("estimate", "low", "high"))
-    for home in ("README.md", "README.en.md"):
-        lines = (ROOT / home).read_text(encoding="utf-8").splitlines()
-        line = next(s for s in lines if f"benches/fatemap/results/{study}.json" in s)
+    main = data["sensitivity"]["no_qualifying_barcode"]
+    for field in ("ceiling", "adjusted"):
+        assert data["questions"][0]["result"][field] == main[field]
+    for home in (ROOT / "README.md", ROOT / "README.en.md", FOLDER / "README.md"):
+        lines = home.read_text(encoding="utf-8").splitlines()
+        line = next(s for s in lines if f"results/{study}.json" in s)
         assert str(record["pairs"]) in line.replace(",", "")
-        assert f"{estimate:.1f} [{low:.1f}, {high:.1f}]" in line
-        if strict["ceiling"] is not None:
-            v, lo, hi = (100 * strict["ceiling"][k] for k in ("estimate", "low", "high"))
+        for item in (main, main["alternatives"]["uncentered"]):
+            v, lo, hi = (100 * item["ceiling"][k] for k in ("estimate", "low", "high"))
             assert f"{v:.1f} [{lo:.1f}, {hi:.1f}]" in line
+
+
+@pytest.mark.parametrize("study", run.STUDIES)
+@pytest.mark.parametrize("rule", ["no_reads", "no_qualifying_barcode"])
+def test_classification_checks(study: str, rule: str) -> None:
+    """逐项核对两种类别比例、绝对差和换种子范围。不能忽略无变异的重复。"""
+    data = json.loads((run.RESULTS / f"{study}.json").read_bytes())
+    result = data["sensitivity"][rule]
+    num_pairs = data["questions"][0]["result"]["counts"]["pairs"]
+    for row in (result, *result["alternatives"].values()):
+        assert row["pairs"] == num_pairs
+        assert row["classes"] == list(row["composition"])
+        parts = row["composition"].values()
+        for field in ("clone_shares", "cell_shares"):
+            for i in range(2):
+                assert sum(part[field][i] for part in parts) == pytest.approx(1.0)
+        shares = (part["clone_shares"] for part in parts)
+        assert row["total_variation"] == pytest.approx(sum(abs(x - y) for x, y in shares) / 2)
+        assert all(0 <= p["clones_both"] <= p["clones_any"] <= row["pairs"] for p in parts)
+        seeds = row["seed_range"]
+        values = seeds["estimates"]
+        valid = [v for v in values if v is not None]
+        assert len(values) == 5
+        assert seeds["min"] == min(valid, default=None)
+        assert seeds["max"] == max(valid, default=None)
+        if row["ceiling"] is None:
+            assert len(row["classes"]) == 1 and row["reason"] == "no_variation"
+            assert row["adjusted"] is None and values[0] is None
+        else:
+            assert values[0] == row["ceiling"]["estimate"]
+            assert row["adjusted"] is not None
+
+
+@pytest.mark.parametrize("study", run.STUDIES)
+def test_posthoc_tables(study: str) -> None:
+    """核对说明里的两组类数和距离对照，防止抄反两种平移方式或把随机均值当成实测距离。"""
+    guide = (FOLDER / "README.md").read_text(encoding="utf-8")
+    data = json.loads((run.RESULTS / f"{study}.json").read_bytes())
+    main = data["sensitivity"]["no_qualifying_barcode"]
+    name = next(key for key, x in EXPERIMENTS.items() if x.study == study)
+    for prefix, title in (("", "减"), ("uncentered_", "不减")):
+        scores = []
+        for k in (3, 4, 6, 8, 12, 15):
+            if k == 6:
+                item = main["alternatives"]["uncentered"] if prefix else main
+            else:
+                item = main["alternatives"][f"{prefix}k{k}"]
+            scores.append(f"{100 * item['ceiling']['estimate']:.1f}")
+        assert f"| {name} | {title} | " + " | ".join(scores) + " |" in guide
+    distances = [
+        f"{main['distance'][key][field]:.2f}"
+        for key in ("uncentered", "centered")
+        for field in ("observed", "swap_mean", "swap_p95")
+    ]
+    assert f"| {name} | " + " | ".join(distances) + " |" in guide
+
+
+def test_reproduction() -> None:
+    """每次更新成绩单后，实测时间表的指纹和说明要一同更新。"""
+    guide = (FOLDER / "README.md").read_text(encoding="utf-8")
+    with (run.RESULTS / "reproduction.tsv").open(encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream, delimiter="\t"))
+    assert [row["study"] for row in rows] == list(run.STUDIES)
+    for row in rows:
+        assert fingerprint(run.RESULTS / f"{row['study']}.json") == row["sha256"]
+        assert (
+            " | ".join(row[key] for key in ("prepare_s", "prepare_mib", "run_s", "run_mib"))
+            in guide
+        )
 
 
 def test_screening() -> None:
