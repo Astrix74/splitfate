@@ -14,16 +14,16 @@ import pytest
 
 from splitfate import Array, load_bench, load_study, run
 from splitfate.cli.main import main
-from splitfate.demos.clones import write_study
+from splitfate.simulation import write_study
 from tests.cli.examples import read_csv, write_tiny_bench
 from tests.data.paths import QUICKSTART
 
 
 class _Frequency:
-    """只按训练组里的结局比例猜，可完全用分组表在框架外重做。"""
+    """只按训练克隆里的结局比例猜，可完全用分组表在框架外重做。"""
 
     def fit(self, x: Array, y: Array, weight: Array) -> None:
-        """从训练折按组等权估计总体比例。"""
+        """从训练折按克隆等权估计总体比例。"""
         self.p = np.average(y, axis=0, weights=weight)
 
     def predict(self, x: Array) -> Array:
@@ -39,14 +39,13 @@ def test_progress(
     monkeypatch.setattr(sys.stderr, "isatty", Mock(return_value=tty))
     config = write_tiny_bench(
         tmp_path,
-        "group,branch,outcome,time\na,A,0,1\na,B,0,1\nb,A,1,1\nb,B,1,1\n"
-        "a,A,0,2\na,B,0,2\nb,A,1,2\nb,B,1,2\n",
+        "clone,branch,outcome\na,A,0\na,B,0\nb,A,1\nb,B,1\n",
     )
     assert main(["run", str(config), "--out", str(tmp_path), "--no-learning-curve"]) == 0
     output = capsys.readouterr()
     assert "正在" not in output.out and "起点" in output.out
     if tty:
-        assert "1/2" in output.err and "2/2" in output.err and "判卷" in output.err
+        assert "判卷" in output.err
         for i in (1, 2, 3):
             assert f"第 {i}/3 步" in output.err
         assert "00:" in output.err
@@ -68,7 +67,7 @@ def test_progress_cleared_on_error(
 
 def test_external_submission(tmp_path: Path, render: Mock) -> None:
     """真实导出五轮分组，独立逐折训练并平均预测，走命令行回交 CSV，与直接交模型对分。"""
-    config = write_tiny_bench(tmp_path, "group,branch,outcome\na,A,0\na,B,0\nb,A,1\nb,B,1\nc,A,1\n")
+    config = write_tiny_bench(tmp_path, "clone,branch,outcome\na,A,0\na,B,0\nb,A,1\nb,B,1\nc,A,1\n")
     splits = tmp_path / "splits.csv"
     subprocess.run(
         [sys.executable, "-m", "splitfate", "split", str(config), "--out", str(splits)],
@@ -77,35 +76,35 @@ def test_external_submission(tmp_path: Path, render: Mock) -> None:
         text=True,
     )
     rows = read_csv(splits)
-    assert list(rows[0]) == ["group", "graded", "repeat", "fold"] and len(rows) == 15
-    assert {r["group"] for r in rows if r["graded"] == "0"} == {"c"}
-    x = {r["group"]: float(r["x"]) for r in read_csv(tmp_path / "x.csv")}
+    assert list(rows[0]) == ["clone", "graded", "repeat", "fold"] and len(rows) == 15
+    assert {r["clone"] for r in rows if r["graded"] == "0"} == {"c"}
+    x = {r["clone"]: float(r["x"]) for r in read_csv(tmp_path / "x.csv")}
     labels: dict[str, list[int]] = defaultdict(list)
     for row in read_csv(tmp_path / "outcomes.csv"):
-        labels[row["group"]].append(int(row["outcome"]))
+        labels[row["clone"]].append(int(row["outcome"]))
     forecasts: dict[str, list[Array]] = defaultdict(list)
     for repeat in range(5):
         current = [r for r in rows if int(r["repeat"]) == repeat]
         for fold in range(2):
-            training = [r["group"] for r in current if int(r["fold"]) != fold]
-            held = [r["group"] for r in current if int(r["fold"]) == fold and r["graded"] == "1"]
+            training = [r["clone"] for r in current if int(r["fold"]) != fold]
+            held = [r["clone"] for r in current if int(r["fold"]) == fold and r["graded"] == "1"]
             model = _Frequency()
             model.fit(
                 np.array([[x[g]] for g in training]),
                 np.stack([np.eye(2)[labels[g]].mean(axis=0) for g in training]),
                 np.ones(len(training)),
             )
-            for group, f in zip(held, model.predict(np.array([[x[g]] for g in held])), strict=True):
-                forecasts[group].append(f)
+            for clone, f in zip(held, model.predict(np.array([[x[g]] for g in held])), strict=True):
+                forecasts[clone].append(f)
     assert all(len(f) == 5 for f in forecasts.values())
     # 预测确实随轮次变化，误用某一轮或平均各轮得分都过不了比较。
     assert len(np.unique(forecasts["b"], axis=0)) > 1
     answer = tmp_path / "external.csv"
     with answer.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream)
-        writer.writerow(["group", "0", "1"])
-        for group, values in forecasts.items():
-            writer.writerow([group, *np.mean(values, axis=0)])
+        writer.writerow(["clone", "0", "1"])
+        for clone, values in forecasts.items():
+            writer.writerow([clone, *np.mean(values, axis=0)])
     output = tmp_path / "out"
     assert (
         main(
@@ -122,19 +121,17 @@ def test_external_submission(tmp_path: Path, render: Mock) -> None:
         == 0
     )
     assert render.call_count == 1
-    entries = json.loads((output / "result.json").read_bytes())["timepoints"][0]["entries"]
+    entries = json.loads((output / "result.json").read_bytes())["entries"]
     direct = run(load_bench(config), models={"直接": _Frequency}, learning_curve=False)
     assert list(direct.entries) == ["logistic", "forest", "直接"]
     assert list(entries) == ["logistic", "forest", "外部"]
     assert entries["外部"]["score"]["estimate"] == pytest.approx(
         direct.entries["直接"].score.estimate, abs=1e-12
     )
-    for group, exported in zip(
-        direct.timepoints[0].groups, read_csv(output / "groups.csv"), strict=True
-    ):
-        assert group.group == exported["group"]
+    for clone, exported in zip(direct.clones, read_csv(output / "clones.csv"), strict=True):
+        assert clone.clone == exported["clone"]
         np.testing.assert_allclose(
-            group.forecasts["直接"], json.loads(exported["forecasts"])["外部"], rtol=0, atol=1e-12
+            clone.forecasts["直接"], json.loads(exported["forecasts"])["外部"], rtol=0, atol=1e-12
         )
 
 
@@ -148,7 +145,7 @@ def test_cancel(
 ) -> None:
     """在演示数据准备阶段收到中断，清进度后仅提示本次成绩不完整，保留标准退出码。"""
     monkeypatch.setattr(sys.stderr, "isatty", Mock(return_value=True))
-    monkeypatch.setattr("splitfate.demos.clones.write_study", Mock(side_effect=KeyboardInterrupt))
+    monkeypatch.setattr("splitfate.simulation.write_study", Mock(side_effect=KeyboardInterrupt))
     assert main(["demo", "--lang", lang, "--out", str(tmp_path)]) == 130
     output = capsys.readouterr()
     assert not output.out and "\r\x1b[2K" + message in output.err
@@ -166,12 +163,12 @@ def test_study_commands(
     monkeypatch.setattr("splitfate.grading.forecasts.cross_fit", Mock(side_effect=AssertionError))
     assert main(["check", str(study_path)]) == 0
     checks = capsys.readouterr().out
-    assert "数据体检" in checks and "训练的组 115" in checks and checks.count("评估组 89") == 2
+    assert "数据体检" in checks and "训练的克隆 115" in checks and checks.count("评估克隆 89") == 2
     assert "3 / 3  比较两孔" in checks and "115 个克隆，2 个条件" in checks
     assert "比较两孔" in checks.split("1 / 3")[0] and "pair" not in checks.split("1 / 3")[0]
     assert main(["check", str(study_path), "--question", "limit", "--lang", "en"]) == 0
     checks = capsys.readouterr().out
-    assert "Data checks" in checks and "Groups to score 89" in checks and "1 / 1" in checks
+    assert "Data checks" in checks and "Clones to score 89" in checks and "1 / 1" in checks
     assert "(fate)" not in checks and "(pair)" not in checks
 
     out = tmp_path / "results"
@@ -183,22 +180,23 @@ def test_study_commands(
     assert output.err.endswith("\r\x1b[2K") and "\n" not in output.err
     assert {p.name for p in out.iterdir()} == {
         "study.json",
-        "groups-limit.csv",
+        "clones-limit.csv",
         "report.html",
     }
     assert (
         all(os.path.relpath(p) in output.out for p in out.iterdir())
         and "report-pair" not in output.out
     )
-    assert "groups-pair.csv" not in output.out and "groups-<key>" not in output.out
+    assert "clones-pair.csv" not in output.out and "clones-<key>" not in output.out
     limit, pair = json.loads((out / "study.json").read_bytes())["questions"]
-    assert limit["key"] == "limit" and len(read_csv(out / "groups-limit.csv")) == 89
+    assert limit["key"] == "limit" and len(read_csv(out / "clones-limit.csv")) == 89
     assert "branch" not in limit
     assert pair["key"] == "pair" and pair["conditions"] and pair["result"] is None
 
     page = out / "report.html"
     saved = page.read_bytes()
-    assert b"<span>well 1</span><span>well 2</span>" in saved
+    assert "<span>孔 1</span><span>孔 2</span>".encode() in saved
+    assert "每个克隆 2 个孔" in output.out
     assert main([*args, "--lang", "en"]) == 0
     assert "report.html was not updated" in capsys.readouterr().out
     assert page.read_bytes() == saved
@@ -210,7 +208,7 @@ def test_study_submissions(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """同时交逐组预测和两份逐细胞概率，关闭游走后仍要逐折校准两份概率。"""
+    """同时交逐克隆预测和两份逐细胞概率，关闭游走后仍要逐折校准两份概率。"""
     monkeypatch.setattr("splitfate.grading.analysis.CLASSIFIERS", {})
     monkeypatch.setattr(
         "splitfate.grading.study.fate_probabilities", Mock(side_effect=AssertionError)
@@ -258,8 +256,8 @@ def test_study_submissions(
 
 
 def test_stop_before_writing(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """注入错行，两个命令都打印体检并退出。写理由后保留停止原判，再打印组数和成绩。"""
-    config = write_study(tmp_path, 0, groups=400, fault="shift")
+    """注入错行，两个命令都打印体检并退出。写理由后保留停止原判，再打印克隆数和成绩。"""
+    config = write_study(tmp_path, 0, clones=400, fault="shift")
     out = tmp_path / "scores"
     # 去掉预测，只查阅上限。
     text = (
@@ -273,7 +271,7 @@ def test_stop_before_writing(tmp_path: Path, capsys: pytest.CaptureFixture[str])
         output = capsys.readouterr()
         assert word in output.out and not output.err
         assert "第 6 天的成熟类型" in output.out and "fate" not in output.out
-        assert "评估组" not in output.out and "study.json" not in output.out and not out.exists()
+        assert "评估克隆" not in output.out and "study.json" not in output.out and not out.exists()
     config.write_text('accepted = { similarity = "专门核对错行影响" }\n' + text)
     # 错行也把同一条码分到了不同批次。只放行相似性检查时仍应停止。
     assert main(score) == 3 and not out.exists()

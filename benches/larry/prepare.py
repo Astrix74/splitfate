@@ -42,13 +42,13 @@ def clone_ids(path: Path, *, cells_in_columns: bool) -> list[str]:
         matrix = mmread(path, spmatrix=False)
     if cells_in_columns:
         matrix = matrix.T
-    cells, clones = matrix.nonzero()
+    cells, columns = matrix.nonzero()
     if np.unique(cells).size != len(cells):
         raise ValueError(f"{path.name} 有细胞对应多个克隆，请重新校验原始文件。")
-    groups = [""] * matrix.shape[0]
-    for cell, clone in zip(cells, clones, strict=True):
-        groups[cell] = str(clone + 1)
-    return groups
+    clones = [""] * matrix.shape[0]
+    for cell, clone in zip(cells, columns, strict=True):
+        clones[cell] = str(clone + 1)
+    return clones
 
 
 def write_cells(data: Path, rows: list[Row], clones: list[str], **columns: list[str]) -> Array:

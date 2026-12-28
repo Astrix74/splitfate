@@ -5,7 +5,7 @@ from collections.abc import Callable
 from html import escape
 from math import floor, log10
 
-from ..types import GroupResult, Interval, TimeResult, time_label
+from ..types import CloneResult, Interval, Result
 from . import wording
 from .wording import points, span
 
@@ -31,7 +31,7 @@ def _ticks(low: float, high: float) -> list[float]:
 
 
 def _score_strips(
-    point: TimeResult,
+    point: Result,
     zh: bool,
     study: bool,
     labels: tuple[str, ...],
@@ -75,7 +75,7 @@ def _score_strips(
     return rows
 
 
-def ruler(point: TimeResult, zh: bool, study: bool) -> str:
+def ruler(point: Result, zh: bool, study: bool) -> str:
     """所有答卷共享同一横轴。越界时扩展整幅图，零分、满分、上限和误差线都保持原位。"""
     limit = point.ceiling
     scores = [limit, *(entry.score for entry in point.entries.values())]
@@ -127,10 +127,10 @@ _COLORS = 12
 _SAMPLE = 400
 
 
-def _mix(group: GroupResult, classes: tuple[str, ...], columns: int) -> tuple[str, str]:
+def _mix(clone: CloneResult, classes: tuple[str, ...], columns: int) -> tuple[str, str]:
     """一列一个分支，用同样的分母画满各列，文字保留分支名称和每种非零比例。"""
     shapes, labels = [], []
-    for j, (name, values) in enumerate(group.branches.items()):
+    for j, (name, values) in enumerate(clone.branches.items()):
         parts = []
         left = 0.0
         for i, (label, value) in enumerate(zip(classes, values, strict=True)):
@@ -145,78 +145,80 @@ def _mix(group: GroupResult, classes: tuple[str, ...], columns: int) -> tuple[st
     return "".join(shapes), " / ".join(labels)
 
 
-def _dots(group: GroupResult, low: float, high: float) -> tuple[str, str]:
-    """数值题把同组各分支的均值用线相连，点的颜色按分支次序固定。"""
+def _dots(clone: CloneResult, low: float, high: float) -> tuple[str, str]:
+    """数值题把同一克隆各分支的均值用线相连，点的颜色按分支次序固定。"""
     xs = [
-        2 + 96 * (v[0] - low) / (high - low) if high > low else 50 for v in group.branches.values()
+        2 + 96 * (v[0] - low) / (high - low) if high > low else 50 for v in clone.branches.values()
     ]
     line = f'<line x1="{min(xs)}%" x2="{max(xs)}%" y1="50%" y2="50%"/>'
     dots = "".join(
         f'<circle class="c{i % _COLORS}" cx="{x}%" cy="50%" r="2.6"/>' for i, x in enumerate(xs)
     )
-    labels = " / ".join(f"{escape(k)} · {v[0]}" for k, v in group.branches.items())
+    labels = " / ".join(f"{escape(k)} · {v[0]}" for k, v in clone.branches.items())
     return line + dots, labels
 
 
 def _branch_labels(
-    groups: list[GroupResult], branch: str | None, total: int, time: float | None, zh: bool
+    clones: list[CloneResult], branch: str | None, total: int, zh: bool
 ) -> tuple[tuple[str, ...], str, str]:
-    """按各组实际的分支名选择列标题，注明取样时刻和省略的组数。"""
-    n = len(groups)
-    branch_names = max((tuple(g.branches) for g in groups), key=len)
-    constant = all(tuple(g.branches) == branch_names for g in groups)
+    """按各克隆实际的分支名选择列标题，注明省略的克隆数。"""
+    n = len(clones)
+    branch_names = max((tuple(g.branches) for g in clones), key=len)
+    constant = all(tuple(g.branches) == branch_names for g in clones)
     cols = len(branch_names)
-    # 名称不统一时，列序仅表示每组内的次序，各组原值保留在浮层里。
+    # 名称不统一时，列序仅表示每个克隆内的次序，各克隆原值保留在浮层里。
     prefix = "分支" if zh else "Branch"
+    if branch in ("well", "culture", "mouse"):
+        prefix = (
+            {"well": "孔", "culture": "培养", "mouse": "小鼠"}[branch] if zh else branch.title()
+        )
+    elif constant and branch:
+        prefix = branch
     branches = tuple(
-        f"{branch or prefix} {name}" if constant else f"{prefix} {i}"
-        for i, name in enumerate(branch_names, 1)
+        f"{prefix} {name if constant else i}" for i, name in enumerate(branch_names, 1)
     )
     heading = (
-        ("同一起点的两份结局" if cols == 2 else "同一起点的多份结局")
+        ("同一克隆的两份结局" if cols == 2 else "同一克隆的多份结局")
         if zh
         else (
-            "Two outcomes from the same start"
+            "Two outcomes from the same clone"
             if cols == 2
-            else "Repeated outcomes from the same start"
+            else "Repeated outcomes from the same clone"
         )
     )
     caption = (
-        f"每行一个起点，越靠上，各分支的结局越一致。共 {total:,} 组。"
+        f"每行一个克隆，越靠上，各分支的结局越一致。共 {total:,} 个克隆。"
         if zh
-        else f"Each row is one start. The closest matches are at the top. {total:,} groups in all."
+        else f"Each row is one clone. The closest matches are at the top. {total:,} clones in all."
     )
-    if time is not None:
-        caption = f"{'时刻' if zh else 'Time'} {time_label(time)} · {caption}"
     if total > n:
-        caption += f"图中等距选取了 {n} 组。" if zh else f" Showing {n} evenly spaced groups."
+        caption += f"图中等距选取了 {n} 个克隆。" if zh else f" Showing {n} evenly spaced clones."
     return branches, heading, caption
 
 
 def outcomes(
-    point: TimeResult,
+    point: Result,
     zh: bool,
     *,
-    slide: bool = True,
     unit: str | None = None,
     branch: str | None = None,
 ) -> str:
-    """按一致程度从高到低排列评估组。大样本等距选取含首尾的 400 组，只缩减图面。"""
-    groups = sorted(point.groups, key=lambda g: (-g.agreement, tuple(g.branches.values()), g.group))
-    total = len(groups)
+    """按一致程度从高到低排列评估克隆。大样本等距选取含首尾的 400 个克隆，只缩减图面。"""
+    clones = sorted(point.clones, key=lambda g: (-g.agreement, tuple(g.branches.values()), g.clone))
+    total = len(clones)
     if not total:
         return ""
     if total > _SAMPLE:
-        groups = [groups[round(i * (total - 1) / (_SAMPLE - 1))] for i in range(_SAMPLE)]
-    n = len(groups)
-    branches, heading, caption = _branch_labels(groups, branch, total, point.time, zh)
+        clones = [clones[round(i * (total - 1) / (_SAMPLE - 1))] for i in range(_SAMPLE)]
+    n = len(clones)
+    branches, heading, caption = _branch_labels(clones, branch, total, zh)
     cols = len(branches)
     if point.classes:
         axis = "".join(f"<span>{escape(s)}</span>" for s in branches)
         colors = point.classes
         low = high = 0.0
     else:
-        values = [v[0] for g in groups for v in g.branches.values()]
+        values = [v[0] for g in clones for v in g.branches.values()]
         low, high = min(values), max(values)
         if unit:
             caption += f" {'单位' if zh else 'Unit'} · {escape(unit)}"
@@ -229,16 +231,16 @@ def outcomes(
     label = "一致率" if zh else "Agreement"
     if not point.classes:
         label = "一致得分" if zh else "Agreement score"
-    for i, g in enumerate(groups):
+    for i, g in enumerate(clones):
         shapes, desc = _mix(g, point.classes, cols) if point.classes else _dots(g, low, high)
-        tip = f"{escape(g.group)} · {label} {points(g.agreement)}{'%' if point.classes else ''} / {desc}"
+        tip = f"{escape(g.clone)} · {label} {points(g.agreement)}{'%' if point.classes else ''} / {desc}"
         # 每行都是独立的 SVG 视口，键盘只需进入图一次就能上下查看各行。
         rows.append(
             f'<svg y="{100 * i / n:.6f}%" height="{100 / n:.6f}%" tabindex="{-1 if i else 0}" '
             f'role="img" aria-label="{tip}" data-tip="{tip}"><title>{tip}</title>'
             f'<rect width="100%" height="100%" fill="transparent"/>{shapes}</svg>'
         )
-    tag = ' data-slide="pairs"' if slide else ""
+    tag = ' data-slide="pairs"'
     scale = "branches" if point.classes else "numeric"
     density = " separated" if n < 140 and point.classes else ""
     return (
@@ -273,10 +275,8 @@ def _axes(
     return grid, axis
 
 
-def line_chart(
-    title: str, times: list[float], series: list[tuple[str, list[float]]], *, percent: bool = False
-) -> str:
-    """时间和训练量共用折线图，横坐标按实际间距排列。读屏说明逐点列出每条线的值。"""
+def line_chart(title: str, fractions: list[float], series: list[tuple[str, list[float]]]) -> str:
+    """学习曲线按训练量画折线，横坐标按实际间距排列。读屏说明逐点列出每条线的值。"""
     values = [v * 100 for _, row in series for v in row]
     ticks = _ticks(min(values), max(values))
     scale = ticks[-1] - ticks[0]
@@ -285,20 +285,17 @@ def line_chart(
         """把百分制分数换算成离图顶的距离，网格线和曲线共用同一个坐标系。"""
         return 100 * (ticks[-1] - value) / scale
 
-    distance = times[-1] - times[0]
-    xs = [100 * (t - times[0]) / distance for t in times]
-    labels = [f"{t * 100:g}%" if percent else time_label(t) for t in times]
+    distance = fractions[-1] - fractions[0]
+    xs = [100 * (t - fractions[0]) / distance for t in fractions]
+    labels = [f"{t * 100:g}%" for t in fractions]
     grid, axis = _axes(ticks, height, xs, labels)
     curves, legend, description, markers, dots = [], [], [], [], []
-    # 时间图首列是上限，学习曲线的每列都是答卷。
-    entries = len(series) if percent else len(series) - 1
-    for i, (name, row) in enumerate(series):
-        number = i + 1 if percent else i
-        color, dash = _STYLES[(number - 1) % len(_STYLES)] if number else ("ink", "none")
-        width = 2 if number else 4
-        style = f'stroke="var(--{color})" stroke-dasharray="{dash}" stroke-width="{width}"'
+    entries = len(series)
+    for number, (name, row) in enumerate(series, 1):
+        color, dash = _STYLES[(number - 1) % len(_STYLES)]
+        style = f'stroke="var(--{color})" stroke-dasharray="{dash}" stroke-width="2"'
         marker = ""
-        if number and entries > len(_STYLES):
+        if entries > len(_STYLES):
             # 按横坐标错开编号，在线段上插值定位，重合的曲线也能分别标出。
             x = 100 * number / (entries + 1)
             j = bisect_left(xs, x)
@@ -309,7 +306,7 @@ def line_chart(
                 f'<span class="marker" aria-hidden="true" style="left:{x}%;top:{y}%">{number}</span>'
             )
         coords = " ".join(f"{x},{height(y * 100)}" for x, y in zip(xs, row, strict=True))
-        link = f' data-entry="{escape(name)}"' if number else ""
+        link = f' data-entry="{escape(name)}"'
         for x, label, value in zip(xs, labels, row, strict=True):
             tip = f"{escape(name)} · {label} · {points(value)}"
             dots.append(

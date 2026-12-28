@@ -12,7 +12,7 @@ import pytest
 from splitfate.report.html import render
 from splitfate.scoring.rules import RULES
 from splitfate.types import InputFile, Language
-from tests.data.samples import multi_result, single_result, study_result
+from tests.data.samples import negative_result, single_result, study_result
 
 
 class _OfflinePage(HTMLParser):
@@ -31,44 +31,35 @@ class _OfflinePage(HTMLParser):
 
 
 def test_all_input_surfaces_are_plain_text() -> None:
-    """把标签放入试题、答卷、组、分支、类别、文件和复现设置，确保没有请求入口。"""
-    result = multi_result()
+    """把标签放入试题、答卷、克隆、分支、类别、文件和复现设置，确保没有请求入口。"""
+    result = negative_result()
     payload = '<img src=x onerror="1"> & \''
     bench = replace(
         result.bench,
         name="title" + payload,
         question="question" + payload,
-        same_start="start" + payload,
         shared="shared" + payload,
         source="source" + payload,
         license="license" + payload,
     )
-    times = []
     name = "answer" + payload
-    for p in result.timepoints:
-        g = replace(
-            p.groups[0],
-            group="group" + payload,
-            branches={"branch" + payload: (0.75, 0.25)},
-            forecasts={name: (0.5, 0.5)},
-            clues={name: 1.0},
-        )
-        times.append(
-            replace(
-                p,
-                groups=(g,),
-                classes=("class" + payload, "red"),
-                entries={name: p.entries["logistic"]},
-                counts=replace(p.counts, ignored_predictions={"ignored" + payload: 3}),
-            )
-        )
+    g = replace(
+        result.clones[0],
+        clone="clone" + payload,
+        branches={"branch" + payload: (0.75, 0.25)},
+        forecasts={name: (0.5, 0.5)},
+        clues={name: 1.0},
+    )
     result = replace(
         result,
+        clones=(g,),
+        classes=("class" + payload, "red"),
+        entries={name: result.entries["logistic"]},
+        counts=replace(result.counts, ignored_predictions={"ignored" + payload: 3}),
         bench=bench,
         inputs=(InputFile("file" + payload, "hash" + payload, 1),),
         settings={"setting" + payload: "value" + payload},
         software={"version" + payload: payload},
-        timepoints=tuple(times),
     )
     page = render(RULES, result, "zh")
     _OfflinePage().feed(page)
@@ -77,12 +68,11 @@ def test_all_input_surfaces_are_plain_text() -> None:
     for field in (
         "title",
         "question",
-        "start",
         "shared",
         "source",
         "license",
         "answer",
-        "group",
+        "clone",
         "branch",
         "class",
         "file",
@@ -107,7 +97,7 @@ def test_study_sections(lang: Language) -> None:
     assert "-14.8 <small>[-22.0, -8.0]" in page
     assert page.count(">参照<" if lang == "zh" else ">reference<") == 2
     assert ("条码撞车 · 成熟类型" if lang == "zh" else "Barcode collisions · 成熟类型") in page
-    assert ("不足 20 组，未计算" if lang == "zh" else "fewer than 20 groups") in page
+    assert ("不足 20 个克隆，未计算" if lang == "zh" else "fewer than 20 clones") in page
     assert re.findall(r'<div class="entry" data-entry="([^"]+)"', page) == [
         "logistic",
         "forest",
@@ -154,11 +144,12 @@ def test_study_inputs_escaped() -> None:
     check = replace(study.checks[2], status="warn", names=("library" + payload,))
     study = replace(study, checks=(check,), accepted={"libraries": "reason" + payload})
     layer = replace(question.strata[-1], column="col" + payload, value="value" + payload)
-    point = question.result.timepoints[0]
+    point = question.result
     item = replace(point.by_class[0], name="type" + payload)
     result = replace(
         question.result,
-        timepoints=(replace(point, by_class=(item,), rare_classes=("rare" + payload,)),),
+        by_class=(item,),
+        rare_classes=("rare" + payload,),
     )
     page = render(
         RULES, replace(study, questions=(replace(question, result=result, strata=(layer,)),)), "zh"

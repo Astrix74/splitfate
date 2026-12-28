@@ -105,8 +105,8 @@ def _by_day(study: Study) -> list[Check]:
     # 先固定输入顺序，再用种子抽样，换行序不会改变配对。
     order = np.lexsort((cells.cell, library, cells.day))
     days, starts = np.unique(cells.day[order], return_index=True)
-    for day, group in zip(days, np.split(order, starts[1:]), strict=True):
-        rows = group[eligible[group]]
+    for day, day_rows in zip(days, np.split(order, starts[1:]), strict=True):
+        rows = day_rows[eligible[day_rows]]
         names, offsets = np.unique(library[rows], return_index=True)
         total = same = 0
         wins = np.zeros(_SHUFFLES + 1, dtype=np.int64)

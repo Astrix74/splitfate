@@ -19,8 +19,8 @@ from ..report.layout import Page, Progress
 from ..report.output import save, show
 from ..scoring.rules import RULES
 from ..types import Bench, Result, Study, StudyResult, Table
-from .check import check_task, checked_exams, named_checks, show_alerts, write_splits
-from .demo import chaos_comparison, clone_comparison, prepare_demo, world_comparison
+from .check import check_task, checked_exam, named_checks, show_alerts, write_splits
+from .demo import clone_comparison, prepare_demo
 from .initialize import initialize
 from .parser import build_parser, output_language
 from .paths import display_folder, list_files, open_report, printable
@@ -85,12 +85,6 @@ def _grade(
     """按命令准备题目和答卷，研究先体检，单题直接判卷，保留原始答卷供演示对照。"""
     demo = args.command == "demo"
 
-    def progress(index: int, total: int) -> None:
-        """把计算层传来的时间点序号翻译成读者选择的语言。"""
-        status.update(
-            2, f"正在判卷，时间点 {index}/{total}" if zh else f"Scoring time point {index}/{total}"
-        )
-
     def question(index: int, total: int, name: str) -> None:
         """按所选题目重新编号，避免把题名里的换行和控制字符写入终端。"""
         title = Page(args.lang, shutil.get_terminal_size().columns, False).clean(name)
@@ -102,12 +96,13 @@ def _grade(
         )
 
     result: Result | StudyResult
+    task: Bench | Study
     if demo:
         status.update(
             1,
             "正在生成演示数据和参考答卷" if zh else "Preparing the demo and reference predictions",
         )
-        task, answers = prepare_demo(args.out, args.example, args.lang)
+        task, answers = prepare_demo(args.out, args.lang)
     else:
         status.update(1, "正在读取试题和答卷" if zh else "Reading the task and submissions")
         task = _load(args)
@@ -126,7 +121,8 @@ def _grade(
         if not result.questions:
             result = replace(result, checks=named_checks(task, result.checks))
     else:
-        result = run(task, predictions=answers, learning_curve=curve, progress=progress)
+        status.update(2, "正在判卷" if zh else "Scoring")
+        result = run(task, predictions=answers, learning_curve=curve)
     return result, answers
 
 
@@ -144,12 +140,8 @@ def _score(args: argparse.Namespace, zh: bool) -> int:
         stopped = isinstance(result, StudyResult) and not result.questions
         if compare and not stopped:
             status.update(3, "正在计算对照结果" if zh else "Computing reference scores")
-            if isinstance(result, StudyResult):
-                comparison = clone_comparison(result, zh, answers)
-            elif args.example == "world":
-                comparison = world_comparison(result, zh, answers)
-            else:
-                comparison = chaos_comparison(result, zh)
+            assert isinstance(result, StudyResult)
+            comparison = clone_comparison(result, zh, answers)
         if not stopped:
             status.update(status.total, "正在保存成绩" if zh else "Saving results")
             save(RULES, result, args.out, html=web, lang=args.lang)
@@ -199,7 +191,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "check":
             return check_task(task, args.lang, zh)
         bench = make_bench(task, task.questions[0]) if isinstance(task, Study) else task
-        write_splits(bench, checked_exams(bench), args.out, zh)
+        write_splits(bench, checked_exam(bench), args.out, zh)
         return 0
     except KeyboardInterrupt:
         notice = (

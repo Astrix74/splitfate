@@ -54,7 +54,7 @@ def test_english_input_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]
     """英文调用只显示可操作的英文一句，错误既可能发生在解析参数，也可能发生在判卷。"""
     bench = HAND / "bench.toml"
     answer = tmp_path / "pred.csv"
-    answer.write_text("group,a,b\n1,0.8,0.3\n", encoding="utf-8")
+    answer.write_text("clone,a,b\n1,0.8,0.3\n", encoding="utf-8")
     bad = tmp_path / "invalid.toml"
     bad.write_bytes(b"name = \xff")
     cases = [
@@ -80,7 +80,7 @@ def test_english_input_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]
 def test_misplaced_cells(tmp_path: Path, capsys: pytest.CaptureFixture[str], lang: str) -> None:
     """把 cells 写在题目里时仍能认出谱系研究，给出把它移回顶层的示例。"""
     path = tmp_path / "study.toml"
-    path.write_text('name="Study"\nsame_start="Start"\n[[questions]]\ncells="cells.csv"\n')
+    path.write_text('name="Study"\n[[questions]]\ncells="cells.csv"\n')
     assert main(["check", str(path), "--lang", lang]) == 2
     error = capsys.readouterr().err
     assert 'cells = "cells.csv"\n[[questions]]' in error
@@ -113,3 +113,10 @@ def test_question_errors(
         assert main([*options, "--out", str(out)]) == 2
         assert ("--question" if options[0] == "split" else "--fates") in capsys.readouterr().err
     assert not out.exists()
+
+
+def test_demo_has_no_selector(capsys: pytest.CaptureFixture[str]) -> None:
+    """演示固定使用模拟克隆，帮助中没有数据集选择项。"""
+    with pytest.raises(SystemExit):
+        main(["demo", "--help"])
+    assert "clones" not in capsys.readouterr().out

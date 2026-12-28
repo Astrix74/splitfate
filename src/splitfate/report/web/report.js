@@ -124,7 +124,7 @@ function paginate(source, section, selector) {
 // 阅读先展示成绩，演示则从分支如何给出上限讲起。条件对照只含题目和方阵。
 function addQuestion(question, number) {
   const first = pages.length;
-  const order = ["question", "pairs", "ceiling", "scores", "trend", "matrix", "learning", "early", "classes"];
+  const order = ["question", "pairs", "ceiling", "scores", "matrix", "learning", "early", "classes"];
   for (const type of order) {
     const origin = question.querySelector(`[data-slide="${type}"]`);
     if (!origin) continue;

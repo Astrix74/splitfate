@@ -5,19 +5,18 @@
 ```mermaid
 flowchart TD
     demo[模拟数据] --> study[谱系研究]
-    demo --> bench[单题 Bench]
     cells[CSV 或 h5ad + study.toml] --> study
     study --> check{数据体检}
     check -->|未放行的停止| stop[说明原因和复查办法]
     check -->|条件题| compare[条件对照]
-    check -->|预测题| bench
+    check -->|预测题| bench[单题 Bench]
     tables[通用表 + bench.toml] --> bench
-    bench --> groups[按时刻选组]
-    groups --> fit[留出预测]
+    bench --> clones[选择评估克隆]
+    clones --> fit[留出预测]
     fates[逐细胞命运表] --> fit
-    groups --> score[计分与对照]
+    clones --> score[计分与对照]
     fit --> score
-    external[外部逐组预测] --> score
+    external[外部逐克隆预测] --> score
     score --> grade[比较、分层与结论]
     grade --> result[单题或研究结果]
     compare --> result
@@ -26,7 +25,7 @@ flowchart TD
 
 ## 依赖方向
 
-路径相对 `src/splitfate/`。每一层只可依赖更低的层。第 2 层的五个包各自独立，彼此不能导入，只通过第 1 层类型交接。
+路径相对 `src/splitfate/`。每一层只可依赖更低的层。第 2 层的五个模块各自独立，彼此不能导入，只通过第 1 层类型交接。
 
 | 层 | 包或文件 | 负责什么 |
 |---|---|---|
@@ -36,27 +35,27 @@ flowchart TD
 | 2 | `models/` | [交叉拟合和游走](specs/models.md) |
 | 2 | `scoring/` | [公式、区间和对照](specs/scoring.md)，根据判卷规格产生结论 |
 | 2 | `report/` | [中英文终端、网页](specs/report.md)和文件写出 |
-| 2 | `demos/` | [三种演示](specs/demos.md)的数据和参照 |
+| 2 | `simulation.py` | [模拟克隆](specs/demos.md)的数据和参照 |
 | 1 | `types.py`、`errors.py` | 数据对象、模型约定和输入错误 |
 
 ## 从哪里读代码
 
 1. 从 `cli/` 的 `main` 或顶层公开接口开始。`load_study` 读细胞和题目，`load_bench` 直接读一道题。先看 `Study`、`Question`、`Cells` 和 `Bench` 四种数据。
-2. 看 `run_study` 如何选题、调用体检、用 `make_bench` 出题。再看 `run` 怎样把一个时刻整理成 `Exam`。它把组编号、分支和观测放在同一顺序，标出哪些组可训练、可评估。
-3. 看训练如何产生留出预测，怎样和外部表格按组对齐。模型只接收该次训练或预测所需的数组。游走和外部方法需要的细胞另由研究流程筛出。
-4. 用 `split_shares` 读懂一次计分，再看整批答卷如何共用重抽样。单个时刻的 `TimeResult` 内，每个 `Entry` 是一份答卷，各项区间都是 `Interval`。
-5. `Result` 汇总各时刻，`StudyResult` 汇总每道题。`show` 和 `save` 消费已算好的结果，网页脚本只管交互。
+2. 看 `run_study` 如何选题、调用体检、用 `make_bench` 出题。再看 `run` 怎样把一道题整理成 `Exam`。它把克隆编号、分支和观测放在同一顺序，标出哪些克隆可训练、可评估。
+3. 看训练如何产生留出预测，怎样和外部表格按克隆对齐。模型只接收该次训练或预测所需的数组。游走和外部方法需要的细胞另由研究流程筛出。
+4. 用 `split_shares` 读懂一次计分，再看整批答卷如何共用重抽样。`Result` 内，每个 `Entry` 是一份答卷，各项区间都是 `Interval`。
+5. `StudyResult` 汇总每道题。`show` 和 `save` 消费已算好的结果，网页脚本只管交互。
 
 ## 模块交接时看哪些字段
 
 | 交接 | 约定 |
 |---|---|
-| 读表到判卷 | 每个时刻一个 `Exam`。`groups` 按有结局的组编号排序，`graded` 是同长的评估标志。`branches` 和 `branch_names` 按组、分支对齐。类别题最后一维与 `classes` 同序，数值题另带分支方差 `spreads`。非单位权重下没有整数计数 `records` |
-| 判卷到训练 | `features` 每行一条观测，`rows` 给出对应的组下标。留出折号矩阵为重复次数 × 组数，内部从零编号。模型看不到整份试卷 |
-| 训练到计分 | 留出预测与 `Exam.predictions` 同序，未评估组填 NaN。研究层把游走和命运表转成逐组预测，单题流程无须知道细胞图 |
+| 读表到判卷 | 每题一个 `Exam`。`clones` 按有结局的克隆编号排序，`graded` 是同长的评估标志。`branches` 和 `branch_names` 按克隆、分支对齐。类别题最后一维与 `classes` 同序，数值题另带分支方差 `spreads`。非单位权重下没有整数计数 `records` |
+| 判卷到训练 | `features` 每行一条观测，`rows` 给出对应的克隆下标。留出折号矩阵为重复次数 × 克隆数，内部从零编号。模型看不到整份试卷 |
+| 训练到计分 | 留出预测与 `Exam.predictions` 同序，未评估克隆填 NaN。研究层把游走和命运表转成逐克隆预测，单题流程无须知道细胞图 |
 | 对照到计分 | 按克隆、环境、类别排列计数，另传参与比较的环境下标对。返回共同克隆数及可选区间 |
-| 计分到判卷 | 仅传入评估组和对齐后的预测。`Grade` 中的 `agreements` 和每份答卷的 `clues` 都与这批组一一对应。没有答卷也能估上限 |
-| 判卷到展示 | `TimeResult.groups` 含逐组结果，汇总文件省去这一项。字段及缺值见[结果文件](specs/interface.md#结果文件) |
+| 计分到判卷 | 仅传入评估克隆和对齐后的预测。`Grade` 中的 `agreements` 和每份答卷的 `clues` 都与这批克隆一一对应。没有答卷也能估上限 |
+| 判卷到展示 | `Result.clones` 含逐克隆结果，汇总文件省去这一项。字段及缺值见[结果文件](specs/interface.md#结果文件) |
 
 ## 哪里可以扩展
 
@@ -68,4 +67,4 @@ flowchart TD
 
 Python 3.12 起。NumPy 计算数组，SciPy 解稀疏方程，scikit-learn 训练基线，h5py 读 h5ad。环境用 uv 和锁文件，构建用 hatchling。依赖声明见 [pyproject.toml](../pyproject.toml)。
 
-同一环境同种子要可复算，换行序不能改分。输入问题报告位置和改法。测试用手算、模拟真值和改变留出组结局检查正确性与泄漏。性能目标为演示 60 秒、整套测试 90 秒，报告实际硬件和耗时。其他检查见[贡献指南](../CONTRIBUTING.md)。
+同一环境同种子要可复算，换行序不能改分。输入问题报告位置和改法。测试用手算、模拟真值和改变留出克隆结局检查正确性与泄漏。性能目标为演示 60 秒、整套测试 90 秒，报告实际硬件和耗时。其他检查见[贡献指南](../CONTRIBUTING.md)。

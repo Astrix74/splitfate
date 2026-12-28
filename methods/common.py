@@ -56,7 +56,7 @@ def _check_fields(config: dict[str, Any], q: dict[str, Any]) -> None:
     for section, required, optional in (
         (
             config,
-            {"name", "same_start", "cells", "questions"},
+            {"name", "cells", "questions"},
             {
                 "features",
                 "coordinates",

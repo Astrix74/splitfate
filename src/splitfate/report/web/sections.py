@@ -2,23 +2,23 @@
 
 from html import escape
 
-from ...types import QuestionResult, Result, ScoreRules, TimeResult
+from ...types import QuestionResult, Result, ScoreRules
 from .. import wording
 from ..figures import line_chart
 from ..wording import points
 from .layout import estimate, table
 
 
-def _breakdown(rules: ScoreRules, point: TimeResult, zh: bool) -> str:
-    """只在拆分有效时展示两种差异，明确这里重新选过组。"""
+def _breakdown(rules: ScoreRules, point: Result, zh: bool) -> str:
+    """只在拆分有效时展示两种差异，明确这里重新选过克隆。"""
     parts = point.undecided_parts
     if parts is None:
         return ""
     if zh:
         title = "起点决定不了的部分从哪里来？"
         intro = (
-            f"只看每个分支至少有两条记录的 {parts.groups} 个成对组。"
-            "这批组可能与评估组不同，两项相加不一定等于成绩条上的数字。"
+            f"只看每个分支至少有两条记录的 {parts.clones} 个成对克隆。"
+            "这批克隆可能与评估克隆不同，两项相加不一定等于成绩条上的数字。"
         )
         headers = ("差异的来源", "分数和误差范围")
         within = "分支内混合<small>同一个分支里就有不同结局。</small>"
@@ -26,8 +26,8 @@ def _breakdown(rules: ScoreRules, point: TimeResult, zh: bool) -> str:
     else:
         title = "Why do identical starts give different outcomes?"
         intro = (
-            f"Only {parts.groups} groups had at least two records in every branch. "
-            "These may differ from the groups scored above, so the totals may differ too."
+            f"Only {parts.clones} clones had at least two records in every branch. "
+            "These may differ from the clones scored above, so the totals may differ too."
         )
         headers = ("Source of uncertainty", "Points and interval")
         within = "Within branches<small>Results vary even within a single branch.</small>"
@@ -45,18 +45,18 @@ def _breakdown(rules: ScoreRules, point: TimeResult, zh: bool) -> str:
     return f"<h2>{title}</h2><p>{intro}</p>{table(headers, rows)}"
 
 
-def _comparison(point: TimeResult, zh: bool) -> str:
+def _comparison(point: Result, zh: bool) -> str:
     """用判卷时配对算出的得分差比较每份答卷，命中率仅供直观参考。"""
     baseline = next(iter(point.entries))
     reference = wording.text(wording.REFERENCE, zh)
     headers: tuple[str, ...]
     if zh:
         title = "与基准的比较"
-        intro = f"以第一份答卷「{escape(baseline)}」为基准，在同一批组上比较。"
+        intro = f"以第一份答卷「{escape(baseline)}」为基准，在同一批克隆上比较。"
         headers = ("答卷", "得分", "与基准的得分差")
     else:
         title = "How do the entries compare?"
-        intro = f"The first entry, {escape(baseline)}, is the baseline. We compare scores on the same groups."
+        intro = f"The first entry, {escape(baseline)}, is the baseline. We compare scores on the same clones."
         headers = ("Entry", "Score", "Difference vs baseline")
     compare_walk = any(e.versus_walk is not None for e in point.entries.values())
     if compare_walk:
@@ -89,33 +89,33 @@ def _comparison(point: TimeResult, zh: bool) -> str:
     return f"<h2>{title}</h2><p>{intro}</p>{table(headers, rows)}"
 
 
-def _learning(point: TimeResult, result: Result, zh: bool, slides: bool) -> str:
-    """将同一批组上的学习曲线叠在一起，按最后两档的配对误差范围解释涨幅。"""
+def _learning(point: Result, zh: bool) -> str:
+    """将同一批克隆上的学习曲线叠在一起，按最后两档的配对误差范围解释涨幅。"""
     curves = [(k, e.learning_curve) for k, e in point.entries.items() if e.learning_curve]
     if not curves:
         return ""
     title = "增加训练数据有用吗？" if zh else "Does more training data help?"
     labels = (
-        ("训练量", "平均训练组数", "得分和误差范围")
+        ("训练量", "平均训练克隆数", "得分和误差范围")
         if zh
-        else ("Training share", "Mean groups used", "Score and interval")
+        else ("Training share", "Mean clones used", "Score and interval")
     )
     fractions = [p.fraction for p in curves[0][1].points]
     series = [(name, [p.score.estimate for p in curve.points]) for name, curve in curves]
-    slide = ' data-slide="learning"' if slides else ""
+    slide = ' data-slide="learning"'
     text = [
         f"<section{slide}><h2>{title}</h2>",
-        line_chart(title, fractions, series, percent=True),
+        line_chart(title, fractions, series),
         "</section>",
     ]
-    main = result.settings.get("repeats")
-    rounds = result.settings.get("learning_repeats")
+    main = point.settings.get("repeats")
+    rounds = point.settings.get("learning_repeats")
     if isinstance(main, int) and isinstance(rounds, int):
         explanation = (
-            f"100% 指每折可用的全部训练组，主表用 {main} 轮，曲线每档用 {rounds} 轮，"
+            f"100% 指每折可用的全部训练克隆，主表用 {main} 轮，曲线每档用 {rounds} 轮，"
             "两处各自平均预测后计分，结果可能不同。"
             if zh
-            else f"100% uses all training groups in each fold. The table averages predictions over {main} "
+            else f"100% uses all training clones in each fold. The table averages predictions over {main} "
             f"{'round' if main == 1 else 'rounds'} and the curve over {rounds} per point, so scores can differ."
         )
         text.append(f'<p class="note">{explanation}</p>')
@@ -123,7 +123,7 @@ def _learning(point: TimeResult, result: Result, zh: bool, slides: bool) -> str:
         note = wording.gain_note(curve.gain.low > 0, zh)
         gain = wording.text(wording.GAIN, zh)
         detail = "查看各档成绩" if zh else "Scores by training size"
-        rows = [(f"{p.fraction:.0%}", f"{p.groups:,.1f}", estimate(p.score)) for p in curve.points]
+        rows = [(f"{p.fraction:.0%}", f"{p.clones:,.1f}", estimate(p.score)) for p in curve.points]
         text.append(
             f'<h3 data-entry="{escape(name)}" tabindex="0">{escape(name)}</h3>'
             f"<p>{gain} · {estimate(curve.gain)}</p><p>{note}</p>"
@@ -132,9 +132,9 @@ def _learning(point: TimeResult, result: Result, zh: bool, slides: bool) -> str:
     return "".join(text)
 
 
-def _clues(point: TimeResult, zh: bool) -> str:
-    """每份答卷独立挑选线索最强的十组，保留分支分布和模型预测以便查错。"""
-    if not point.groups:
+def _clues(point: Result, zh: bool) -> str:
+    """每份答卷独立挑选线索最强的十个克隆，保留分支分布和模型预测以便查错。"""
+    if not point.clones:
         return ""
 
     def outcome(values: tuple[float, ...]) -> str:
@@ -147,36 +147,36 @@ def _clues(point: TimeResult, zh: bool) -> str:
             if value
         )
 
-    count = min(10, len(point.groups))
+    count = min(10, len(point.clones))
     if zh:
-        title = f"最值得看的 {count} 组"
-        intro = "先看各分支结果一致、模型却没猜准的组。线索分数越高，这种反差越大。"
-        labels = ("组编号 / 一致率", "各分支的结果", "预测 / 线索分数")
+        title = f"最值得看的 {count} 个克隆"
+        intro = "先看各分支结果一致、模型却没猜准的克隆。线索分数越高，这种反差越大。"
+        labels = ("克隆编号 / 一致率", "各分支的结果", "预测 / 线索分数")
     else:
-        title = f"Groups worth a closer look ({count})"
+        title = f"Clones worth a closer look ({count})"
         intro = (
-            "Look for groups where branches agreed but the model missed the outcome. "
+            "Look for clones where branches agreed but the model missed the outcome. "
             "A higher clue score means a larger mismatch."
         )
-        labels = ("Group / agreement", "Observed by branch", "Prediction / clue score")
+        labels = ("Clone / agreement", "Observed by branch", "Prediction / clue score")
     suffix = "%" if point.classes else ""
     if not point.classes:
         labels = (
-            ("组编号 / 一致得分", "各分支平均值", "预测 / 线索分数")
+            ("克隆编号 / 一致得分", "各分支平均值", "预测 / 线索分数")
             if zh
-            else ("Group / agreement score", "Branch means", "Prediction / clue score")
+            else ("Clone / agreement score", "Branch means", "Prediction / clue score")
         )
         intro = (
-            "一致得分越高，分支越接近。线索分数越高，模型在这一组离上限越远。"
+            "一致得分越高，分支越接近。线索分数越高，模型在这个克隆离上限越远。"
             if zh
             else "Higher agreement scores mean closer outcomes. Higher clue scores mean larger gaps to the ceiling."
         )
     text = [f"<h2>{title}</h2><p>{intro}</p>"]
     for name in point.entries:
-        ranked = sorted(point.groups, key=lambda g: (-g.clues[name], g.group))
+        ranked = sorted(point.clones, key=lambda g: (-g.clues[name], g.clone))
         rows = [
             (
-                f"{escape(g.group)}<small>{points(g.agreement)}{suffix}</small>",
+                f"{escape(g.clone)}<small>{points(g.agreement)}{suffix}</small>",
                 "<br>".join(
                     f"<b>{escape(branch)}</b> · {outcome(values)}"
                     for branch, values in g.branches.items()
@@ -192,7 +192,7 @@ def _clues(point: TimeResult, zh: bool) -> str:
     return "".join(text)
 
 
-def _classes(rules: ScoreRules, point: TimeResult, zh: bool) -> str:
+def _classes(rules: ScoreRules, point: Result, zh: bool) -> str:
     """用变异份额给类型排序，只在有答卷时列出最高分及其提交者。"""
     if not point.by_class and not point.rare_classes:
         return ""
@@ -216,12 +216,12 @@ def _classes(rules: ScoreRules, point: TimeResult, zh: bool) -> str:
         guide = wording.class_share(bool(point.rare_classes), zh)
         body += f"<p>{guide}</p>{table(headers, rows)}"
         warning = wording.class_warning(
-            rules, ((c.name, c.groups) for c in point.by_class), point.counts.graded, zh
+            rules, ((c.name, c.clones) for c in point.by_class), point.counts.graded, zh
         )
         if warning:
             body += f'<p class="note">{escape(warning)}</p>'
     if point.rare_classes:
-        label = "不足 20 组的类型" if zh else "Classes in fewer than 20 groups"
+        label = "不足 20 个克隆的类型" if zh else "Classes in fewer than 20 clones"
         body += f'<p class="note">{label} · {escape(", ".join(point.rare_classes))}</p>'
     return body
 
@@ -240,7 +240,7 @@ def _strata(question: QuestionResult, zh: bool, *, early: bool) -> str:
         headers += ("距本层上限" if zh else "Gap to subgroup ceiling",)
     for layer in layers:
         key = ("早期细胞数" if zh else "Early cells") if early else escape(layer.column)
-        count = f"{layer.groups} 个克隆" if zh else f"{layer.groups} clones"
+        count = f"{layer.clones} 个克隆" if zh else f"{layer.clones} clones"
         heading = f"{key} · {escape(layer.value)} · {count}"
         if layer.ceiling is not None:
             limit = "上限" if zh else "Ceiling"
@@ -262,23 +262,23 @@ def _strata(question: QuestionResult, zh: bool, *, early: bool) -> str:
 
 
 def _variants(question: QuestionResult, zh: bool) -> str:
-    """筛法换了样本，只在各自合格的成对组上报告上限。"""
+    """筛法换了样本，只在各自合格的成对克隆上报告上限。"""
     if not question.variants:
         return ""
     title = "换一种筛法" if zh else "Alternative filters"
-    headers = ("筛法", "成对组数", "上限") if zh else ("Filter", "Paired groups", "Ceiling")
+    headers = ("筛法", "成对克隆数", "上限") if zh else ("Filter", "Paired clones", "Ceiling")
     rows = [
         (
             wording.text(wording.VARIANTS[v.rule], zh),
-            str(v.groups),
-            estimate(v.ceiling) if v.ceiling else wording.missing_ceiling(v.groups, zh),
+            str(v.clones),
+            estimate(v.ceiling) if v.ceiling else wording.missing_ceiling(v.clones, zh),
         )
         for v in question.variants
     ]
     return f"<h2>{title}</h2>{table(headers, rows)}"
 
 
-def _controls(point: TimeResult, result: Result, zh: bool, study: bool) -> str:
+def _controls(point: Result, zh: bool) -> str:
     """将环境调整与打乱对照放在一起，说明二者仅供核对主上限。"""
     if not point.adjusted and not point.shuffled:
         return ""
@@ -293,11 +293,9 @@ def _controls(point: TimeResult, result: Result, zh: bool, study: bool) -> str:
         )
         body.append(f"<p>{label} · {estimate(point.adjusted)}</p><p class='note'>{note}</p>")
     if control := point.shuffled:
-        label = "打乱克隆" if study else "打乱组号"
-        if not zh:
-            label = "Shuffle clones" if study else "Shuffle groups"
-        if "shuffles" in result.settings:
-            n = escape(str(result.settings["shuffles"]))
+        label = "打乱克隆" if zh else "Shuffle clones"
+        if "shuffles" in point.settings:
+            n = escape(str(point.settings["shuffles"]))
             label += f" {n} 次" if zh else f" {n} times"
         body.append(f"<p>{label} · {wording.control(control.mean, control.sd, control.p, zh)}</p>")
     return "".join(body)
@@ -305,22 +303,19 @@ def _controls(point: TimeResult, result: Result, zh: bool, study: bool) -> str:
 
 def analysis(
     rules: ScoreRules,
-    point: TimeResult,
-    result: Result,
+    point: Result,
     zh: bool,
     question: QuestionResult | None,
-    *,
-    slides: bool,
 ) -> str:
-    """先解释差距和类型，再给出各项比较与明细。多时刻只把总曲线带入演示。"""
+    """先解释差距和类型，再给出各项比较与明细。"""
 
     def section(kind: str, content: str) -> str:
         """没有内容时连标题和演示页一起省略。"""
         if not content:
             return ""
-        return f'<section data-slide="{kind}">{content}</section>' if slides else content
+        return f'<section data-slide="{kind}">{content}</section>'
 
-    body = _learning(point, result, zh, slides)
+    body = _learning(point, zh)
     if question:
         early = _strata(question, zh, early=True)
         if any(e.missed.estimate > rules.zero_tolerance for e in point.entries.values()):
@@ -333,7 +328,7 @@ def analysis(
         body += _comparison(point, zh)
     if question:
         body += _variants(question, zh)
-    body += _controls(point, result, zh, question is not None) + _breakdown(rules, point, zh)
+    body += _controls(point, zh) + _breakdown(rules, point, zh)
     if question:
         body += _strata(question, zh, early=False)
     if point.entries:
@@ -348,7 +343,7 @@ def conditions(question: QuestionResult, zh: bool) -> str:
     )
     values = {}
     for pair in question.conditions:
-        count = f"{pair.groups} 个克隆" if zh else f"{pair.groups} clones"
+        count = f"{pair.clones} 个克隆" if zh else f"{pair.clones} clones"
         cell = (
             f"{estimate(pair.agreement)}<small>{count}</small>" if pair.agreement else f"— {count}"
         )

@@ -8,7 +8,6 @@ import re
 import zlib
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
 from hashlib import file_digest
 from itertools import zip_longest
 from operator import ne
@@ -94,7 +93,7 @@ class Row:
         return text
 
     def number(self, column: str) -> float:
-        """统一检查时间、权重、特征与概率，避免缺失值和无穷大传给计算模块。"""
+        """统一检查权重、特征与概率，避免缺失值和无穷大传给计算模块。"""
         cell = self.values[column]
         # NumPy 允许强制转成浮点并丢掉虚部，必须在转换之前拦下。
         if isinstance(cell, (complex, np.complexfloating)):
@@ -111,7 +110,7 @@ class Row:
                 f"{self.where.zh}，{column} 列不是有限数值，请填写有限数字。",
                 f"Enter a finite number in column {column} of {self.where.en}.",
             )
-        return value or 0.0  # 统一正负零，时间点的写法不随首行变化。
+        return value or 0.0  # 统一正负零。
 
     def value(self, column: str = "value") -> float:
         """结局和预测共用数值范围，为平方与求和留下足够的浮点空间。"""
@@ -124,7 +123,7 @@ class Row:
         return value
 
     def probabilities(self, classes: Sequence[str], *, cell: bool) -> list[float]:
-        """逐组答卷和逐细胞命运表使用相同的非负性和求和检查，按各自的表头提示改法。"""
+        """逐克隆答卷和逐细胞命运表使用相同的非负性和求和检查，按各自的表头提示改法。"""
         values = []
         for name in classes:
             value = self.number(name)
@@ -152,22 +151,6 @@ class Row:
                 f"Adjust the probabilities in columns {', '.join(classes)} of {self.where.en} to sum to 1 within 1e-6.",
             )
         return values
-
-    def time(self) -> float:
-        """逐项核对分组表将写出的数字，避免时间在导出和交回时改变。"""
-        value = self.number("time")
-        raw = self.values["time"]
-        if not isinstance(raw, (str, int, np.integer)):
-            return value
-        try:
-            if Decimal(str(raw)) == Decimal(str(value)):
-                return value
-        except InvalidOperation:
-            pass
-        raise InputError(
-            f"{self.where.zh}，time 列的 {raw} 转成浮点数再写出时变成了 {value}，请改用相对时间。",
-            f"Use relative times in {self.where.en} because time {raw} would be written as {value} after floating-point conversion.",
-        )
 
 
 @dataclass
@@ -206,6 +189,11 @@ def check_spelling(
         for name in columns:
             clean = "".join(name.split()).lower()
             if clean == key or (not features and _one_edit(clean, key)):
+                if key == "time":
+                    raise InputError(
+                        f"{header.zh}，{name} 列疑似 time 的拼写错误。请每天各出一道题并去掉该列。",
+                        f"Column {name} in {header.en} may be a misspelling of time. Make a separate question for each day and remove that column.",
+                    )
                 raise InputError(
                     f"{header.zh}，{name} 列疑似拼写错误，请核对是否应为 {key}。",
                     f"Check the spelling of column {name} in {header.en}. Did you mean {key}?",
@@ -232,6 +220,11 @@ def _check_header(header: Location, columns: tuple[str, ...], required: tuple[st
                 f"Rename the duplicate column {name} in {header.en} so all column names are unique.",
             )
         seen.add(name)
+    if required[0] == "clone" and "time" in seen:
+        raise InputError(
+            f"{header.zh}，不支持 time 列。请每天各出一道题，并从每张表中去掉 time 列。",
+            f"The time column in {header.en} is not supported. Make a separate question for each day and remove time from each table.",
+        )
     check_spelling(header, columns, required)
     for name in required:
         if name not in seen:
@@ -314,7 +307,7 @@ def _memory_table(source: Columns, role: Location, required: tuple[str, ...]) ->
 
 
 def read_sheet(
-    source: Table, role: Location, inputs: list[InputFile], *extra: str, identifier: str = "group"
+    source: Table, role: Location, inputs: list[InputFile], *extra: str, identifier: str = "clone"
 ) -> Sheet:
     """每张表都必须有指定的编号列和数据。内存表没有文件指纹，报错时以用途区分。"""
     required = (identifier, *extra)

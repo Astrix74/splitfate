@@ -207,7 +207,7 @@ def test_pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         assert question["result"]["counts"]["pairs"] == 24
         assert not question["result"]["entries"]
         assert question["variants"][0]["rule"] == "min2"
-        assert question["variants"][0]["groups"] == 24
+        assert question["variants"][0]["clones"] == 24
         assert question["variants"][0]["ceiling"] == question["result"]["ceiling"]
     assert set(summary["sensitivity"]) == {"no_qualifying_barcode", "no_reads"}
     for rule, prefix in (("no_qualifying_barcode", ""), ("no_reads", "strict_")):
@@ -246,7 +246,7 @@ def test_pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_one_state_in_pairs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """只改成对组的两套分类使其退化，不可误报零分，也不能丢掉基因题和其他分类。"""
+    """只改成对克隆的两套分类使其退化，不可误报零分，也不能丢掉基因题和其他分类。"""
     synthetic(tmp_path, monkeypatch, False)
     path = tmp_path / "wm989"
     table = path / "data/cells.csv.gz"

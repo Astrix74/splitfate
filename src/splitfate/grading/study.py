@@ -6,7 +6,7 @@ from dataclasses import replace
 import numpy as np
 
 from ..data.bench import make_bench, read_fates, start_cells
-from ..data.tables import read_exams
+from ..data.tables import read_exam
 from ..errors import InputError
 from ..models.baselines import CLASSIFIERS, cross_fit
 from ..models.walk import fate_probabilities
@@ -50,15 +50,15 @@ def _walk(cells: Cells, question: Question, classes: tuple[str, ...]) -> Array |
 def _calibrate(
     exam: Exam, clones: Array, probabilities: Array, folds: Array, seed: int
 ) -> tuple[Table, Table]:
-    """对齐有结局的克隆，分别交出组平均和按原折号校准的预测。单分支组也参与校准训练。"""
-    # 命运表沿用谱系表行序，试卷按组排序且不含只有观测的克隆。组内再按概率排序，固定求和顺序。
-    used = np.isin(clones, exam.groups)
+    """对齐有结局的克隆，分别交出克隆平均和按原折号校准的预测。单分支克隆也参与校准训练。"""
+    # 命运表沿用谱系表行序，试卷按克隆排序且不含只有观测的克隆。克隆内再按概率排序，固定求和顺序。
+    used = np.isin(clones, exam.clones)
     p = probabilities[used]
     order = np.lexsort((*p.T[::-1], clones[used]))
     p = p[order]
-    sizes = np.bincount(exam.rows, minlength=len(exam.groups))
+    sizes = np.bincount(exam.rows, minlength=len(exam.clones))
     graded = np.flatnonzero(exam.graded)
-    totals = np.zeros((len(exam.groups), len(exam.classes)))
+    totals = np.zeros((len(exam.clones), len(exam.classes)))
     np.add.at(totals, exam.rows, p)
     means = totals[graded] / sizes[graded, None]
     # 用每条观测的对数概率拟合，不能先把同一克隆的细胞平均。
@@ -67,9 +67,9 @@ def _calibrate(
     )
 
     def table(values: Array) -> Table:
-        """只交评估组，列名和列序取自整张结局表。"""
+        """只交评估克隆，列名和列序取自整张结局表。"""
         return {
-            "group": np.asarray(exam.groups)[graded],
+            "clone": np.asarray(exam.clones)[graded],
             **dict(zip(exam.classes, values.T, strict=True)),
         }
 
@@ -130,7 +130,7 @@ def _score(
     learning_curve: bool,
 ) -> QuestionResult:
     """把游走和逐细胞命运转成普通预测表，连同其他答卷交给同一道题判分。"""
-    (exam,), _ = read_exams(bench, {})
+    exam, _ = read_exam(bench, {})
     inputs = list(study.inputs)
     answers, sources, unavailable = _fate_answers(
         study, question, exam, bench, fates, walk, learning_curve, inputs
@@ -143,19 +143,19 @@ def _score(
         sources=sources,
         walk="walk_fit" if "walk_fit" in answers else None,
     )
-    point = result.timepoints[0]
+    warnings = list(result.warnings)
     if warn_coordinates(study, question):
-        point = replace(point, warnings=(*point.warnings, "coordinate_leakage"))
+        warnings.append("coordinate_leakage")
     if unavailable:
-        point = replace(point, warnings=(*point.warnings, "walk_unavailable"))
+        warnings.append("walk_unavailable")
     result = replace(
-        result, inputs=tuple(dict.fromkeys((*inputs, *result.inputs))), timepoints=(point,)
+        result, inputs=tuple(dict.fromkeys((*inputs, *result.inputs))), warnings=tuple(warnings)
     )
     return QuestionResult(
         question.key,
         question.name,
         result,
-        strata=score_strata(study, question, exam, point),
+        strata=score_strata(study, question, exam, result),
         variants=score_variants(bench, exam),
         branch=question.branch,
     )
@@ -204,7 +204,6 @@ def _study_info(study: Study) -> StudyInfo:
     cells = study.cells
     return StudyInfo(
         study.name,
-        study.same_start,
         study.source,
         study.license,
         len(cells.cell),
@@ -233,7 +232,7 @@ def run_study(
     results = []
     inputs = list(study.inputs)
     if not any(c.status == "stop" and c.code not in study.accepted for c in checks):
-        # 不同题的克隆名单可能不同。即使种子相同，上一题的训练组也可能在下一题被留出。
+        # 不同题的克隆名单可能不同。即使种子相同，上一题的训练克隆也可能在下一题被留出。
         models = fresh_models(models)
         for index, (q, bench) in enumerate(zip(selected, benches, strict=True), 1):
             if progress:

@@ -38,7 +38,7 @@ def load_study_with_config(path: str | Path) -> tuple[Study, dict[str, Any]]:
     folder, config, original = read_config(path, "study")
     data = original.copy()
     check_field_placement(data, config)
-    config.check_fields(data, STUDY_FIELDS, ("name", "same_start", "cells", "questions"))
+    config.check_fields(data, STUDY_FIELDS, ("name", "cells", "questions"))
     check_study_settings(data, config)
     names, days, missing = read_column_mapping(data, config)
     source = data.pop("cells")

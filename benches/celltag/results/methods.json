@@ -1,7 +1,6 @@
 {
   "study": {
     "name": "CellTag-multi，小鼠血细胞培养",
-    "same_start": "同一克隆的细胞有共同祖先。第 2.5 天测过的细胞已被取走，继续培养的是它们的姐妹。",
     "source": "Jindal 等，Nature Biotechnology（2024），doi:10.1038/s41587-023-01931-4，GSE216606，doi:10.6084/m9.figshare.26367055.v1",
     "license": "克隆表和 GEO 记录未注明数据许可证。Figshare 的 DOI 登记为 CC BY 4.0，条目 API 的许可字段为空。",
     "cells": 43971,
@@ -114,7 +113,6 @@
       "key": "fate",
       "name": "第 5 天的成熟类型",
       "result": {
-        "time": null,
         "classes": [
           "Baso/Eos/Mast",
           "Ccr7_DC",
@@ -155,7 +153,7 @@
           "se": 0.03819433438930297
         },
         "undecided_parts": {
-          "groups": 607,
+          "clones": 607,
           "within": {
             "estimate": 0.40178976152536205,
             "low": 0.35556038620405245,
@@ -178,7 +176,7 @@
         "by_class": [
           {
             "name": "Ccr7_DC",
-            "groups": 29,
+            "clones": 29,
             "share": 0.019904399856048496,
             "ceiling": {
               "estimate": -0.006310464635263857,
@@ -251,7 +249,7 @@
           },
           {
             "name": "Ery/Meg",
-            "groups": 25,
+            "clones": 25,
             "share": 0.0868048168348383,
             "ceiling": {
               "estimate": 0.7146134559454315,
@@ -324,7 +322,7 @@
           },
           {
             "name": "Lym",
-            "groups": 38,
+            "clones": 38,
             "share": 0.07759114007486062,
             "ceiling": {
               "estimate": 0.41930233096141445,
@@ -397,7 +395,7 @@
           },
           {
             "name": "Mono",
-            "groups": 336,
+            "clones": 336,
             "share": 0.45160979036465226,
             "ceiling": {
               "estimate": 0.4763185125414984,
@@ -470,7 +468,7 @@
           },
           {
             "name": "Neutro",
-            "groups": 130,
+            "clones": 130,
             "share": 0.30685652438344757,
             "ceiling": {
               "estimate": 0.4393078755778784,
@@ -545,7 +543,7 @@
         "all_pairs_by_class": [
           {
             "name": "Baso/Eos/Mast",
-            "groups": 34,
+            "clones": 34,
             "share": 0.03566550466002959,
             "ceiling": {
               "estimate": 0.6211367859369574,
@@ -557,7 +555,7 @@
           },
           {
             "name": "Ccr7_DC",
-            "groups": 59,
+            "clones": 59,
             "share": 0.014899946650410197,
             "ceiling": {
               "estimate": -0.005361941092106637,
@@ -569,7 +567,7 @@
           },
           {
             "name": "Ery/Meg",
-            "groups": 99,
+            "clones": 99,
             "share": 0.13438663975563395,
             "ceiling": {
               "estimate": 0.7348686576547082,
@@ -581,7 +579,7 @@
           },
           {
             "name": "Lym",
-            "groups": 86,
+            "clones": 86,
             "share": 0.06788496444583465,
             "ceiling": {
               "estimate": 0.42697921498255254,
@@ -593,7 +591,7 @@
           },
           {
             "name": "Mono",
-            "groups": 983,
+            "clones": 983,
             "share": 0.4495778167437727,
             "ceiling": {
               "estimate": 0.5123165411878057,
@@ -605,7 +603,7 @@
           },
           {
             "name": "Neutro",
-            "groups": 337,
+            "clones": 337,
             "share": 0.2750388940187324,
             "ceiling": {
               "estimate": 0.4061994970338423,
@@ -617,7 +615,7 @@
           },
           {
             "name": "pDC",
-            "groups": 30,
+            "clones": 30,
             "share": 0.02254623372558704,
             "ceiling": {
               "estimate": 0.325159836783954,
@@ -677,7 +675,7 @@
               "points": [
                 {
                   "fraction": 0.25,
-                  "groups": 239.13333333333333,
+                  "clones": 239.13333333333333,
                   "score": {
                     "estimate": 0.25258916018283384,
                     "low": 0.19163382889406633,
@@ -687,7 +685,7 @@
                 },
                 {
                   "fraction": 0.5,
-                  "groups": 478.6,
+                  "clones": 478.6,
                   "score": {
                     "estimate": 0.28818349139816535,
                     "low": 0.22091813004139071,
@@ -697,7 +695,7 @@
                 },
                 {
                   "fraction": 0.75,
-                  "groups": 717.8666666666667,
+                  "clones": 717.8666666666667,
                   "score": {
                     "estimate": 0.2931136810251709,
                     "low": 0.22212970012170616,
@@ -707,7 +705,7 @@
                 },
                 {
                   "fraction": 1.0,
-                  "groups": 957.6,
+                  "clones": 957.6,
                   "score": {
                     "estimate": 0.2948905023688365,
                     "low": 0.22183519885759592,
@@ -757,7 +755,7 @@
               "points": [
                 {
                   "fraction": 0.25,
-                  "groups": 239.13333333333333,
+                  "clones": 239.13333333333333,
                   "score": {
                     "estimate": 0.2357710682669787,
                     "low": 0.18524300771497115,
@@ -767,7 +765,7 @@
                 },
                 {
                   "fraction": 0.5,
-                  "groups": 478.6,
+                  "clones": 478.6,
                   "score": {
                     "estimate": 0.2668521108087675,
                     "low": 0.20984052577371598,
@@ -777,7 +775,7 @@
                 },
                 {
                   "fraction": 0.75,
-                  "groups": 717.8666666666667,
+                  "clones": 717.8666666666667,
                   "score": {
                     "estimate": 0.27795594825993586,
                     "low": 0.2187625442213497,
@@ -787,7 +785,7 @@
                 },
                 {
                   "fraction": 1.0,
-                  "groups": 957.6,
+                  "clones": 957.6,
                   "score": {
                     "estimate": 0.283740271596546,
                     "low": 0.22269679582671456,
@@ -1060,7 +1058,7 @@
         {
           "column": "start_cells",
           "value": "1",
-          "groups": 269,
+          "clones": 269,
           "ceiling": {
             "estimate": 0.5267197727600168,
             "low": 0.43136736263421704,
@@ -1133,7 +1131,7 @@
         {
           "column": "start_cells",
           "value": "2",
-          "groups": 86,
+          "clones": 86,
           "ceiling": {
             "estimate": 0.4023103888744992,
             "low": 0.21042232936149977,
@@ -1206,7 +1204,7 @@
         {
           "column": "start_cells",
           "value": "3+",
-          "groups": 27,
+          "clones": 27,
           "ceiling": {
             "estimate": 0.2896273552742422,
             "low": 0.034585742198668175,
@@ -1279,7 +1277,7 @@
         {
           "column": "mature_min2",
           "value": "2+",
-          "groups": 226,
+          "clones": 226,
           "ceiling": {
             "estimate": 0.39298623645372965,
             "low": 0.2904651459883478,
@@ -1353,7 +1351,7 @@
       "variants": [
         {
           "rule": "min2",
-          "groups": 607,
+          "clones": 607,
           "ceiling": {
             "estimate": 0.43483757049196436,
             "low": 0.3722067785660529,
@@ -1363,7 +1361,7 @@
         },
         {
           "rule": "min5",
-          "groups": 131,
+          "clones": 131,
           "ceiling": {
             "estimate": 0.12187780728434905,
             "low": 0.01416529751580156,
@@ -1373,7 +1371,7 @@
         },
         {
           "rule": "split_batch",
-          "groups": 1136,
+          "clones": 1136,
           "ceiling": {
             "estimate": 0.4991932048516784,
             "low": 0.453951696971116,
@@ -1385,7 +1383,7 @@
       "conditions": []
     }
   ],
-  "schema_version": 2,
+  "schema_version": 3,
   "versus_raw_walk": {
     "cellrank": {
       "estimate": 0.6435914044055583,

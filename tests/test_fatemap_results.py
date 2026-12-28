@@ -89,11 +89,11 @@ def test_published_summary(study: str) -> None:
         if (name, q["key"]) == ("FM06", "vcam1"):
             assert point is None and q["reason"] == "no_variation"
             continue
-        assert "groups" not in point and point["entries"] == {}
+        assert "clones" not in point and point["entries"] == {}
         assert point["counts"]["pairs"] == record["pairs"]
         assert point["ceiling"] == point["all_pairs_ceiling"]
         min2 = next(v for v in q["variants"] if v["rule"] == "min2")
-        assert (min2["ceiling"] is None) == (min2["groups"] < 20)
+        assert (min2["ceiling"] is None) == (min2["clones"] < 20)
     main = data["sensitivity"]["no_qualifying_barcode"]
     for field in ("ceiling", "adjusted"):
         assert data["questions"][0]["result"][field] == main[field]
@@ -139,7 +139,7 @@ def test_classification_checks(study: str, rule: str) -> None:
 
 @pytest.mark.parametrize("study", run.STUDIES)
 def test_posthoc_tables(study: str) -> None:
-    """核对说明里的两组类数和距离对照，防止抄反两种平移方式或把随机均值当成实测距离。"""
+    """核对说明里的两个克隆类数和距离对照，防止抄反两种平移方式或把随机均值当成实测距离。"""
     guide = RESEARCH.read_text(encoding="utf-8")
     data = json.loads((run.RESULTS / f"{study}.json").read_bytes())
     main = data["sensitivity"]["no_qualifying_barcode"]

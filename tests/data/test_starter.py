@@ -49,7 +49,7 @@ def test_csv_init(tmp_path: Path, lang: str, capsys: pytest.CaptureFixture[str])
     assert settings["missing"] == ["NA", "unassigned"]
     assert settings["questions"][0]["branch"] == "we'll"
     assert "coordinates" not in settings
-    assert "#" in text and "same_start" in text and "shared" in text
+    assert "#" in text and "shared" in text
     assert main(["check", str(config), "--lang", lang]) == 0
     assert "coordinates" not in capsys.readouterr().out
     assert main(args) == 2
@@ -135,8 +135,8 @@ def test_warning_by_question(
     report = run_study(load_study(config), walk=False, learning_curve=False)
     scored, ceiling = report.questions
     code = "coordinate_leakage"
-    assert scored.result.timepoints[0].warnings.count(code) == expected
-    assert code not in ceiling.result.timepoints[0].warnings
+    assert scored.result.warnings.count(code) == expected
+    assert code not in ceiling.result.warnings
     for lang in ("zh", "en"):
         assert main(["check", str(config), "--lang", lang]) == 0
         prefix = warning(code, lang == "zh")[:12]

@@ -1,4 +1,4 @@
-"""从命令行导出标准谱系研究，对照原始配置的成绩、逐组预测和失败时的目录内容。"""
+"""从命令行导出标准谱系研究，对照原始配置的成绩、逐克隆预测和失败时的目录内容。"""
 
 import csv
 import gzip
@@ -20,7 +20,6 @@ from tests.data.paths import QUICKSTART
 
 _DATA = Path(__file__).parents[1] / "data"
 _CONFIG = r"""name = "两孔 \"样例\""
-same_start = "同一祖先"
 cells = "sample.h5ad"
 columns = {clone="clone_id", day="time", type="cell_type"}
 features = "X_pca"
@@ -46,13 +45,13 @@ strata = ["extra", "start_cells"]
 
 
 def _scores(config: Path, folder: Path) -> dict[str, bytes]:
-    """只排除必然改变的输入文件指纹，按字节比较全部汇总数字和每道题逐组答卷。"""
+    """只排除必然改变的输入文件指纹，按字节比较全部汇总数字和每道题逐克隆答卷。"""
     report = run_study(load_study(config), learning_curve=False)
     assert report.questions
     save(report, folder)
     data = json.loads((folder / "study.json").read_bytes())
     del data["inputs"]
-    scores = {path.name: path.read_bytes() for path in folder.glob("groups-*.csv")}
+    scores = {path.name: path.read_bytes() for path in folder.glob("clones-*.csv")}
     scores["study.json"] = json.dumps(data, allow_nan=False).encode()
     return scores
 
@@ -161,7 +160,6 @@ def test_without_features(tmp_path: Path) -> None:
     config = tmp_path / "study.toml"
     config.write_text(
         """name = "两孔"
-same_start = "同一祖先"
 cells = "plain.csv"
 columns = {clone="id", day="time", type="kind"}
 days = {late=4.125}

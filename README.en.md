@@ -6,7 +6,7 @@
 
 After a cell divides, researchers split its descendants between two culture wells and let them grow independently. The descendants of one ancestor form a **clone**. If sister cells in different wells become the same cell type more often than unrelated cells do, their shared history already tells us something about their fate. Where they differ, later events or chance may have played a part.
 
-splitfate is a framework for evaluating cell fate predictions. It compares outcomes across wells to estimate the best score we could achieve if we knew everything about each clone at the split. It then scores methods on those same clones and measures the gap to that **ceiling**.
+splitfate evaluates [cell fate predictions only](docs/decisions/scope.md). It compares outcomes across wells to estimate the best score we could achieve if we knew everything about each clone at the split. It then scores methods on those same clones and measures the gap to that **ceiling**.
 
 ## A scorecard from mouse blood cells
 
@@ -100,7 +100,6 @@ Save this as `study.toml` in the same folder. Put study settings above `[[questi
 
 ```toml
 name = "Split wells"
-same_start = "Cells with the same barcode share an ancestor."
 cells = "cells.csv"
 
 [[questions]]

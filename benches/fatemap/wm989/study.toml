@@ -1,6 +1,5 @@
 # 以唯一的终点采样日为第 0 天。两份培养分别测序，表达坐标用于体检、分类和位置对照。
 name = "FateMap FM01 · WM989 A6-G3，1 μM 维莫非尼 / 1 μM vemurafenib"
-same_start = "同一条码标记同一祖先在两份培养中的后代。 A shared barcode identifies descendants of one ancestor in the two cultures."
 cells = "data/cells.csv.gz"
 features = "data/features.npz"
 coordinates = "unbarcoded"

@@ -67,10 +67,9 @@ repeats = 2
     assert condition.repeat == "rep"
     bench = make_bench(study, first)
     assert bench.name == "血细胞 · 成熟类型"
-    assert (bench.question, bench.shared, bench.same_start) == (
+    assert (bench.question, bench.shared) == (
         "会变成什么？",
         "一起培养",
-        "来自同一祖先",
     )
     assert (bench.source, bench.license, bench.seed, bench.folds, bench.repeats) == (
         "实验记录",
@@ -79,11 +78,11 @@ repeats = 2
         3,
         2,
     )
-    np.testing.assert_array_equal(bench.outcomes["group"], ["01", "01", "01", "1", "1"])
+    np.testing.assert_array_equal(bench.outcomes["clone"], ["01", "01", "01", "1", "1"])
     np.testing.assert_array_equal(bench.outcomes["branch"], ["a", "a", "b", "a", "b"])
     np.testing.assert_array_equal(bench.outcomes["outcome"], ["B", "A", "A", "B", "A"])
     np.testing.assert_array_equal(start_cells(study, first), [0, 1, 3, 11])
-    np.testing.assert_array_equal(bench.observations["group"], ["01", "1", "3", "01"])
+    np.testing.assert_array_equal(bench.observations["clone"], ["01", "1", "3", "01"])
     np.testing.assert_array_equal(bench.observations["x1"], [0, 2, 6, 22])
     second = make_bench(study, numeric)
     assert second.observations is None and second.unit == "小时"
@@ -138,7 +137,7 @@ def test_anndata_cannot_replace_clone() -> None:
         cells = cells_from_anndata(
             adata, clone=source, day="day", type="type", columns=("well", *extra)
         )
-        study = Study("两孔", "同一祖先", cells, (question,))
+        study = Study("两孔", cells, (question,))
         return run(make_bench(study, question)).ceiling.estimate
 
     assert ceiling("barcode") == 1

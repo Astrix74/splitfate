@@ -8,7 +8,7 @@ from typing import cast
 
 import numpy as np
 
-from ..data.tables import read_exams
+from ..data.tables import read_exam
 from ..scoring.controls import agreement
 from ..scoring.shares import grade
 from ..types import (
@@ -18,9 +18,9 @@ from ..types import (
     Exam,
     Grade,
     Question,
+    Result,
     Stratum,
     Study,
-    TimeResult,
     Variant,
     VariantRule,
 )
@@ -46,7 +46,7 @@ def _subset(
     seed: int,
     forecasts: Mapping[str, Array],
 ) -> Grade | None:
-    """只在这一批组上重算总变异和误差范围。组数不够或结局完全相同的子集只报组数。"""
+    """只在这一批克隆上重算总变异和误差范围。克隆数不够或结局完全相同的子集只报克隆数。"""
     if len(branches) < 20:
         return None
     values = np.concatenate(branches)
@@ -59,7 +59,7 @@ def _subset(
 
 
 def score_strata(
-    study: Study, question: Question, exam: Exam, point: TimeResult
+    study: Study, question: Question, exam: Exam, point: Result
 ) -> tuple[Stratum, ...]:
     """从主成绩取回各份答卷的留出预测，按每层自己的上限和总变异计分。"""
     result = []
@@ -67,13 +67,13 @@ def score_strata(
     for column in question.strata:
         labels = _votes(study, question, column)
         levels: dict[str, list[int]] = defaultdict(list)
-        for i, row in enumerate(point.groups):
-            if row.group in labels:
-                levels[labels[row.group]].append(i)
+        for i, row in enumerate(point.clones):
+            if row.clone in labels:
+                levels[labels[row.clone]].append(i)
         for value, rows in sorted(levels.items()):
             forecasts = {}
             for name in point.entries:
-                f = np.array([point.groups[i].forecasts[name] for i in rows])
+                f = np.array([point.clones[i].forecasts[name] for i in rows])
                 forecasts[name] = f if exam.classes else f[:, 0]
             indices = graded[rows]
             branches = [exam.branches[i] for i in indices]
@@ -93,7 +93,7 @@ def score_strata(
 
 def _by_batch(bench: Bench, outcomes: dict[str, Array]) -> Variant:
     """用克隆与批次的二元组重新编号。按二元组排序，保持抽样次序与原始行序无关。"""
-    pairs = list(zip(outcomes["group"], outcomes["batch"], strict=True))
+    pairs = list(zip(outcomes["clone"], outcomes["batch"], strict=True))
     wells: dict[tuple[str, str], set[str]] = defaultdict(set)
     for pair, branch in zip(pairs, outcomes["branch"], strict=True):
         wells[pair].add(branch)
@@ -101,7 +101,7 @@ def _by_batch(bench: Bench, outcomes: dict[str, Array]) -> Variant:
     n = len(paired)
     if n < 20:
         return Variant("split_batch", n, None)
-    # 补零使字符串组号和整数下标的排序一致，避免分隔符恰好也出现在某个克隆名里。
+    # 补零使字符串克隆编号和整数下标的排序一致，避免分隔符恰好也出现在某个克隆名里。
     ids = {pair: str(i).zfill(len(str(n))) for i, pair in enumerate(paired)}
     used = np.array([pair in ids for pair in pairs])
     key = "outcome" if "outcome" in outcomes else "value"
@@ -109,17 +109,17 @@ def _by_batch(bench: Bench, outcomes: dict[str, Array]) -> Variant:
     if np.all(values == values[0]):
         return Variant("split_batch", n, None)
     data = {
-        "group": [ids[pair] for pair in pairs if pair in ids],
+        "clone": [ids[pair] for pair in pairs if pair in ids],
         "branch": outcomes["branch"][used],
         key: values,
     }
-    (exam,), _ = read_exams(replace(bench, observations=None, outcomes=data), {})
+    exam, _ = read_exam(replace(bench, observations=None, outcomes=data), {})
     scores = grade(exam.branches, {}, DRAWS, bench.seed, exam.spreads)
     return Variant("split_batch", n, scores.ceiling)
 
 
 def score_variants(bench: Bench, exam: Exam) -> tuple[Variant, ...]:
-    """在全部成对组上先筛分支再筛克隆。拆分批次时也从原始结局逐条重新汇总。"""
+    """在全部成对克隆上先筛分支再筛克隆。拆分批次时也从原始结局逐条重新汇总。"""
     result = []
     assert exam.records is not None
     sizes = [r.reshape(len(r), -1).sum(axis=1) for r in exam.records]
@@ -143,7 +143,7 @@ def score_variants(bench: Bench, exam: Exam) -> tuple[Variant, ...]:
 def compare_conditions(bench: Bench) -> tuple[ConditionPair, ...]:
     """同条件内逐对比较重复。跨条件时把记录相加，使每个细胞在自己的条件内等权。"""
     data = cast(dict[str, Array], bench.outcomes)
-    clones, rows = np.unique(data["group"], return_inverse=True)
+    clones, rows = np.unique(data["clone"], return_inverse=True)
     conditions, columns = np.unique(data["branch"], return_inverse=True)
     classes, labels = np.unique(data["outcome"], return_inverse=True)
     totals = np.zeros((len(clones), len(conditions), len(classes)), dtype=int)
@@ -160,12 +160,12 @@ def compare_conditions(bench: Bench) -> tuple[ConditionPair, ...]:
             counts = np.zeros((len(clones), len(repeats), len(classes)), dtype=int)
             np.add.at(counts, (rows[selected], index, labels[selected]), 1)
             pairs = list(combinations(range(len(repeats)), 2))
-            groups, score = agreement(counts, pairs, DRAWS, bench.seed, least=5)
+            count, score = agreement(counts, pairs, DRAWS, bench.seed, least=5)
         else:
             # 只有一个共同克隆时无法计算碰巧一致的概率，表里仍要列出这个克隆数。
-            groups = int(np.count_nonzero(present[:, a] & present[:, b]))
+            count = int(np.count_nonzero(present[:, a] & present[:, b]))
             score = None
-            if groups >= 20:
+            if count >= 20:
                 _, score = agreement(totals, [(a, b)], DRAWS, bench.seed, least=20)
-        result.append(ConditionPair(str(conditions[a]), str(conditions[b]), groups, score))
+        result.append(ConditionPair(str(conditions[a]), str(conditions[b]), count, score))
     return tuple(result)

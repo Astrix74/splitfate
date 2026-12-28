@@ -8,7 +8,6 @@
 
 ```toml
 name = "小鼠血细胞，培养皿"
-same_start = "带有同一条码的细胞来自同一个祖先，合起来算一个起点。"
 cells = "data/cells.csv.gz"
 features = "data/features.npz"
 coordinates = "unbarcoded"
@@ -30,7 +29,7 @@ strata = ["population", "start_cells"]
 
 | 研究的字段 | 必填 | 说明 |
 |---|---|---|
-| `name`、`same_start` | 是 | 名称，以及为什么这些细胞算同一个起点 |
+| `name` | 是 | 研究名称 |
 | `cells` | 是 | 谱系表，可以是 CSV 或 `.h5ad` |
 | `columns` | 否 | 一张表，写明 `clone`、`day`、`type` 分别对应原文件的哪一列。没写的按同名列读取 |
 | `days` | 否 | 一张表，把原文件里的采样日写法换成数字，例如 `"Day 2" = 2`。采样日本来就是数字时不用写 |
@@ -81,7 +80,7 @@ h5ad 用 `obs` 行名作编号，注释取自 `obs`，`features` 指向 `obsm` �
 - **STU-06** NPZ 禁用 pickle，按编号一一对齐，乱序不改结果。缺、多、重复报数量及前五个编号，拒绝错误维度和非有限特征。 `test_bitwise_equivalence`、`test_feature_ids`、`test_feature_shape`、`test_bad_features`
 - **STU-07** h5ad 只读所需注释和二维坐标，不读取表达矩阵。 `test_anndata_files`、`test_unused_data`、`test_reject_non_matrix`
 - **STU-08** 读取路径经过外部链接、外部存储或虚拟数据集时拒绝。 `test_external_link`、`test_indirect_storage`
-- **STU-09** 仅带条码细胞成组。筛选后的晚期细胞按分支合并各天，缺失结局不入题。早期每个带条码细胞给一行观测，未设早期时只估上限。 `test_gzip_and_questions`、`test_minimal_study`
+- **STU-09** 仅带条码细胞成克隆。筛选后的晚期细胞按分支合并各天，缺失结局不入题。早期每个带条码细胞给一行观测，未设早期时只估上限。 `test_gzip_and_questions`、`test_minimal_study`
 - **STU-10** 同一问题直接写通用表或从谱系表转换，得分逐位相同。 `test_bitwise_equivalence`、`test_same_scores_and_forecasts`
 - **STU-11** 只对用特征预测的题检查坐标来源。填 `all` 或未填时，检查和成绩单均提示 `coordinate_leakage`。 `test_warning_by_question`
 - **STU-12** `init` 以至多 80 列列出字段、取值、缺失、示例及可用坐标。最大克隆占带条码细胞超过一成时提醒。 `test_column_width_and_index`、`test_clone_share_threshold`
@@ -92,7 +91,7 @@ h5ad 用 `obs` 行名作编号，注释取自 `obs`，`features` 指向 `obsm` �
 
 ## 关键参数和来源
 
-研究级分组参数和路径限制沿用[通用表](bench.md)。采样日、条件、共同起点及共享环境由实验者确认。`init` 不猜 `coordinates`。
+研究级分组参数和路径限制沿用[通用表](bench.md)。采样日、条件及共享环境由实验者确认。`init` 不猜 `coordinates`。
 
 ## 已知局限
 

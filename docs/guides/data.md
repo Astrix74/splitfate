@@ -14,7 +14,7 @@ uv run splitfate init data/culture.h5ad --clone clone_id --day time --type cell_
 
 程序取 `obs` 的行名作为细胞编号，从 `obsm` 读取指定的稠密二维坐标，不加载表达矩阵。请把注释和坐标保存在同一个文件内。也可以把输入换成 `cells.csv` 或 `cells.csv.gz`，并把 `--features` 换成同目录的 `.npz` 文件名。去掉 `--start-days` 和 `--features` 只估计起点上限。需要筛掉某些结局类型时加 `--drop` 和类型名。
 
-`init` 在数据旁写出并检查 `study.toml`。体检停止时仍保留配置，先核对数据，再按提示复查。已有同名文件时用 `--out other.toml` 指定新名字。请按实验核对 `same_start` 和 `shared`，再核对文件顶层的设置。
+`init` 在数据旁写出并检查 `study.toml`。体检停止时仍保留配置，先核对数据，再按提示复查。已有同名文件时用 `--out other.toml` 指定新名字。请按实验核对 `shared`，再核对文件顶层的设置。
 
 | 设置 | 怎样核对 |
 |---|---|
@@ -44,7 +44,7 @@ uv run splitfate check data/study.toml
 uv run splitfate run data/study.toml --view both --out out/culture
 ```
 
-研究汇总保存在 `study.json`。预测题的逐克隆结果在 `groups-<key>.csv`，加 `--view web` 或 `--view both` 会把所有题的成绩和条件对照写进同一份离线网页 `report.html`，打开后按 `P` 即可演示。多道题中只算一道时用 `--question` 选取它的 `key`。提交预测表、逐细胞命运表或导出分组时一次只选一道题。
+研究汇总保存在 `study.json`。预测题的逐克隆结果在 `clones-<key>.csv`，加 `--view web` 或 `--view both` 会把所有题的成绩和条件对照写进同一份离线网页 `report.html`，打开后按 `P` 即可演示。多道题中只算一道时用 `--question` 选取它的 `key`。提交预测表、逐细胞命运表或导出分组时一次只选一道题。
 
 ## 两张通用表
 
@@ -52,10 +52,20 @@ uv run splitfate run data/study.toml --view both --out out/culture
 
 | 文件 | 列和内容 |
 |---|---|
-| [结局表](../../benches/quickstart/outcomes.csv) | 每行一条记录。`group` 是克隆，`branch` 是孔。类别填 `outcome`，数值填 `value`，二选一。可用 `weight` 指定权重 |
-| [观测表](../../benches/quickstart/observations.csv) | 每行一个早期细胞。`group` 以外的列全部作为数值特征交给模型。省去 `observations` 仍可估上限和评外部预测表 |
+| [结局表](../../benches/quickstart/outcomes.csv) | 每行一条记录。`clone` 是克隆，`branch` 是孔。类别填 `outcome`，数值填 `value`，二选一。可用 `weight` 指定权重 |
+| [观测表](../../benches/quickstart/observations.csv) | 每行一个早期细胞。`clone` 以外的列全部作为数值特征交给模型。省去 `observations` 仍可估上限和评外部预测表 |
 
-同一分支有多条记录时，类别题计算各类比例，数值题计算均值和方差。若有多个时间点，结局表和预测表都加 `time`，逐时刻训练和评估。单题输出为 `result.json`、`groups.csv` 和可选的 `report.html`。完整字段见[通用表规格](../specs/bench.md)。
+如果只测了条码数量，没有单细胞表达，可以用 `weight` 填计数。例如克隆 c1 在第一孔有 12 条 A 类、3 条 B 类记录，结局表里写两行。其余孔和克隆也按此填写。
+
+```csv
+clone,branch,outcome,weight
+c1,1,A,12
+c1,1,B,3
+```
+
+`weight` 只影响该分支内的类型比例或数值均值和方差。两个孔仍然等权。使用非单位权重时，不拆分分支内混合和分支间差异。
+
+若要分别比较不同采样日，请每天各出一道题。结局、观测、预测表都不能带 `time` 列。单题输出为 `result.json`、`clones.csv` 和可选的 `report.html`。完整字段见[通用表规格](../specs/bench.md)。
 
 ## 已有 AnnData 对象
 

@@ -1,4 +1,4 @@
-"""用手算、独立稠密方程和留组试验核对随机游走的边、吸收概率和数据边界。"""
+"""用手算、独立稠密方程和留克隆试验核对随机游走的边、吸收概率和数据边界。"""
 
 from dataclasses import replace
 
@@ -24,7 +24,7 @@ def test_three_cells() -> None:
 
 
 def test_rename_tied_terminals() -> None:
-    """30 个起点只剩一个近邻名额。把 A 改名为 Z，不能让同位置的另一类独占这个名额。"""
+    """30 个克隆只剩一个近邻名额。把 A 改名为 Z，不能让同位置的另一类独占这个名额。"""
     points = np.repeat([0.0, 1.0, 1.5], [30, 30, 1])[:, None]
     labels = np.r_[np.zeros(15, int), np.ones(15, int), 0]
     branches = [np.eye(2)[[i, i]] for i in [0] * 25 + [1] * 5]
@@ -145,10 +145,10 @@ def test_no_terminal_types() -> None:
 
 
 def test_held_out_clone() -> None:
-    """改掉一个克隆的所有晚期信息，检查它在原始游走和留组校准中的预测都逐位不变。"""
+    """改掉一个克隆的所有晚期信息，检查它在原始游走和留克隆校准中的预测都逐位不变。"""
     exam = example_exam()
-    folds = fold_numbers(exam.groups, 3, 1, seed=0)
-    n = len(exam.groups)
+    folds = fold_numbers(exam.clones, 3, 1, seed=0)
+    n = len(exam.clones)
     rng = np.random.default_rng(12)
     early = rng.normal(size=(n, 2))
     untagged = rng.normal(size=(n, 2))

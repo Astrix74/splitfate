@@ -6,9 +6,9 @@ from ..types import Conclusion, Interval, ScoreRules
 ZERO_TOLERANCE = 1e-9
 
 
-def sparse_outcomes(groups: int, total: int) -> bool:
-    """总表和逐类表都提醒读者，组数和占比同时偏低时误差范围可能过窄。"""
-    return groups < 50 and 5 * groups < total
+def sparse_outcomes(clones: int, total: int) -> bool:
+    """总表和逐类表都提醒读者，克隆数和占比同时偏低时误差范围可能过窄。"""
+    return clones < 50 and 5 * clones < total
 
 
 def classify_score(ceiling: Interval, missed: Interval) -> Conclusion:

@@ -10,85 +10,78 @@ import pytest
 
 from splitfate import save, show
 from splitfate.scoring.rules import RULES
-from tests.data.samples import large_study_result, multi_result, single_result, study_result
+from tests.data.samples import large_study_result, negative_result, single_result, study_result
 
 
 def test_show(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     """把成绩打印到管道时沿用可用列宽且关闭颜色，不能打印数据类的内部表示。"""
-    render = Mock(return_value="试抽成绩")
+    render = Mock(return_value="荧光成绩")
     monkeypatch.setattr("splitfate.report.output.render_text", render)
     monkeypatch.setenv("COLUMNS", "76")
     result = single_result()
     show(result)
     render.assert_called_once_with(RULES, result, "zh", 76, False)
-    assert capsys.readouterr().out == "试抽成绩\n"
+    assert capsys.readouterr().out == "荧光成绩\n"
 
 
-@pytest.mark.parametrize("multiple", [False, True])
-def test_save(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, multiple: bool) -> None:
+@pytest.mark.parametrize("negative", [False, True])
+def test_save(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, negative: bool) -> None:
     """隔离网页渲染，核对三份文件的内容、顺序、语言选择和重复写入的一致性。"""
     render = Mock(return_value="<html>成绩单</html>")
     monkeypatch.setattr("splitfate.report.output.render_html", render)
-    result = multi_result() if multiple else single_result()
+    result = negative_result() if negative else single_result()
     folder = tmp_path / "reports" / "result"
     save(result, folder)
     render.assert_not_called()
-    assert {p.name for p in folder.iterdir()} == {"result.json", "groups.csv"}
+    assert {p.name for p in folder.iterdir()} == {"result.json", "clones.csv"}
     summary = (folder / "result.json").read_bytes()
-    details = (folder / "groups.csv").read_bytes()
+    details = (folder / "clones.csv").read_bytes()
     save(result, folder, html=True)
     render.assert_called_once_with(RULES, result, "zh")
     assert (folder / "report.html").read_text(encoding="utf-8") == render.return_value
     save(result, str(folder), html=True, lang="en")
     render.assert_called_with(RULES, result, "en")
     assert summary == (folder / "result.json").read_bytes()
-    assert details == (folder / "groups.csv").read_bytes()
+    assert details == (folder / "clones.csv").read_bytes()
     data = json.loads(summary)
-    assert set(data) == {"schema_version", "software", "bench", "settings", "inputs", "timepoints"}
-    assert data["schema_version"] == 2
-    with (folder / "groups.csv").open(encoding="utf-8", newline="") as stream:
+    assert data["schema_version"] == 3
+    with (folder / "clones.csv").open(encoding="utf-8", newline="") as stream:
         rows = list(csv.DictReader(stream))
-    assert len(rows) == sum(t.counts.graded for t in result.timepoints)
-    offset = 0
-    for point, saved in zip(result.timepoints, data["timepoints"], strict=True):
-        assert "groups" not in saved
-        assert saved["undecided_parts"]["groups"] == point.counts.graded
-        assert saved["ceiling"]["estimate"] == point.ceiling.estimate
-        assert list(saved["entries"]) == list(point.entries)
-        for name, entry in saved["entries"].items():
-            assert set(entry) == {
-                "score",
-                "missed",
-                "accuracy",
-                "typical_error",
-                "versus_baseline",
-                "versus_walk",
-                "source",
-                "conclusion",
-                "learning_curve",
-            }
-            assert entry["conclusion"] == point.entries[name].conclusion
-            assert set(entry["score"]) == {"estimate", "low", "high", "se"}
-        for group in point.groups:
-            row = rows[offset]
-            offset += 1
-            assert ("time" in row) == multiple
-            if multiple:
-                assert float(row["time"]) == point.time
-            assert row["group"] == group.group
-            assert float(row["agreement"]) == group.agreement
-            assert json.loads(row["branches"]) == {k: list(v) for k, v in group.branches.items()}
-            assert json.loads(row["forecasts"]) == {k: list(v) for k, v in group.forecasts.items()}
-            assert json.loads(row["clues"]) == group.clues
+    assert len(rows) == result.counts.graded
+    assert "clones" not in data
+    assert data["undecided_parts"]["clones"] == result.counts.graded
+    assert data["ceiling"]["estimate"] == result.ceiling.estimate
+    assert list(data["entries"]) == list(result.entries)
+    for name, entry in data["entries"].items():
+        assert set(entry) == {
+            "score",
+            "missed",
+            "accuracy",
+            "typical_error",
+            "versus_baseline",
+            "versus_walk",
+            "source",
+            "conclusion",
+            "learning_curve",
+        }
+        assert entry["conclusion"] == result.entries[name].conclusion
+        assert set(entry["score"]) == {"estimate", "low", "high", "se"}
+    for row, clone in zip(rows, result.clones, strict=True):
+        assert "time" not in row
+        assert row["clone"] == clone.clone
+        assert float(row["agreement"]) == clone.agreement
+        assert json.loads(row["branches"]) == {k: list(v) for k, v in clone.branches.items()}
+        assert json.loads(row["forecasts"]) == {k: list(v) for k, v in clone.forecasts.items()}
+        assert json.loads(row["clues"]) == clone.clues
 
 
 def test_study_files(tmp_path: Path) -> None:
-    """按文件重读整份研究。每题只留时间点的汇总，条件对照只展示方阵，不生成逐组数据。"""
+    """按文件重读整份研究。每题只留计分汇总，条件对照只展示方阵，不生成逐克隆数据。"""
     study = study_result()
     save(study, tmp_path)
     assert {p.name for p in tmp_path.iterdir()} == {
         "study.json",
-        "groups-fate.csv",
+        "clones-fate.csv",
     }
     data = json.loads((tmp_path / "study.json").read_bytes())
     assert set(data) == {
@@ -101,25 +94,23 @@ def test_study_files(tmp_path: Path) -> None:
         "accepted",
         "questions",
     }
-    assert data["schema_version"] == 2
+    assert data["schema_version"] == 3
     assert data["checks"][1]["values"]["pairs"] == 120
     fate, compare = data["questions"]
     assert set(fate) == {"name", "key", "result", "strata", "variants", "conditions"}
-    assert fate["strata"][1]["groups"] == 12 and fate["variants"][1]["ceiling"] is None
+    assert fate["strata"][1]["clones"] == 12 and fate["variants"][1]["ceiling"] is None
     point = fate["result"]
-    assert not {"groups", "timepoints", "bench", "inputs", "settings", "software"}.intersection(
-        point
-    )
+    assert not {"clones", "time", "bench", "inputs", "settings", "software"}.intersection(point)
     assert point["entries"]["walk_fit"]["versus_walk"]["estimate"] == 0
     assert point["by_class"][0]["name"] == "粒细胞" and point["shuffled"]["p"] == 1 / 201
-    assert compare["result"] is None and compare["conditions"][-1]["groups"] == 11
-    with (tmp_path / "groups-fate.csv").open(encoding="utf-8", newline="") as stream:
+    assert compare["result"] is None and compare["conditions"][-1]["clones"] == 11
+    with (tmp_path / "clones-fate.csv").open(encoding="utf-8", newline="") as stream:
         rows = list(csv.DictReader(stream))
     assert len(rows) == point["counts"]["graded"]
     assert list(json.loads(rows[0]["forecasts"])) == list(point["entries"])
     save(study, tmp_path, html=True, lang="en")
     files = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
-    assert "groups-conditions.csv" not in files
+    assert "clones-conditions.csv" not in files
     assert "report-conditions.html" not in files and b"Data checks" in files["report.html"]
     save(study, tmp_path, html=True, lang="en")
     assert files == {p.name: p.read_bytes() for p in tmp_path.iterdir()}
@@ -161,7 +152,7 @@ def test_stopped_study(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> No
 
 
 def test_six_questions_one_report(tmp_path: Path) -> None:
-    """逐题检查大样例的成绩条、类型和逐组表，防止汇总时把同名答卷或不同题互相覆盖。"""
+    """逐题检查大样例的成绩条、类型和逐克隆表，防止汇总时把同名答卷或不同题互相覆盖。"""
     study = large_study_result()
     save(study, tmp_path, html=True)
     assert len(list(tmp_path.glob("*.html"))) == 1
@@ -180,7 +171,7 @@ def test_six_questions_one_report(tmp_path: Path) -> None:
         assert "逐细胞命运表由提交者提供" in page
         assert f"条码撞车 · {q.name}" in report
         assert all(other.name not in page for other in study.questions if other != q)
-        with (tmp_path / f"groups-{q.key}.csv").open(encoding="utf-8", newline="") as stream:
+        with (tmp_path / f"clones-{q.key}.csv").open(encoding="utf-8", newline="") as stream:
             row = next(csv.DictReader(stream))
         assert len(json.loads(row["forecasts"])) == 6
         assert all(len(b) == 10 for b in json.loads(row["branches"]).values())

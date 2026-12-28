@@ -11,7 +11,6 @@ from splitfate.errors import InputError
 from splitfate.types import Question, Study
 
 STUDY_CONFIG = """name = "血细胞"
-same_start = "来自同一祖先"
 cells = "cells.csv"
 """
 QUESTION_CONFIG = """
@@ -74,4 +73,4 @@ def memory_study() -> Study:
         adata, clone="tag", day="time", type="kind", features="pc", columns=("well",)
     )
     q = Question("t", "成熟", "会变成什么？", "同孔培养", (4, 6), "well", start_days=(2,))
-    return Study("实验", "姐妹", cells, (q,))
+    return Study("实验", cells, (q,))

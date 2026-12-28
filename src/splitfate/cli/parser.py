@@ -31,8 +31,6 @@ class _Parser(argparse.ArgumentParser):
             ("argument {demo,init,export,check,split,run}", "argument command")
         ):
             zh = "命令无效，请使用 demo、init、export、check、split 或 run。"
-        elif message.startswith(("argument {clones,world,chaos}", "argument example")):
-            zh = "演示名称无效，请使用 clones、world 或 chaos。"
         else:
             option = message.partition(":")[0].removeprefix("argument ")
             zh = f"请检查参数 {option} 的值。"
@@ -74,9 +72,7 @@ def _commands(zh: bool) -> tuple[tuple[str, str], ...]:
     return (
         (
             "demo",
-            "运行模拟克隆、小世界或混沌系统示例"
-            if zh
-            else "Run the simulated clones, small world or chaos demo",
+            "运行模拟克隆示例" if zh else "Run the simulated clone demo",
         ),
         (
             "init",
@@ -92,11 +88,11 @@ def _commands(zh: bool) -> tuple[tuple[str, str], ...]:
         ),
         (
             "check",
-            "检查配置和数据，查看各类组数"
+            "检查配置和数据，查看各类克隆数"
             if zh
-            else "Check a study or bench and count eligible groups",
+            else "Check a study or bench and count eligible clones",
         ),
-        ("split", "导出每次训练要留出的组" if zh else "Export the groups held out in each fold"),
+        ("split", "导出每次训练要留出的克隆" if zh else "Export the clones held out in each fold"),
         (
             "run",
             "计算起点上限和每份答卷的得分" if zh else "Estimate the ceiling and score each entry",
@@ -158,15 +154,7 @@ def _task_options(sub: argparse.ArgumentParser, name: str, zh: bool) -> None:
             metavar="study.toml",
             help="谱系研究配置文件" if zh else "Study configuration file",
         )
-    elif name == "demo":
-        sub.add_argument(
-            "example",
-            choices=("clones", "world", "chaos"),
-            nargs="?",
-            default="clones",
-            help="演示试题，默认模拟克隆" if zh else "Demo to run (default: clones)",
-        )
-    else:
+    elif name != "demo":
         sub.add_argument(
             "config",
             type=Path,
@@ -212,7 +200,7 @@ def _score_options(sub: argparse.ArgumentParser, name: str, zh: bool) -> None:
     )
     if name == "run":
         for option, purpose in (
-            ("--predictions", "提交逐组预测表" if zh else "Submit predictions by group"),
+            ("--predictions", "提交逐克隆预测表" if zh else "Submit predictions by clone"),
             (
                 "--fates",
                 "提交研究中每个早期细胞的命运概率"
@@ -239,9 +227,9 @@ def build_parser(zh: bool) -> _Parser:
     formatter = _ChineseHelp if zh else argparse.HelpFormatter
     parser = _Parser(
         prog="splitfate",
-        description="只看起点，最多能预测多少？"
+        description="用姐妹细胞估计命运预测的起点上限，给各方法打分。"
         if zh
-        else "How much can you predict from the start?",
+        else "Estimate a cell fate prediction ceiling from sister cells and score each method.",
         add_help=False,
         formatter_class=formatter,
         allow_abbrev=False,

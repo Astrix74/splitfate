@@ -23,16 +23,16 @@ def prepare(folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory() as scratch:
         generated = Path(scratch)
-        study = load_study(write_clone_study(generated, 0, groups=120))
+        study = load_study(write_clone_study(generated, 0, clones=120))
         for name in ("study.toml", "cells.csv.gz", "features.npz"):
             copyfile(generated / name, folder / name)
         bench = make_bench(study, study.questions[0])
         _write(folder / "observations.csv", bench.observations)
-        outcomes = {key: bench.outcomes[key] for key in ("group", "branch", "outcome")}
+        outcomes = {key: bench.outcomes[key] for key in ("clone", "branch", "outcome")}
         _write(folder / "outcomes.csv", outcomes)
         branches = defaultdict(set)
-        for group, branch in zip(outcomes["group"], outcomes["branch"], strict=True):
-            branches[group].add(branch)
+        for clone, branch in zip(outcomes["clone"], outcomes["branch"], strict=True):
+            branches[clone].add(branch)
         with (
             (generated / "seen_only.csv").open(encoding="utf-8", newline="") as source,
             (folder / "predictions.csv").open("w", encoding="utf-8", newline="") as target,
@@ -40,12 +40,12 @@ def prepare(folder: Path) -> None:
             reader = csv.reader(source)
             writer = csv.writer(target, lineterminator="\n")
             writer.writerow(next(reader))
-            for group, *values in reader:
-                if len(branches[group]) >= 2:
+            for clone, *values in reader:
+                if len(branches[clone]) >= 2:
                     # 忽略不同平台求积产生的末位舍入差异，仍远小于概率和的读表容差。
-                    writer.writerow([group, *(f"{float(p):.9f}" for p in values)])
+                    writer.writerow([clone, *(f"{float(p):.9f}" for p in values)])
 
-    fields = {key: getattr(bench, key) for key in ("name", "question", "same_start", "shared")}
+    fields = {key: getattr(bench, key) for key in ("name", "question", "shared")}
     fields.update(observations="observations.csv", outcomes="outcomes.csv", license="Apache-2.0")
     config = "".join(
         f"{key} = {json.dumps(value, ensure_ascii=False)}\n" for key, value in fields.items()

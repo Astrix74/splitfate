@@ -14,7 +14,7 @@ uv run splitfate split benches/quickstart/study.toml --out out/splits.csv
 uv run splitfate run benches/quickstart/study.toml --no-learning-curve --view both --out out/clones
 ```
 
-打开 `out/clones/report.html` 查看成绩。加上 `--no-walk` 可以跳过随机游走。已有逐细胞的命运概率时，在最后一条命令中加上 `--fates mine=fates.csv`。表头为 `cell,A,B,C`，每行填写一个早期细胞的编号和三类概率，评估组和训练组中的早期细胞都要覆盖。
+打开 `out/clones/report.html` 查看成绩。加上 `--no-walk` 可以跳过随机游走。已有逐细胞的命运概率时，在最后一条命令中加上 `--fates mine=fates.csv`。表头为 `cell,A,B,C`，每行填写一个早期细胞的编号和三类概率，评估克隆和训练克隆中的早期细胞都要覆盖。
 
 ## 从两张通用表开始
 
@@ -26,7 +26,7 @@ uv run splitfate split benches/quickstart/bench.toml --out out/splits.csv
 uv run splitfate run benches/quickstart/bench.toml --predictions trial=benches/quickstart/predictions.csv --no-learning-curve --out out/quickstart
 ```
 
-[试交表](predictions.csv) 为每个评估组给出 A、B、C 的概率。它只读取早期表达，用模拟规则对看不到的祖先状态取平均，概率保留九位小数。提交自己训练的模型时，请按 `splits.csv` 逐折留出，再对每组各轮的预测取平均。
+[试交表](predictions.csv) 为每个评估克隆给出 A、B、C 的概率。它只读取早期表达，用模拟规则对看不到的祖先状态取平均，概率保留九位小数。提交自己训练的模型时，请按 `splits.csv` 逐折留出，再对每个克隆各轮的预测取平均。
 
 ## 重新生成
 

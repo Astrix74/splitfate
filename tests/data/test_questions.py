@@ -25,7 +25,6 @@ from tests.data.study_samples import (
     "field",
     [
         "name",
-        "same_start",
         "cells",
         "questions",
         "key",
@@ -40,7 +39,7 @@ def test_required(tmp_path: Path, field: str) -> None:
     """研究名和题名各自必填，不能相互替代。"""
     if field == "questions":
         text = STUDY_CONFIG
-    elif field in ("name", "same_start", "cells"):
+    elif field in ("name", "cells"):
         text = (
             "\n".join(
                 line for line in STUDY_CONFIG.splitlines() if not line.startswith(field + " ")
@@ -83,7 +82,7 @@ def test_study_settings(tmp_path: Path, setting: str, field: str) -> None:
     with pytest.raises(InputError) as error:
         load_study(write_study(tmp_path, STUDY_CONFIG + setting + "\n" + QUESTION_CONFIG))
     check_bilingual_error(error, "study.toml", field)
-    assert "line 4" in error.value.en
+    assert "line 3" in error.value.en
 
 
 @pytest.mark.parametrize(
@@ -220,7 +219,6 @@ def test_misplaced_setting(tmp_path: Path, field: str, setting: str, top: bool) 
     ("field", "value"),
     [
         ("name", ""),
-        ("same_start", None),
         ("source", 7),
         ("license", False),
         ("seed", True),

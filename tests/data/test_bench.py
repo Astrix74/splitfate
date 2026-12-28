@@ -25,14 +25,14 @@ from tests.data.study_samples import (
 
 def test_bitwise_equivalence(tmp_path: Path) -> None:
     """独立写两张通用表和同内容的谱系表。特征次序改变后，体检、上限、所有得分和区间仍逐位一致。"""
-    groups = np.arange(16)
-    features = np.column_stack([groups % 2, groups % 3]).astype(float)
+    clones = np.arange(16)
+    features = np.column_stack([clones % 2, clones % 3]).astype(float)
     cells, observations, outcomes = (
         ["cell,clone,day,type,well"],
-        ["group,z,w"],
-        ["group,branch,outcome"],
+        ["clone,z,w"],
+        ["clone,branch,outcome"],
     )
-    for i in groups:
+    for i in clones:
         observations.append(f"{i},{i % 2},{i % 3}")
         cells.append(f"e{i},{i},2,,")
         for j, well in enumerate(["x", "y"]):
@@ -43,7 +43,6 @@ def test_bitwise_equivalence(tmp_path: Path) -> None:
         (tmp_path / f"{name}.csv").write_text("\n".join(lines))
     direct = tmp_path / "bench.toml"
     direct.write_text("""name="试卷"
-same_start="同一祖先"
 question="会变成什么？"
 shared="一起培养"
 observations="o.csv"
@@ -61,7 +60,7 @@ repeats=1
     path = write_study(tmp_path, config, "\n".join(cells))
     ids = np.array([line.split(",")[0] for line in cells[1:]])
     matrix = np.repeat(features, 3, axis=0)
-    answers = {"各半": {"group": groups.astype(str), "A": [0.5] * 16, "B": [0.5] * 16}}
+    answers = {"各半": {"clone": clones.astype(str), "A": [0.5] * 16, "B": [0.5] * 16}}
     expected = run(load_bench(direct), predictions=answers, learning_curve=False)
     assert set(expected.entries) == {"logistic", "forest", "各半"}
     checks = []
@@ -78,7 +77,7 @@ repeats=1
 
 
 def test_read_fates() -> None:
-    """按细胞和类别同时调序。只有观测的组可以缺席，单分支训练组必须有预测。"""
+    """按细胞和类别同时调序。只有观测的克隆可以缺席，单分支训练克隆必须有预测。"""
     study = memory_study()
     table = {"cell": ["b", "a"], "B": [0.25, 0.7], "A": [0.75, 0.3]}
     actual = read_fates(table, study, study.questions[0], [])

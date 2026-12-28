@@ -1,6 +1,5 @@
 # 正式坐标用全部无条码细胞建立，只用第 2 天无条码细胞建立的坐标另存为 data/features_day2.npz。
 name = "小鼠血细胞，培养皿"
-same_start = "带有同一条码的细胞来自同一个祖先。第 2 天测过的细胞已经消耗，继续培养的是它们的姐妹细胞。"
 cells = "data/cells.csv.gz"
 features = "data/features.npz"
 coordinates = "unbarcoded"

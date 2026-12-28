@@ -1,4 +1,4 @@
-"""从调用者收到的整张成绩单检验列宽、原始分数、跨时刻归纳及不可信输入。"""
+"""从调用者收到的整张成绩单检验列宽、原始分数、结论及不可信输入。"""
 
 import sys
 from dataclasses import replace
@@ -13,8 +13,8 @@ from splitfate.report import wording
 from splitfate.report.terminal import render
 from splitfate.scoring.rules import RULES
 from splitfate.types import Interval, Language, WarningCode
-from tests.data.samples import multi_result, single_result, study_result
-from tests.report.layout_samples import BAR_PATTERN, display_width, eleven_entries, score_bars
+from tests.data.samples import negative_result, single_result, study_result
+from tests.report.layout_samples import BAR_PATTERN, display_width, score_bars
 
 
 def test_main_numbers_and_reproduction() -> None:
@@ -26,12 +26,12 @@ def test_main_numbers_and_reproduction() -> None:
         settings={**r.settings, "seed": 123, "draws": 5000},
     )
     page = render(RULES, r, "zh", 80, False)
-    assert "60 个起点，每个起点 2 份结局，共 120 份" in page and r.bench.shared in page
+    assert "60 个克隆，每个克隆 2 个分支，共 120 份结局" in page and r.bench.shared in page
     assert "40.6" in page and "[20.0, 59.1]" in page
     a, b, c = score_bars(page)
     assert "logistic" in a and "20.8" in a and "[14.6, 25.0]" in a and a.endswith("19.8")
     assert "forest" in b and "32.7" in b and b.endswith("7.9")
-    assert "跟着试抽猜" in c and "35.7" in c and c.endswith("4.9")
+    assert "按荧光预测" in c and "35.7" in c and c.endswith("4.9")
     assert "起点决定不了 59.4" in page and "分支内混合 39.6" in page and "分支间差异 19.8" in page
     assert "4.2  [3.1, 5.4]" in page and "提醒" not in page
     assert "splitfate 1.2.3  种子 123  抽样 5000 次" in page.splitlines()[-1]
@@ -44,25 +44,9 @@ def test_main_numbers_and_reproduction() -> None:
     assert "├" in bar and "┤" in bar
 
 
-def test_time_scope_and_codes() -> None:
-    """相同结论只出现一次，时间范围不得跨过例外。答卷序号必须能回查到名字。"""
-    result = eleven_entries()
-    page = render(RULES, result, "zh", 60, False)
-    assert "时刻 0 至 6, 9 至 15" in page and "时刻 7.5  全部答卷" in page
-    assert page.count("得分超过了起点上限") == 1
-    assert page.count("各分支的条件可能不同") == 1
-    assert "所有时刻" in page and "训练量" not in page
-    for i, name in enumerate(result.timepoints[0].entries, 1):
-        assert f"[{i}] {name}" in page
-    exceptional = score_bars(page)[5]
-    assert "-39.5" in exceptional and "[-60.0, -19.7]" in exceptional
-    assert "-4.6" in exceptional and "█" not in exceptional
-
-
 def test_scores_on_both_sides_of_scale() -> None:
     """越界分数不能截断，微小的差距和其他数值一样只显示一位小数。"""
-    result = single_result()
-    p = result.timepoints[0]
+    p = single_result()
     ceiling = Interval(0.5, 0.4, 0.6, 0.05)
     entries = {
         name: replace(
@@ -73,41 +57,24 @@ def test_scores_on_both_sides_of_scale() -> None:
         for name, v in [("high", 1.25), ("low", -0.25), ("narrow", 0.49999)]
     }
     p = replace(p, entries=entries, ceiling=ceiling)
-    page = render(RULES, replace(result, timepoints=(p,)), "en", 80, False)
+    page = render(RULES, p, "en", 80, False)
     high, low, narrow = score_bars(page)
     assert "125.0" in high and "135.0" in high and high.endswith("-75.0")
     assert "-25.0" in low and "█" not in low
     assert narrow.endswith(" 0.0") and "clipped" in page
-    negative = multi_result().timepoints[-1]
-    page = render(RULES, replace(result, timepoints=(negative,)), "zh", 80, False)
+    negative = negative_result()
+    page = render(RULES, negative, "zh", 80, False)
     assert "139.5" in page and "-39.5" in page and "-43.9" in page
 
 
-def test_timeline_rounding() -> None:
-    """四舍五入到零时清除负号，接近百分之百和略低于零的值也使用相同精度。"""
-    result = multi_result()
-    point, other = result.timepoints
-    entries = {
-        name: replace(entry, score=replace(entry.score, estimate=value))
-        for (name, entry), value in zip(
-            point.entries.items(), [0.00019, -0.00011, 1.00004], strict=True
-        )
-    }
-    page = render(
-        RULES, replace(result, timepoints=(replace(point, entries=entries), other)), "zh", 80, False
-    )
-    assert score_bars(page)[0].split()[-3:] == ["0.0", "0.0", "100.0"]
-
-
 def test_ceiling_only_and_unequal_branches() -> None:
-    """一组有三份结局时总数随之改变，没有答卷不能推荐模型或打印空表。"""
-    result = single_result()
-    p = result.timepoints[0]
-    g = p.groups[0]
-    groups = (replace(g, branches={**g.branches, "C": (1.0, 0.0)}), *p.groups[1:])
-    p = replace(p, entries={}, groups=groups, warnings=("weighted",), undecided_parts=None)
-    page = render(RULES, replace(result, timepoints=(p,)), "zh", 80, False)
-    assert "2-3 份结局，共 121 份" in page
+    """一个克隆有三份结局时总数随之改变，没有答卷不能推荐模型或打印空表。"""
+    p = single_result()
+    g = p.clones[0]
+    clones = (replace(g, branches={**g.branches, "C": (1.0, 0.0)}), *p.clones[1:])
+    p = replace(p, entries={}, clones=clones, warnings=("weighted",), undecided_parts=None)
+    page = render(RULES, p, "zh", 80, False)
+    assert "2-3 个分支，共 121 份结局" in page
     assert "起点上限" in page and "没有提交答卷" in page and "权重" in page
     assert not score_bars(page) and "训练量" not in page and "分支内混合" not in page
 
@@ -115,22 +82,29 @@ def test_ceiling_only_and_unequal_branches() -> None:
 @pytest.mark.parametrize("lang", ["zh", "en"])
 def test_wording_agrees_with_web(lang: Language) -> None:
     """两种排版逐条核对结论、警告和学习涨幅，换行和 HTML 标记以外不得改写。"""
-    r = multi_result()
-    a, b = r.timepoints
+    a = single_result()
     codes: tuple[WarningCode, ...] = (
-        "few_groups",
+        "few_clones",
         "weighted",
         "few_replicates",
         "branch_order_unchecked",
         "branch_order_suspect",
     )
-    entries = {**a.entries, "forest": replace(a.entries["forest"], conclusion="no_evidence")}
-    r = replace(r, timepoints=(replace(a, entries=entries, warnings=codes), b))
+    # 同一题包含测出涨幅和没测出涨幅的两种答卷。
+    forest = a.entries["forest"]
+    curve = forest.learning_curve
+    assert curve
+    flat = replace(curve, gain=Interval(0, -0.02, 0.02, 0.01))
+    entries = {
+        **a.entries,
+        "forest": replace(forest, conclusion="no_evidence", learning_curve=flat),
+    }
+    r = replace(a, entries=entries, warnings=codes)
     web = report.render(RULES, r, lang)
     plain = "".join(render(RULES, r, lang, 80, False).split())
     zh = lang == "zh"
     messages = [
-        *(wording.conclusion(e.conclusion, zh) for p in r.timepoints for e in p.entries.values()),
+        *(wording.conclusion(e.conclusion, zh) for e in r.entries.values()),
         *(wording.warning(c, zh) for c in codes),
         wording.gain_note(True, zh),
         wording.gain_note(False, zh),
@@ -142,17 +116,22 @@ def test_wording_agrees_with_web(lang: Language) -> None:
 @pytest.mark.parametrize("lang", ["zh", "en"])
 def test_score_guide_and_negative_between(lang: Language) -> None:
     """读者先看到统一的评分口径。抽样算出负的分支差异时，两处都要说明含义。"""
-    r = single_result()
-    point = r.timepoints[0]
+    point = single_result()
     parts = point.undecided_parts
-    point = replace(point, undecided_parts=replace(parts, between=Interval(-0.017, -0.1, 0.1, 0.1)))
-    result = replace(r, timepoints=(point,))
+    result = replace(
+        point, undecided_parts=replace(parts, between=Interval(-0.017, -0.1, 0.1, 0.1))
+    )
     web = report.render(RULES, result, lang)
     page = render(RULES, result, lang, 80, False)
     for clue in (
-        ("命中率", "没有测出稳定的分支间差异")
+        ("命中率", "没有测出稳定的分支间差异", "克隆编号相同的细胞来自同一祖先")
         if lang == "zh"
-        else ("reduce prediction error", "accuracy", "no clear difference between branches")
+        else (
+            "reduce prediction error",
+            "accuracy",
+            "no clear difference between branches",
+            "cells with the same clone ID share an ancestor",
+        )
     ):
         assert clue in web and clue.replace(" ", "") in "".join(page.split())
     assert "-1.7" in web and "-1.7" in page
@@ -166,7 +145,7 @@ def test_score_guide_and_negative_between(lang: Language) -> None:
 def test_uncertainty_when_start_determines_everything(lang: Language, definition: str) -> None:
     """上限是满分时仍可解释“起点决定不了”的含义，不能断言一定存在这种差异。"""
     bench = load_bench(Path(__file__).parents[1] / "data/hand/bench.toml")
-    outcomes = {"group": list("aabb"), "branch": list("1212"), "outcome": list("xxyy")}
+    outcomes = {"clone": list("aabb"), "branch": list("1212"), "outcome": list("xxyy")}
     result = run(replace(bench, outcomes=outcomes))
     assert result.ceiling.estimate == 1
     assert definition in report.render(RULES, result, lang)
@@ -176,8 +155,8 @@ def test_uncertainty_when_start_determines_everything(lang: Language, definition
 @pytest.mark.parametrize(
     ("lang", "detail"), [("zh", "不必与上面的总数相等"), ("en", "may differ from the total above")]
 )
-def test_breakdown_explains_different_groups(lang: Language, detail: str) -> None:
-    """拆分会另外筛选有重复记录的组，不能要求它们的和等于主表总分。"""
+def test_breakdown_explains_different_clones(lang: Language, detail: str) -> None:
+    """拆分会另外筛选有重复记录的克隆，不能要求它们的和等于主表总分。"""
     page = render(RULES, single_result(), lang, 80, False)
     assert "".join(detail.split()) in "".join(page.split())
 
@@ -187,39 +166,34 @@ def test_breakdown_explains_different_groups(lang: Language, detail: str) -> Non
 )
 def test_zero_tolerance_in_notes(value: float, negative: bool) -> None:
     """终端和网页只为超出判词容差的负上限解释原因，零附近不提示截断或零线。"""
-    r = single_result()
-    p = r.timepoints[0]
+    result = single_result()
     zero = Interval(0, 0, 0, 0)
     limit = Interval(value, value, value, 0)
-    entry = replace(p.entries["forest"], score=zero, missed=limit, conclusion="no_evidence")
-    p = replace(
-        p, ceiling=limit, entries={"forest": entry}, undecided=replace(zero, estimate=1 - value)
+    entry = replace(result.entries["forest"], score=zero, missed=limit, conclusion="no_evidence")
+    result = replace(
+        result,
+        ceiling=limit,
+        entries={"forest": entry},
+        undecided=replace(zero, estimate=1 - value),
     )
-    for times in [(p,), (replace(p, time=1), replace(p, time=2))]:
-        result = replace(r, timepoints=times)
-        page = render(RULES, result, "zh", 80, False)
-        web = report.render(RULES, result, "zh")
-        assert ("图形只画" in page) == negative
-        assert ("上限为负" in page) == negative
-        assert ("上限为负" in web) == negative
-        assert ("竖线表示零分" in web) == negative
-        if len(times) > 1:
-            assert ("上限低于零" in web) == negative
-        assert result.timepoints[0].ceiling.estimate == value
+    page = render(RULES, result, "zh", 80, False)
+    web = report.render(RULES, result, "zh")
+    assert ("图形只画" in page) == negative
+    assert ("上限为负" in page) == negative
+    assert ("上限为负" in web) == negative
+    assert ("竖线表示零分" in web) == negative
+    assert result.ceiling.estimate == value
 
 
 @pytest.mark.parametrize(("lang", "note"), [("zh", "未核验"), ("en", "unverified")])
 def test_one_prediction_source_line(lang: Language, note: str) -> None:
-    """多时刻和多份外来答卷共用一行来源说明，只交模型时这一行消失。"""
-    r = multi_result()
+    """多份外来答卷共用一行来源说明，只交模型时这一行消失。"""
+    result = negative_result()
     for external in (True, False):
-        times = []
-        for p in r.timepoints:
-            entries = {"forest": p.entries["forest"]}
-            if external:
-                entries.update(dict.fromkeys(["trial", "other"], p.entries["跟着试抽猜"]))
-            times.append(replace(p, entries=entries))
-        text = render(RULES, replace(r, timepoints=tuple(times)), lang, 60, False)
+        entries = {"forest": result.entries["forest"]}
+        if external:
+            entries.update(dict.fromkeys(["trial", "other"], result.entries["按荧光预测"]))
+        text = render(RULES, replace(result, entries=entries), lang, 60, False)
         lines = [line for line in text.splitlines() if note in line]
         assert len(lines) == int(external)
         if external:
@@ -263,36 +237,25 @@ def test_numeric_reports(
     assert ascii_page.isascii() and "Typical error (s)" in ascii_page and "2.52" in ascii_page
 
 
-def test_numeric_multi_time_and_ceiling_only() -> None:
-    """多时刻终端只列分数，网页各时刻和结果对象保留两种参照误差，即使没有答卷。"""
+def test_numeric_ceiling_only() -> None:
+    """没有答卷时也保留两种参照误差。"""
     bench = load_bench(Path(__file__).parents[1] / "data" / "numeric" / "bench.toml")
-    outcomes = {
-        "group": list("aabbaabb"),
-        "branch": list("AB" * 4),
-        "value": [2, 4, 3, 5, 4, 8, 6, 10],
-        "time": [1] * 4 + [2] * 4,
-    }
-    result = run(replace(bench, observations=None, outcomes=outcomes))
-    a, b = result.timepoints
-    assert b.typical_errors.full_start == 2 * a.typical_errors.full_start
-    assert "通常差多少" not in render(RULES, result, "zh", 80, False)
-    assert report.render(RULES, result, "zh").count("通常差多少") == 2
-    assert "通常差多少" in render(RULES, replace(result, timepoints=(a,)), "zh", 80, False)
+    result = run(replace(bench, observations=None))
+    assert result.typical_errors is not None
+    assert "通常差多少" in render(RULES, result, "zh", 80, False)
+    assert "通常差多少" in report.render(RULES, result, "zh")
 
 
 def test_bench_controls_and_tracks() -> None:
-    """两张通用表也能显示逐类上限和对照。只有确有晚期来源时才解释细胞及其赛道。"""
+    """两张通用表也能显示逐类上限和对照。只在有晚期来源时区分赛道。"""
     ordinary = single_result()
     page = render(RULES, ordinary, "zh", 80, False)
-    assert "细胞" not in page and "克隆" not in page
-    assert page.index("█") < page.index("每种类型") < page.index("打乱组号")
+    assert "克隆编号相同的细胞来自同一祖先" in page and "只学早期细胞" not in page
+    assert page.index("█") < page.index("每种类型") < page.index("打乱克隆")
     assert "扣除环境差异后的上限" in page and "0.50%" in page
     result = study_result().questions[0].result
-    point = result.timepoints[0]
-    entries = {**point.entries, "提交方法": replace(point.entries["walk"], source="fates")}
-    page = render(
-        RULES, replace(result, timepoints=(replace(point, entries=entries),)), "zh", 80, False
-    )
+    entries = {**result.entries, "提交方法": replace(result.entries["walk"], source="fates")}
+    page = render(RULES, replace(result, entries=entries), "zh", 80, False)
     assert (
         page.index("只学早期细胞")
         < page.index("logistic")

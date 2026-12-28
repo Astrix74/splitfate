@@ -31,7 +31,7 @@ def _read(name: str) -> dict[str, Any]:
 def _culture() -> Study:
     """构造两孔大小不同、类型并列、其他类型占多数和只有单孔的克隆，供两项对照共用。"""
     names = {"N": "Neutrophil", "M": "Monocyte", "B": "Baso"}
-    # 前三组的主导类型依次为中性粒、单核和中性粒。末组只出现在一个孔中。
+    # 前三个克隆的主导类型依次为中性粒、单核和中性粒。末克隆只出现在一个孔中。
     families = [("NN", "MM"), ("N", "MMM"), ("N", "NN"), ("N", "M"), ("N", "MBBB"), ("MMM", "")]
     rows = []
     for i, pair in enumerate(families):
@@ -52,14 +52,12 @@ def _culture() -> Study:
     fate = Question("fate", "类型", "各类占多少？", "分孔前一起培养", (4, 6), "well", (2,))
     myeloid = replace(fate, key="myeloid", keep=("Monocyte", "Neutrophil"))
     compare = replace(fate, key="conditions", start_days=(), repeat="library")
-    return Study(
-        "微型培养实验", "来自同一祖先", cells, (myeloid, fate, compare), folds=2, repeats=1
-    )
+    return Study("微型培养实验", cells, (myeloid, fate, compare), folds=2, repeats=1)
 
 
 @pytest.fixture(scope="module")
 def graded() -> tuple[Study, StudyResult]:
-    """只训练一次小模型，同时覆盖完整汇总、逐组读数和用新坐标重新判卷。"""
+    """只训练一次小模型，同时覆盖完整汇总、逐克隆读数和用新坐标重新判卷。"""
     study = _culture()
     return study, run_study(study, learning_curve=False)
 
@@ -68,10 +66,10 @@ def test_summary(graded: tuple[Study, StudyResult], tmp_path: Path) -> None:
     """汇总与公开保存接口逐字段一致，只有计数和统计量，不得泄露克隆、细胞、预测和路径。"""
     study, result = graded
     first = result.questions[0].result
-    assert first and first.timepoints[0].groups
+    assert first and first.clones
     assert result.questions[-1].conditions
     save(result, tmp_path)
-    assert not (tmp_path / "groups-conditions.csv").exists()
+    assert not (tmp_path / "clones-conditions.csv").exists()
     text = json.dumps(method_comparison.summary(result), allow_nan=False)
     assert json.loads(text) == json.loads((tmp_path / "study.json").read_bytes())
     assert not any(item in text for item in ("forecasts", "branches", "clues", str(tmp_path)))
@@ -81,7 +79,7 @@ def test_summary(graded: tuple[Study, StudyResult], tmp_path: Path) -> None:
 def test_summary_uses_public_save(
     graded: tuple[Study, StudyResult], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """公开接口写出的新字段也要进入汇总，含克隆编号的临时逐组表随即清除。"""
+    """公开接口写出的新字段也要进入汇总，含克隆编号的临时逐克隆表随即清除。"""
     _, result = graded
     folders = []
 
@@ -102,18 +100,18 @@ def test_fatescore(graded: tuple[Study, StudyResult]) -> None:
     study, result = graded
     answer = result.questions[0].result
     assert answer is not None
-    point = answer.timepoints[0]
+    point = answer
     # 随机游走把两个阳性都排在单核之前，校准版却全是平局。取错类别列也会改变结果。
     probabilities = (0.9, 0.1, 0.6, 0.2, 0.0)
-    groups = tuple(
+    clones = tuple(
         replace(g, forecasts={"walk": (1 - p, p), "walk_fit": (0.5, 0.5)})
-        for g, p in zip(point.groups, probabilities, strict=True)
+        for g, p in zip(point.clones, probabilities, strict=True)
     )
-    comparison = run.fatescore(study, replace(point, groups=groups))
+    comparison = run.fatescore(study, replace(point, clones=clones))
     assert comparison == {
         "eligible": 4,
         "eligible_neutrophil": 2,
-        "groups": 3,
+        "clones": 3,
         "neutrophil": 2,
         "auroc": 1.0,
     }
@@ -126,7 +124,7 @@ def test_sensitivity(
     study, result = graded
     answer = result.questions[1].result
     assert answer is not None
-    point = answer.timepoints[0]
+    point = answer
     file = tmp_path / "culture/data/features_day2.npz"
     file.parent.mkdir(parents=True)
     monkeypatch.setattr(run, "_FOLDER", tmp_path)
@@ -137,7 +135,7 @@ def test_sensitivity(
     text = (tmp_path / "results/culture.json").read_text(encoding="utf-8")
     assert not any(key in text for key in ("secret-clone-", "private-cell-", str(tmp_path)))
     report = json.loads(text)
-    assert report["fatescore"]["groups"] == 3
+    assert report["fatescore"]["clones"] == 3
     extra = report["sensitivity"]
     assert extra["input"] == {
         "name": file.name,
@@ -158,7 +156,7 @@ def test_sensitivity(
 def test_check_stops_grading(
     graded: tuple[Study, StudyResult], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """体检停止后公开接口返回空题组，脚本也必须停止，不能用空报告覆盖已有结果。"""
+    """体检停止后公开接口返回空题克隆，脚本也必须停止，不能用空报告覆盖已有结果。"""
     study, result = graded
     monkeypatch.setattr(run, "_FOLDER", tmp_path)
     path = tmp_path / "results/culture.json"
@@ -212,12 +210,12 @@ def test_select_methods(
         # 三份测试答卷都照抄原始游走，因此相对于它的配对分差和区间都必须为零。
         question = result.questions[1]
         assert question.result
-        point = question.result.timepoints[0]
-        groups = tuple(
+        point = question.result
+        clones = tuple(
             replace(g, forecasts={**g.forecasts, **dict.fromkeys(names, g.forecasts["walk"])})
-            for g in point.groups
+            for g in point.clones
         )
-        answer = replace(question.result, timepoints=(replace(point, groups=groups),))
+        answer = replace(point, clones=clones)
         return replace(result, questions=(replace(question, result=answer),))
 
     monkeypatch.setattr(method_comparison, "load_study", load)
@@ -255,7 +253,7 @@ def _interval(value: dict[str, float], expected: tuple[float, float, float]) -> 
 
 
 def test_culture_reference() -> None:
-    """逐题核对成对、评估和训练组，防止更换筛法后仍以原上限解释新得分。"""
+    """逐题核对成对、评估和训练克隆，防止更换筛法后仍以原上限解释新得分。"""
     report = _read("culture")
     expected = {
         "fate": (788, 307, 1407, (0.701, 0.668, 0.733)),
@@ -281,8 +279,8 @@ def test_culture_reference() -> None:
             assert [p["fraction"] for p in curve["points"]] == [0.25, 0.5, 0.75, 1.0]
             assert curve["gain"]["se"] > 0
     main = report["questions"][0]
-    # 谱系研究只对评估组分层，两个起始群和三档早期细胞数应分别覆盖全部 307 个克隆。
-    strata = {(s["column"], s["value"]): s["groups"] for s in main["strata"]}
+    # 谱系研究只对评估克隆分层，两个起始群和三档早期细胞数应分别覆盖全部 307 个克隆。
+    strata = {(s["column"], s["value"]): s["clones"] for s in main["strata"]}
     assert strata == {
         ("population", "Lin-Kit+Sca1+"): 89,
         ("population", "Lin-Kit+Sca1-"): 218,
@@ -313,7 +311,7 @@ def test_culture_reference() -> None:
     assert entries["walk"]["score"]["estimate"] == pytest.approx(0.143, abs=0.001)
     assert entries["walk_fit"]["score"]["estimate"] == pytest.approx(0.342, abs=0.001)
     parts = point["undecided_parts"]
-    assert parts["groups"] == 458
+    assert parts["clones"] == 458
     total = parts["within"]["estimate"] + parts["between"]["estimate"]
     assert total == pytest.approx(0.329, abs=0.001)
     _interval(parts["within"], (0.179, 0.157, 0.204))
@@ -323,7 +321,7 @@ def test_culture_reference() -> None:
     assert extra["all_days_minus_day2"]["estimate"] == pytest.approx(difference, abs=1e-12)
     auc = report["fatescore"]
     assert (auc["eligible"], auc["eligible_neutrophil"]) == (567, 293)
-    assert (auc["groups"], auc["neutrophil"]) == (190, 115)
+    assert (auc["clones"], auc["neutrophil"]) == (190, 115)
     assert auc["auroc"] == pytest.approx(0.785391304347826)
 
 
@@ -405,7 +403,7 @@ def _shown(value: dict[str, float], signed: bool = False) -> str:
 
 
 def test_readme_results() -> None:
-    """逐行核对研究说明的组数、分数和区间，尤其防止张冠李戴或将分差方向写反。"""
+    """逐行核对研究说明的克隆数、分数和区间，尤其防止张冠李戴或将分差方向写反。"""
     lines = (_ROOT / "docs/research/larry.md").read_text(encoding="utf-8").splitlines()
 
     def row(name: str, *values: str | int) -> None:
@@ -441,12 +439,12 @@ def test_readme_results() -> None:
         _shown(model["missed"]),
     )
     paragraph("按克隆重抽", f"{culture['settings']['draws']:,} 次")
-    sizes = {s["value"]: s["groups"] for s in main["strata"] if s["column"] == "start_cells"}
+    sizes = {s["value"]: s["clones"] for s in main["strata"] if s["column"] == "start_cells"}
     paragraph("只测到一个细胞", f"{sizes['1']} 个")
     parts = point["undecided_parts"]
     paragraph(
         "各有至少两个成熟细胞",
-        f"{parts['groups']} 个",
+        f"{parts['clones']} 个",
         _shown(parts["within"]),
         _shown(parts["between"]),
     )
@@ -458,7 +456,7 @@ def test_readme_results() -> None:
     auc = culture["fatescore"]
     paragraph(
         "符合论文筛法",
-        *(f"{auc[key]} 个" for key in ("eligible", "eligible_neutrophil", "groups", "neutrophil")),
+        *(f"{auc[key]} 个" for key in ("eligible", "eligible_neutrophil", "clones", "neutrophil")),
         f"AUROC {auc['auroc']:.3f}",
     )
 
@@ -480,7 +478,7 @@ def test_readme_results() -> None:
         values = []
         for day in days:
             pair = day[key]
-            values.extend([pair["groups"], _shown(pair["agreement"]) if pair["agreement"] else "—"])
+            values.extend([pair["clones"], _shown(pair["agreement"]) if pair["agreement"] else "—"])
         row(label, *values)
     same = [
         c["agreement"]["estimate"] * 100

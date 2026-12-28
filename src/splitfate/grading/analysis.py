@@ -1,7 +1,7 @@
-"""把每个时间点的试题交给模型和计分模块，汇总为终端和网页共用的成绩单。"""
+"""把试题交给模型和计分模块，汇总为终端和网页共用的成绩单。"""
 
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import replace
 from functools import partial
 from importlib.metadata import version
@@ -10,7 +10,7 @@ from platform import python_version
 
 import numpy as np
 
-from ..data.tables import read_exams
+from ..data.tables import read_exam
 from ..errors import InputError
 from ..models.baselines import CLASSIFIERS, REGRESSORS
 from ..scoring.breakdown import by_class, split_undecided
@@ -21,10 +21,10 @@ from ..types import (
     Array,
     Bench,
     BenchInfo,
+    CloneResult,
     Entry,
     Exam,
     Grade,
-    GroupResult,
     Interval,
     LearningCurve,
     ModelFactory,
@@ -32,7 +32,6 @@ from ..types import (
     Source,
     Study,
     Table,
-    TimeResult,
     UndecidedParts,
     WarningCode,
 )
@@ -42,25 +41,25 @@ from .forecasts import (
     forecasts_for,
     fresh_models,
 )
-from .inputs import count_groups, input_warnings, selected_branches
+from .inputs import count_clones, input_warnings, selected_branches
 
 # 抽样次数、学习曲线的训练比例与重复次数由判卷规则固定，随成绩一起保存。
 DRAWS = 2000
 _RESERVED = CLASSIFIERS.keys() | REGRESSORS.keys()
 
 
-def _groups(
+def _clones(
     exam: Exam, graded: Array, forecasts: Mapping[str, Array], scores: Grade
-) -> tuple[GroupResult, ...]:
-    """把只包含评估组的成绩对应回原试卷，保留全部逐组线索供网页排序和 CSV 导出。"""
+) -> tuple[CloneResult, ...]:
+    """把只包含评估克隆的成绩对应回原试卷，保留全部逐克隆线索供网页排序和 CSV 导出。"""
 
     def values(x: Array) -> tuple[float, ...]:
-        """逐组文件始终用列表，单个数值也占一项。"""
+        """逐克隆文件始终用列表，单个数值也占一项。"""
         return tuple(np.atleast_1d(x))
 
     return tuple(
-        GroupResult(
-            group=exam.groups[i],
+        CloneResult(
+            clone=exam.clones[i],
             branches=dict(zip(exam.branch_names[i], map(values, exam.branches[i]), strict=True)),
             agreement=float(scores.agreements[j]),
             forecasts={name: values(f[j]) for name, f in forecasts.items()},
@@ -73,17 +72,17 @@ def _groups(
 def _adjusted(
     branches: tuple[Array, ...], names: tuple[tuple[str, ...], ...], seed: int
 ) -> Interval | None:
-    """将评估组按分支名对齐。用比例作单位总量的计数，同时适用于带权结局。"""
+    """将评估克隆按分支名对齐。用比例作单位总量的计数，同时适用于带权结局。"""
     if len(branches) < 20:
         return None
-    # 有些题的分支名只在一组内使用。先排除凑不够五组的名字，避免生成巨大的空表。
-    counts = Counter(name for group in names for name in group)
+    # 有些题的分支名只在一个克隆内使用。先排除凑不够五个克隆的名字，避免生成巨大的空表。
+    counts = Counter(name for clone in names for name in clone)
     columns = {key: i for i, key in enumerate(sorted(k for k, n in counts.items() if n >= 5))}
     if len(columns) < 2:
         return None
     data = np.zeros((len(names), len(columns), branches[0].shape[1]))
-    for i, group in enumerate(names):
-        for j, name in enumerate(group):
+    for i, clone in enumerate(names):
+        for j, name in enumerate(clone):
             if name in columns:
                 data[i, columns[name]] = branches[i][j]
     pairs = list(combinations(range(len(columns)), 2))
@@ -124,7 +123,7 @@ def _warnings(
     notices = input_warnings(exam)
     if exam.records is None:
         notices.append("weighted")
-    # 分支记录够多但筛选后只剩一类结局时也无法拆分，不能误报为组数不足。
+    # 分支记录够多但筛选后只剩一类结局时也无法拆分，不能误报为克隆数不足。
     elif parts is None:
         # 每个分支都只有一条记录时，本来就没有分支内混合可供拆分。
         sizes = [r.reshape(len(r), -1).sum(axis=1) for r in (exam.records[i] for i in pairs)]
@@ -140,52 +139,6 @@ def _warnings(
         notices.append("branch_order_suspect")
 
     return tuple(notices)
-
-
-def _timepoint(
-    bench: Bench,
-    exam: Exam,
-    models: Mapping[str, ModelFactory],
-    learning_curve: bool,
-    sources: Mapping[str, Source],
-    walk: str | None,
-) -> TimeResult:
-    """独立判一个时间点的全部答卷，再用全部成对组补充上限、分支拆分和可交换性检查。"""
-    counts = count_groups(exam)
-    graded = np.flatnonzero(exam.graded)
-    branches, spreads = selected_branches(exam, graded)
-    evaluate = partial(grade, branches, draws=DRAWS, seed=bench.seed, spreads=spreads)
-    forecasts, curves = forecasts_for(bench, exam, models, learning_curve, evaluate)
-    scores = evaluate(forecasts, walk=walk)
-    pairs = np.flatnonzero([len(p) >= 2 for p in exam.branches])
-    names = tuple(exam.branch_names[i] for i in graded)
-    classes = by_class(branches, exam.classes, forecasts, DRAWS, bench.seed)
-    reported = {c.name for c in classes}
-    all_classes = tuple(replace(c, scores={}) for c in classes)
-    all_ceiling = scores.ceiling
-    if counts.unobserved_pairs:
-        all_branches, all_spreads = selected_branches(exam, pairs)
-        all_ceiling = grade(all_branches, {}, DRAWS, bench.seed, all_spreads).ceiling
-        all_classes = by_class(all_branches, exam.classes, {}, DRAWS, bench.seed)
-    parts = split_undecided(exam, DRAWS, bench.seed)
-    return TimeResult(
-        time=exam.time,
-        classes=exam.classes,
-        counts=counts,
-        ceiling=scores.ceiling,
-        undecided=scores.undecided,
-        undecided_parts=parts,
-        all_pairs_ceiling=all_ceiling,
-        by_class=classes,
-        all_pairs_by_class=all_classes,
-        rare_classes=tuple(label for label in exam.classes if label not in reported),
-        adjusted=_adjusted(branches, names, bench.seed) if exam.classes else None,
-        shuffled=shuffled(branches, names, bench.seed, spreads),
-        typical_errors=scores.typical_errors,
-        entries=_entries(scores, models, sources, curves),
-        warnings=_warnings(exam, pairs, parts, bench.seed),
-        groups=_groups(exam, graded, forecasts, scores),
-    )
 
 
 def software() -> dict[str, str]:
@@ -242,11 +195,10 @@ def run(
     models: Mapping[str, ModelFactory] | None = None,
     predictions: Mapping[str, Table] | None = None,
     learning_curve: bool = True,
-    progress: Callable[[int, int], None] | None = None,
     sources: Mapping[str, Source] | None = None,
     walk: str | None = None,
 ) -> Result:
-    """有观测时自动加入内置模型，没有答卷时只算起点上限。开始判各时间点时可通知调用方当前序号和总数。"""
+    """有观测时自动加入内置模型，没有答卷时只算起点上限。"""
     models = models or {}
     predictions = predictions or {}
     if models and bench.observations is None:
@@ -262,18 +214,44 @@ def run(
     sources = sources or {}
     check_names((*models, *(name for name in predictions if sources.get(name) != "walk")))
 
-    exams, inputs = read_exams(bench, predictions)
-    builtins = CLASSIFIERS if exams[0].classes else REGRESSORS
+    exam, inputs = read_exam(bench, predictions)
+    builtins = CLASSIFIERS if exam.classes else REGRESSORS
     factories = {**builtins, **fresh_models(models)} if bench.observations is not None else {}
-    points = []
-    for index, exam in enumerate(exams, 1):
-        if progress is not None:
-            progress(index, len(exams))
-        points.append(_timepoint(bench, exam, factories, learning_curve, sources, walk))
+    counts = count_clones(exam)
+    graded = np.flatnonzero(exam.graded)
+    branches, spreads = selected_branches(exam, graded)
+    evaluate = partial(grade, branches, draws=DRAWS, seed=bench.seed, spreads=spreads)
+    forecasts, curves = forecasts_for(bench, exam, factories, learning_curve, evaluate)
+    scores = evaluate(forecasts, walk=walk)
+    pairs = np.flatnonzero([len(p) >= 2 for p in exam.branches])
+    names = tuple(exam.branch_names[i] for i in graded)
+    classes = by_class(branches, exam.classes, forecasts, DRAWS, bench.seed)
+    reported = {c.name for c in classes}
+    all_classes = tuple(replace(c, scores={}) for c in classes)
+    all_ceiling = scores.ceiling
+    if counts.unobserved_pairs:
+        all_branches, all_spreads = selected_branches(exam, pairs)
+        all_ceiling = grade(all_branches, {}, DRAWS, bench.seed, all_spreads).ceiling
+        all_classes = by_class(all_branches, exam.classes, {}, DRAWS, bench.seed)
+    parts = split_undecided(exam, DRAWS, bench.seed)
     return Result(
         software=software(),
         bench=BenchInfo.from_bench(bench),
         settings=settings(bench, learning_curve),
         inputs=inputs,
-        timepoints=tuple(points),
+        classes=exam.classes,
+        counts=counts,
+        ceiling=scores.ceiling,
+        undecided=scores.undecided,
+        undecided_parts=parts,
+        all_pairs_ceiling=all_ceiling,
+        by_class=classes,
+        all_pairs_by_class=all_classes,
+        rare_classes=tuple(label for label in exam.classes if label not in reported),
+        adjusted=_adjusted(branches, names, bench.seed) if exam.classes else None,
+        shuffled=shuffled(branches, names, bench.seed, spreads),
+        typical_errors=scores.typical_errors,
+        entries=_entries(scores, factories, sources, curves),
+        warnings=_warnings(exam, pairs, parts, bench.seed),
+        clones=_clones(exam, graded, forecasts, scores),
     )

@@ -86,8 +86,8 @@ def read_culture(raw: Path, sample: str, cells: Array, experiment: Experiment) -
 def paired(ids: Samples, barcodes: Barcodes, minimum: int) -> int:
     """在指定的 GEO 细胞内数两份都有的克隆，用于核对表达质控前后和 FM04 的入选条件。"""
     clones = barcodes.clones(minimum)
-    groups = [{clones[i, c] for c in cells if (i, c) in clones} for i, cells in enumerate(ids)]
-    return len(groups[0] & groups[1])
+    by_sample = [{clones[i, c] for c in cells if (i, c) in clones} for i, cells in enumerate(ids)]
+    return len(by_sample[0] & by_sample[1])
 
 
 def write_cells(

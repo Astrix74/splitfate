@@ -1,7 +1,6 @@
 {
   "study": {
     "name": "FateMap FM01 · WM989 A6-G3，1 μM 维莫非尼 / 1 μM vemurafenib",
-    "same_start": "同一条码标记同一祖先在两份培养中的后代。 A shared barcode identifies descendants of one ancestor in the two cultures.",
     "source": "Goyal et al., Nature (2023), doi:10.1038/s41586-023-06342-8, GSE233766, doi:10.6084/m9.figshare.22798952.v1",
     "license": "Figshare 条目没有列明数据许可证。 The Figshare record lists no data licence.",
     "cells": 15474,
@@ -125,7 +124,6 @@
       "key": "fate",
       "name": "六类表达状态 / Six expression states",
       "result": {
-        "time": null,
         "classes": [
           "1 · PMEL",
           "2 · IGFBP7",
@@ -165,7 +163,7 @@
         "by_class": [
           {
             "name": "1 · PMEL",
-            "groups": 60,
+            "clones": 60,
             "share": 0.43591606034807207,
             "ceiling": {
               "estimate": 0.8013314642519422,
@@ -177,7 +175,7 @@
           },
           {
             "name": "2 · IGFBP7",
-            "groups": 34,
+            "clones": 34,
             "share": 0.37284926503386245,
             "ceiling": {
               "estimate": 0.5695822508833046,
@@ -189,7 +187,7 @@
           },
           {
             "name": "4 · ATP5E",
-            "groups": 22,
+            "clones": 22,
             "share": 0.07292908058517986,
             "ceiling": {
               "estimate": -0.0028629714492094394,
@@ -201,7 +199,7 @@
           },
           {
             "name": "5 · GAPDH",
-            "groups": 20,
+            "clones": 20,
             "share": 0.060009748787557445,
             "ceiling": {
               "estimate": 0.17018997191681906,
@@ -215,7 +213,7 @@
         "all_pairs_by_class": [
           {
             "name": "1 · PMEL",
-            "groups": 60,
+            "clones": 60,
             "share": 0.43591606034807207,
             "ceiling": {
               "estimate": 0.8013314642519422,
@@ -227,7 +225,7 @@
           },
           {
             "name": "2 · IGFBP7",
-            "groups": 34,
+            "clones": 34,
             "share": 0.37284926503386245,
             "ceiling": {
               "estimate": 0.5695822508833046,
@@ -239,7 +237,7 @@
           },
           {
             "name": "4 · ATP5E",
-            "groups": 22,
+            "clones": 22,
             "share": 0.07292908058517986,
             "ceiling": {
               "estimate": -0.0028629714492094394,
@@ -251,7 +249,7 @@
           },
           {
             "name": "5 · GAPDH",
-            "groups": 20,
+            "clones": 20,
             "share": 0.060009748787557445,
             "ceiling": {
               "estimate": 0.17018997191681906,
@@ -287,12 +285,12 @@
       "variants": [
         {
           "rule": "min2",
-          "groups": 18,
+          "clones": 18,
           "ceiling": null
         },
         {
           "rule": "min5",
-          "groups": 12,
+          "clones": 12,
           "ceiling": null
         }
       ],
@@ -302,7 +300,6 @@
       "key": "ngfr",
       "name": "NGFR 表达量 / NGFR expression",
       "result": {
-        "time": null,
         "classes": [],
         "counts": {
           "graded": 77,
@@ -354,12 +351,12 @@
       "variants": [
         {
           "rule": "min2",
-          "groups": 18,
+          "clones": 18,
           "ceiling": null
         },
         {
           "rule": "min5",
-          "groups": 12,
+          "clones": 12,
           "ceiling": null
         }
       ],
@@ -369,7 +366,6 @@
       "key": "acta2",
       "name": "ACTA2 表达量 / ACTA2 expression",
       "result": {
-        "time": null,
         "classes": [],
         "counts": {
           "graded": 77,
@@ -421,12 +417,12 @@
       "variants": [
         {
           "rule": "min2",
-          "groups": 18,
+          "clones": 18,
           "ceiling": null
         },
         {
           "rule": "min5",
-          "groups": 12,
+          "clones": 12,
           "ceiling": null
         }
       ],
@@ -436,7 +432,6 @@
       "key": "axl",
       "name": "AXL 表达量 / AXL expression",
       "result": {
-        "time": null,
         "classes": [],
         "counts": {
           "graded": 77,
@@ -488,12 +483,12 @@
       "variants": [
         {
           "rule": "min2",
-          "groups": 18,
+          "clones": 18,
           "ceiling": null
         },
         {
           "rule": "min5",
-          "groups": 12,
+          "clones": 12,
           "ceiling": null
         }
       ],
@@ -503,7 +498,6 @@
       "key": "vcam1",
       "name": "VCAM1 表达量 / VCAM1 expression",
       "result": {
-        "time": null,
         "classes": [],
         "counts": {
           "graded": 77,
@@ -548,7 +542,7 @@
         },
         "entries": {},
         "warnings": [
-          "dominant_group",
+          "dominant_clone",
           "few_replicates"
         ]
       },
@@ -556,12 +550,12 @@
       "variants": [
         {
           "rule": "min2",
-          "groups": 18,
+          "clones": 18,
           "ceiling": null
         },
         {
           "rule": "min5",
-          "groups": 12,
+          "clones": 12,
           "ceiling": null
         }
       ],
@@ -571,7 +565,6 @@
       "key": "mlana",
       "name": "MLANA 表达量 / MLANA expression",
       "result": {
-        "time": null,
         "classes": [],
         "counts": {
           "graded": 77,
@@ -624,19 +617,19 @@
       "variants": [
         {
           "rule": "min2",
-          "groups": 18,
+          "clones": 18,
           "ceiling": null
         },
         {
           "rule": "min5",
-          "groups": 12,
+          "clones": 12,
           "ceiling": null
         }
       ],
       "conditions": []
     }
   ],
-  "schema_version": 2,
+  "schema_version": 3,
   "sensitivity_settings": {
     "kmeans_seeds": [
       0,

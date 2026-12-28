@@ -15,7 +15,7 @@ from tests.scoring.intervals import compare_interval
 
 
 def test_shuffling_breaks_pairing() -> None:
-    """两份完全相同的分支给出满分上限，打乱其中一份后只剩碰巧一致。"""
+    """每个克隆在两孔的细胞类型相同，上限恰好满分。打乱一孔的克隆编号后只剩碰巧一致。"""
     rng = np.random.default_rng(7)
     first = np.eye(2)[rng.integers(2, size=10000)]
     paired = tuple(np.stack((first, first), axis=1))
@@ -25,16 +25,16 @@ def test_shuffling_breaks_pairing() -> None:
 
 
 def test_branch_order_threshold_and_alignment() -> None:
-    """门槛按全部成对组计算，分支对齐看名字。组内结局相同时，置换应全部打平。"""
+    """门槛按全部成对克隆计算，分支对齐看名字。克隆内结局相同时，置换应全部打平。"""
     exam = example_exam()
     names = (("A", "B"),) * 48 + (("C", "D", "E"),) * 12
     branches = (np.eye(2),) * 48 + (np.full((3, 2), 0.5),) * 12
-    # 后半数有观测，单看评估组时只有 60% 的标签相同。
+    # 后半数有观测，单看评估克隆时只有 60% 的标签相同。
     exam = replace(exam, branches=branches, branch_names=names, graded=np.arange(60) >= 30)
     assert branch_order_p(exam, 0) == 1 / 1001
     missing = replace(exam, branch_names=(("B", "D"),) + names[1:])
     assert branch_order_p(missing, 0) is None
-    # 去掉 5 个单分支组后，仍有 44/55 的组使用 A、B 标签。
+    # 去掉 5 个单分支克隆后，仍有 44/55 的克隆使用 A、B 标签。
     single = replace(
         exam,
         branch_names=(("B",),) * 5 + names[4:-1],
@@ -45,11 +45,11 @@ def test_branch_order_threshold_and_alignment() -> None:
     assert branch_order_p(tied, 0) == 1
 
 
-def test_permutations_are_independent_across_groups() -> None:
-    """两组三分支的排列完全相同时统计量最大。独立重排后恰好打平的概率为 1/6。"""
+def test_permutations_are_independent_across_clones() -> None:
+    """两个克隆三分支的排列完全相同时统计量最大。独立重排后恰好打平的概率为 1/6。"""
     exam = replace(
         example_exam(),
-        groups=("1", "2"),
+        clones=("1", "2"),
         classes=("a", "b", "c"),
         branches=(np.eye(3),) * 2,
         branch_names=(("A", "B", "C"),) * 2,
@@ -58,7 +58,7 @@ def test_permutations_are_independent_across_groups() -> None:
     p = branch_order_p(exam, 3)
     assert p == branch_order_p(exam, 3)
     assert p == pytest.approx(1 / 6, abs=0.04)
-    # 改成三种互不相同的比例后，仍只有两组排列相同时才打平。应数到完全相同的次数。
+    # 改成三种互不相同的比例后，仍只有两个克隆排列相同时才打平。应数到完全相同的次数。
     proportions = np.array([[0.8, 0.1, 0.1], [0.3, 0.3, 0.4], [0.1, 0.3, 0.6]])
     assert branch_order_p(replace(exam, branches=(proportions,) * 2), 3) == p
 
@@ -133,7 +133,7 @@ def test_agreement_against_record_pairs() -> None:
 
 
 def test_environment_thresholds() -> None:
-    """同一克隆参与多对也只计一次。五组才纳入某一对，合计二十组才出结果，两边各自恒定的对跳过。"""
+    """同一克隆参与多对也只计一次。五个克隆才纳入某一对，合计二十个克隆才出结果，两边各自恒定的对跳过。"""
     counts = np.zeros((21, 4, 2), int)
     counts[:, 0] = np.eye(2)[np.arange(21) % 2]
     counts[:15, 1] = counts[:15, 0]
@@ -199,11 +199,11 @@ def test_shuffled_ties_and_missing_branches() -> None:
 
 
 def test_numeric_shuffle_moves_means_and_variances_together() -> None:
-    """每组有两或三个分支，每支两条记录。独立重排整对记录，再用平方差的定义核对 200 轮。"""
+    """每个克隆有两或三个分支，每个分支两条记录。独立重排整对记录，再用平方差的定义核对 200 轮。"""
     data = np.random.default_rng(7).normal(size=(25, 3, 2))
     data[:, :, 1] *= np.arange(1, 26)[:, None]
     names = (("A", "B"),) * 15 + (("A", "B", "C"),) * 8 + (("A", "C"),) * 2
-    present = np.array([[label in group for label in "ABC"] for group in names])
+    present = np.array([[label in clone for label in "ABC"] for clone in names])
     rows = [row[mask] for row, mask in zip(data, present, strict=True)]
     branches = [row.mean(1) for row in rows]
     spreads = [row.var(1) for row in rows]
@@ -211,7 +211,7 @@ def test_numeric_shuffle_moves_means_and_variances_together() -> None:
     assert control is not None
     rng = np.random.default_rng(14)
     samples = np.broadcast_to(data, (201, *data.shape)).copy()
-    # B 覆盖前 23 组，A 覆盖全部，C 覆盖末 10 组，按覆盖的组号序列分配同一批随机数。
+    # B 覆盖前 23 个克隆，A 覆盖全部，C 覆盖末 10 个克隆，按覆盖的克隆编号序列分配同一批随机数。
     for j in (1, 0, 2):
         ids = np.flatnonzero(present[:, j])
         order = rng.permuted(np.broadcast_to(ids, (200, len(ids))), axis=1)
@@ -231,7 +231,7 @@ def test_numeric_shuffle_moves_means_and_variances_together() -> None:
         (limits[1:].mean(), limits[1:].std(ddof=1), (1 + sum(limits[1:] >= limits[0])) / 201),
         abs=1e-12,
     )
-    renamed = tuple(tuple(reversed(group)) for group in names)
+    renamed = tuple(tuple(reversed(clone)) for clone in names)
     assert (
         shuffled([p[::-1] for p in branches], renamed, 14, [v[::-1] for v in spreads]).p
         == control.p

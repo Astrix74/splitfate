@@ -11,7 +11,7 @@ from operator import ne
 from pathlib import Path
 
 from ..errors import InputError
-from ..types import Study, time_label
+from ..types import Study, day_label
 from .cells import load_study
 from .lineage import missing_label
 
@@ -80,7 +80,7 @@ def day_numbers(option: str, labels: Sequence[str]) -> list[float]:
             value = math.nan
         if not math.isfinite(value):
             day = _day_in_label(label)
-            example = time_label(day) if math.isfinite(day) else "2"
+            example = day_label(day) if math.isfinite(day) else "2"
             raise InputError(
                 f"{option} 只接受数字，收到的是 {label!r}。可以写成 {option} {example}。",
                 f"{option} requires numbers. Received {label!r}. For example, use {option} {example}.",
@@ -107,9 +107,7 @@ def _days(labels: set[str], path: Path, column: str) -> str | None:
         mapped[label] = value
     if numeric:
         return None
-    return (
-        "days = { " + ", ".join(f"{quote(k)} = {time_label(v)}" for k, v in mapped.items()) + " }"
-    )
+    return "days = { " + ", ".join(f"{quote(k)} = {day_label(v)}" for k, v in mapped.items()) + " }"
 
 
 @dataclass(frozen=True)
@@ -156,12 +154,9 @@ def configuration(options: Options, data: Inventory, folder: Path, zh: bool) -> 
     days = _days(data.days, path, names["day"])
     lines = [
         f"name = {quote(path.stem)}",
-        "# 请按实验核对 same_start 和 shared，并在使用特征时补充 coordinates。"
+        "# 请按实验核对 shared，并在使用特征时补充 coordinates。"
         if zh
-        else "# Check same_start and shared against your experiment. Set coordinates if using features.",
-        'same_start = "同一克隆编号的细胞算作同一个起点。"'
-        if zh
-        else 'same_start = "Cells with the same clone ID are treated as one starting group."',
+        else "# Check shared against your experiment. Set coordinates if using features.",
         f"cells = {quote(path.name)}",
     ]
     aliases = [f"{k} = {quote(names[k])}" for k in ("clone", "day", "type") if names[k] != k]
@@ -187,10 +182,10 @@ def configuration(options: Options, data: Inventory, folder: Path, zh: bool) -> 
         if zh
         else 'shared = "Branches of one clone share the conditions before the split."',
         f"branch = {quote(names['branch'])}",
-        "fate_days = [" + ", ".join(map(time_label, fate)) + "]",
+        "fate_days = [" + ", ".join(map(day_label, fate)) + "]",
     ]
     if start:
-        lines.append("start_days = [" + ", ".join(map(time_label, start)) + "]")
+        lines.append("start_days = [" + ", ".join(map(day_label, start)) + "]")
     if drop:
         lines.append("drop = [" + ", ".join(map(quote, drop)) + "]")
     return Draft(target, "\n".join(lines) + "\n", days, missing)

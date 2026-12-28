@@ -1,5 +1,6 @@
 # 决策记录
 
+- [只做细胞命运预测](scope.md)
 - [上限和方法用同一种误差](scale.md)
 - [按克隆等权](weights.md)
 - [由数据脚本修正错行](alignment.md)

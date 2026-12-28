@@ -75,7 +75,7 @@ def test_broken_inputs(tmp_path: Path) -> None:
         with pytest.raises(InputError) as error:
             load_study(write_study(tmp_path, text=text))
         check_bilingual_error(error, "cells.csv", "cell")
-        assert "group" not in error.value.en
+        assert "clone" not in error.value.en
     config = STUDY_CONFIG.replace("cells.csv", "cells.csv.gz") + QUESTION_CONFIG
     (tmp_path / "cells.csv.gz").write_bytes(gzip.compress(CELLS_CSV.encode())[:-5])
     with pytest.raises(InputError) as error:
@@ -233,7 +233,7 @@ def test_mapping_settings(tmp_path: Path, setting: str) -> None:
     """配置本身有误时，应在读表之前指出字段和所在行。"""
     with pytest.raises(InputError) as error:
         load_study(write_study(tmp_path, STUDY_CONFIG + setting + QUESTION_CONFIG))
-    check_bilingual_error(error, "study.toml", "4", setting.split()[0])
+    check_bilingual_error(error, "study.toml", "3", setting.split()[0])
 
 
 @pytest.mark.parametrize(

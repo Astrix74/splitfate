@@ -202,8 +202,8 @@ def test_study(raw: Path) -> None:
         "MPP/GMP",
         "MEP",
     }
-    assert set(main.observations) == {"group", "x1", "x2"}
-    assert list(main.observations["group"]) == ["01", "02"]
+    assert set(main.observations) == {"clone", "x1", "x2"}
+    assert list(main.observations["clone"]) == ["01", "02"]
 
 
 @pytest.mark.parametrize("name", [fetch.CLONES, fetch.ANNOTATIONS, *fetch.MATRICES.values()])

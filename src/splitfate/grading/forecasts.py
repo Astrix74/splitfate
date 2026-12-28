@@ -1,4 +1,4 @@
-"""按组划折，为每份模型答卷生成留出预测和学习曲线。"""
+"""按克隆划折，为每份模型答卷生成留出预测和学习曲线。"""
 
 from collections.abc import Callable, Mapping
 from functools import partial
@@ -25,19 +25,17 @@ LEARNING_REPEATS = 3
 
 
 def training_folds(bench: Bench, exam: Exam, learning_curve: bool) -> Array:
-    """检查和判卷使用同一批折号。所有观测都在同一折时，留出这一折就没有组可训。"""
+    """检查和判卷使用同一批折号。所有观测都在同一折时，留出这一折就没有克隆可训。"""
     repeats = max(bench.repeats, LEARNING_REPEATS) if learning_curve else bench.repeats
-    folds = fold_numbers(exam.groups, bench.folds, repeats, bench.seed)
+    folds = fold_numbers(exam.clones, bench.folds, repeats, bench.seed)
     observed = np.unique(exam.rows)
     for repeat, assignment in enumerate(folds):
         fold = assignment[observed[0]]
         if np.all(assignment[observed] == fold):
             curve = repeat >= bench.repeats
-            when = "" if exam.time is None else f"时刻 {exam.time}，"
-            time = "" if exam.time is None else f" at time {exam.time}"
             raise InputError(
-                f"{when}{'学习曲线' if curve else ''}第 {repeat + 1} 轮留出折号 {fold} 后没有带观测的训练组，请调整 folds 或 seed。",
-                f"Change folds or seed because holding out fold {fold} in {'learning curve ' if curve else ''}round {repeat + 1}{time} leaves no training groups with observations.",
+                f"{'学习曲线' if curve else ''}第 {repeat + 1} 轮留出折号 {fold} 后没有带观测的训练克隆，请调整 folds 或 seed。",
+                f"Change folds or seed because holding out fold {fold} in {'learning curve ' if curve else ''}round {repeat + 1} leaves no training clones with observations.",
             )
     return folds
 
@@ -69,9 +67,9 @@ def fresh_models(factories: Mapping[str, ModelFactory]) -> dict[str, ModelFactor
 def _forecast(
     exam: Exam, name: str, make_model: ModelFactory, folds: Array, seed: int, fraction: float
 ) -> tuple[Array, float]:
-    """交叉拟合时记录实际训练组数和出错步骤。只把评估组的预测送去计分。"""
+    """交叉拟合时记录实际训练克隆数和出错步骤。只把评估克隆的预测送去计分。"""
     sizes: list[int] = []
-    step = ("划分训练组", "splitting training groups")
+    step = ("划分训练克隆", "splitting training clones")
 
     class TrackedModel:
         """每折创建一份新模型，记录调用位置，不改变传给模型的数据。"""
@@ -83,14 +81,14 @@ def _forecast(
             self.model = make_model()
 
         def fit(self, x: Array, y: Array, weight: Array) -> None:
-            """每组所有观测的权重之和是 1，可据此统计每折真正送入训练的组数。"""
+            """每个克隆所有观测的权重之和是 1，可据此统计每折真正送入训练的克隆数。"""
             nonlocal step
             step = ("训练（fit）", "training (fit)")
             sizes.append(round(float(weight.sum())))
             self.model.fit(x, y, weight)
 
         def predict(self, x: Array) -> Array:
-            """预测只接收留出组的特征，返回值也由交叉拟合模块检查。"""
+            """预测只接收留出克隆的特征，返回值也由交叉拟合模块检查。"""
             nonlocal step
             step = ("预测（predict）", "predicting (predict)")
             return self.model.predict(x)
@@ -98,16 +96,14 @@ def _forecast(
     try:
         predictions = cross_fit(exam, TrackedModel, folds, seed, fraction)
     except Exception as exc:
-        when = "" if exam.time is None else f"时间点 {exam.time}，"
-        time = "" if exam.time is None else f" at time {exam.time}"
         zh, en = (
             (exc.zh, exc.en)
             if isinstance(exc, (InputError, PredictionError))
             else (str(exc), str(exc))
         )
         raise InputError(
-            f"{when}模型「{name}」在{step[0]}时出错：{zh}",
-            f"Model {name} failed while {step[1]}{time}. {en}",
+            f"模型「{name}」在{step[0]}时出错：{zh}",
+            f"Model {name} failed while {step[1]}. {en}",
         ) from exc
     return predictions[exam.graded], fmean(sizes)
 
@@ -120,7 +116,7 @@ def _learning_curve(
     folds: Array,
     seed: int,
 ) -> LearningCurve:
-    """用同一批留出组比较四档训练量。把 75% 作为基准，直接取出最后两档的配对涨幅。"""
+    """用同一批留出克隆比较四档训练量。把 75% 作为基准，直接取出最后两档的配对涨幅。"""
     forecasts: dict[str, Array] = {}
     sizes = {}
     for q in TRAINING_FRACTIONS:
@@ -141,7 +137,7 @@ def forecasts_for(
     learning_curve: bool,
     evaluate: Callable[[Mapping[str, Array]], Grade],
 ) -> tuple[dict[str, Array], dict[str, LearningCurve]]:
-    """汇合模型的留出预测和逐组交表的预测，只有模型能比较不同训练量。"""
+    """汇合模型的留出预测和逐克隆交表的预测，只有模型能比较不同训练量。"""
     forecasts: dict[str, Array] = {}
     curves = {}
     if models:

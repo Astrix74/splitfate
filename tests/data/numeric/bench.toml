@@ -1,10 +1,9 @@
-# 四个任务各跑两次，按运行前已知的工作量预测耗时。
-name = "任务耗时"
-question = "知道任务有多少步，能猜出它要跑多久吗？"
-same_start = "同一个任务从头运行两次。"
-shared = "两次运行使用相同的输入和机器。"
+# 四个克隆各分到两孔，按早期细胞直径预测后代直径。
+name = "细胞直径"
+question = "能用早期细胞直径预测后代的直径吗？"
+shared = "两个孔的培养条件相同。"
 outcomes = "outcomes.csv"
 observations = "observations.csv"
-unit = "秒"
+unit = "微米"
 folds = 2
 repeats = 1

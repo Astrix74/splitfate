@@ -134,7 +134,7 @@ def _selected(study: Study, question: Question) -> Array:
 
 
 def _start(cells: Cells, question: Question) -> Array:
-    """按谱系表行序取出有条码的观测细胞，保留只有观测而没有结局的组供通用表计数。"""
+    """按谱系表行序取出有条码的观测细胞，保留只有观测而没有结局的克隆供通用表计数。"""
     return np.flatnonzero((cells.clone != "") & np.isin(cells.day, question.start_days))
 
 
@@ -148,7 +148,7 @@ def make_bench(study: Study, question: Question) -> Bench:
     """把一道题转成通用试卷，合并结局日期，每个入选的细胞各占一行。"""
     selected = _selected(study, question)
     cells = study.cells
-    outcomes = {"group": cells.clone[selected], "branch": cells.columns[question.branch][selected]}
+    outcomes = {"clone": cells.clone[selected], "branch": cells.columns[question.branch][selected]}
     if question.outcome == "type":
         outcomes["outcome"] = cells.type[selected]
     else:
@@ -162,13 +162,12 @@ def make_bench(study: Study, question: Question) -> Bench:
     if question.start_days:
         indices = _start(cells, question)
         assert cells.features is not None
-        observations = {"group": cells.clone[indices]}
+        observations = {"clone": cells.clone[indices]}
         for i, values in enumerate(cells.features[indices].T):
             observations[f"x{i + 1}"] = values
     return Bench(
         name=f"{study.name} · {question.name}",
         question=question.question,
-        same_start=study.same_start,
         shared=question.shared,
         outcomes=outcomes,
         observations=observations,
@@ -182,7 +181,7 @@ def make_bench(study: Study, question: Question) -> Bench:
 
 
 def read_fates(table: Table, study: Study, question: Question, inputs: list[InputFile]) -> Array:
-    """逐行检查命运概率，再按观测行和类别名对齐。只有观测而没有结局的组可不交卷，对应行留 NaN。"""
+    """逐行检查命运概率，再按观测行和类别名对齐。只有观测而没有结局的克隆可不交卷，对应行留 NaN。"""
     selected = _selected(study, question)
     cells = study.cells
     if question.outcome != "type" or not question.start_days or question.repeat:

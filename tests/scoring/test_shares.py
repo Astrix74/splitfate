@@ -13,7 +13,7 @@ from tests.scoring.intervals import compare_interval
 
 
 def test_hand_calculation() -> None:
-    """四组中有三组分支一致。跨组偶合率为 5/12，固定猜各半的损失为 1/2。"""
+    """四个克隆中有三个克隆分支一致。跨克隆偶合率为 5/12，固定猜各半的损失为 1/2。"""
     branches = tuple(np.eye(2)[[[0, 0], [0, 0], [1, 1], [0, 1]]])
     f = np.full((4, 2), 0.5)
     parts = split_shares(branches, f)
@@ -22,7 +22,7 @@ def test_hand_calculation() -> None:
     assert result.ceiling.estimate == pytest.approx(4 / 7, abs=1e-12)
     entry = result.entries["各半"]
     assert (entry.score.estimate, entry.missed.estimate, result.undecided.estimate) == parts
-    assert entry.accuracy == 5 / 8  # 并列时选第一类，最后一组贡献 1/2。
+    assert entry.accuracy == 5 / 8  # 并列时选第一类，最后一个克隆贡献 1/2。
     np.testing.assert_array_equal(result.agreements, [1, 1, 1, 0])
     np.testing.assert_array_equal(result.clues["各半"], [0.5, 0.5, 0.5, -0.5])
 
@@ -57,14 +57,14 @@ def test_nonfinite_numbers(bad: float) -> None:
 
 
 def test_uneven_branches_and_relabeling() -> None:
-    """直接枚举不同分支和不同组的有序对，验证两层等权、三项之和和类别改名。"""
+    """直接枚举不同分支和不同克隆的有序对，验证两层等权、三项之和和类别改名。"""
     rng = np.random.default_rng(42)
     branches = tuple(rng.dirichlet(np.ones(3), size=b) for b in (5, 2, 3, 2))
     f = rng.dirichlet(np.ones(3), size=len(branches))
     y = np.array([p.mean(axis=0) for p in branches])
     agreement = [np.mean([a @ b for a, b in permutations(p, 2)]) for p in branches]
     chance = np.mean([a @ b for a, b in permutations(y, 2)])
-    # 按照真实类别分别求到独热向量的平方距离，再依组内各类占比加权。
+    # 按照真实类别分别求到独热向量的平方距离，再依克隆内各类占比加权。
     loss = np.mean([q @ ((pred - np.eye(3)) ** 2).sum(axis=1) for q, pred in zip(y, f)])
     parts = split_shares(branches, f)
     assert abs(sum(parts) - 1) < 1e-12
@@ -81,11 +81,11 @@ def test_uneven_branches_and_relabeling() -> None:
 
 
 def test_paired_intervals_and_extra_forecast() -> None:
-    """公共样例直接按红球方差重算所有抽样。多交答卷不得改变已有结果的任何一位。"""
+    """公共样例直接按红色细胞方差重算所有抽样。多交答卷不得改变已有结果的任何一位。"""
     exam = example_exam()
-    reference = single_result().timepoints[0]
+    reference = single_result()
     forecasts = {
-        name: np.array([group.forecasts[name] for group in reference.groups])
+        name: np.array([clone.forecasts[name] for clone in reference.clones])
         for name in reference.entries
     }
     before = grade(exam.branches, {"logistic": forecasts["logistic"]}, 2000, 0)
@@ -109,7 +109,7 @@ def test_paired_intervals_and_extra_forecast() -> None:
 
 
 def test_single_class_resamples_are_discarded() -> None:
-    """两组各自全同且类别相反，只有同时抽到两组时才有分数。修正后总变异恰为 1。"""
+    """两个克隆各自全同且类别相反，只有同时抽到两个克隆时才有分数。修正后总变异恰为 1。"""
     branches = tuple(np.eye(2)[[[0, 0], [1, 1]]])
     result = grade(branches, {"各半": np.full((2, 2), 0.5)}, 2000, 17)
     assert result.ceiling == Interval(1, 1, 1, 0)
@@ -159,7 +159,7 @@ def test_known_ceiling_and_coverage() -> None:
 
 
 def test_no_signal_and_leaked_answers() -> None:
-    """独立抛两次硬币，区分偷看组内答案和固定猜各半。后者也检验三倍标准误的误报率。"""
+    """两孔的细胞独立分化为等可能的两类，区分偷看克隆内答案和固定猜各半。后者也检验三倍标准误的误报率。"""
     estimates = []
     false_alarms = 0
     for seed in range(200):
@@ -177,7 +177,7 @@ def test_no_signal_and_leaked_answers() -> None:
 
 
 def test_fleiss_kappa_limit() -> None:
-    """等量独热分支视作分类评定，按各组各类票数独立计算大样本 Fleiss κ。"""
+    """等量独热分支视作分类评定，按各克隆各类票数独立计算大样本 Fleiss κ。"""
     rng = np.random.default_rng(1)
     n, b, k = 20000, 4, 3
     shared = rng.integers(k, size=(n, 1))
@@ -192,7 +192,7 @@ def test_fleiss_kappa_limit() -> None:
 
 
 def test_numeric_hand_calculation() -> None:
-    """四组耗时的组平均是 13、13、17、17。逐条平均平方误差为 5，跨组平方差的一半为 19/3。"""
+    """四个克隆耗时的克隆平均是 13、13、17、17。逐条平均平方误差为 5，跨克隆平方差的一半为 19/3。"""
     branches = np.array([[12, 14], [14, 12], [16, 18], [18, 16]])
     forecast = np.full(4, 15)
     shares = split_shares(branches, forecast)
@@ -215,7 +215,7 @@ def test_numeric_hand_calculation() -> None:
 
 
 def test_numeric_icc_and_unpaired_outcomes() -> None:
-    """分支数相同时，用单因素方差分析的组间、组内均方独立计算 ICC(1)，再打乱配对。"""
+    """分支数相同时，用单因素方差分析的克隆间、克隆内均方独立计算 ICC(1)，再打乱配对。"""
     rng = np.random.default_rng(53)
     y = rng.normal(size=(300, 1)) + rng.normal(size=(300, 4))
     n, b = y.shape
@@ -245,7 +245,7 @@ def test_numeric_signal_and_coverage() -> None:
 
 
 def test_tiny_resampled_variation() -> None:
-    """只抽到前两组时总变异极小。用独立枚举的有效轮次检查这些轮次没有把区间拉宽。"""
+    """只抽到前两个克隆时总变异极小。用独立枚举的有效轮次检查这些轮次没有把区间拉宽。"""
     y = np.array([[0, 0], [1e-8, 1e-8], [1, 1]])
     indices = np.random.default_rng(8).integers(3, size=(2000, 3))
     samples = y[indices, 0]

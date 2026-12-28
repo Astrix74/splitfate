@@ -10,7 +10,7 @@ from typing import Literal
 import numpy as np
 from scipy.special import roots_hermitenorm, softmax  # type: ignore[import-untyped]
 
-from ..types import Array, Language
+from .types import Array, Language
 
 _TYPES = ("A", "B", "C")
 _CENTERS = np.array([(4, 4), (-4, 4), (0, 7)])
@@ -57,11 +57,11 @@ def exact_scores() -> Mapping[str, float]:
 
 
 def _late_cells(
-    rng: np.random.Generator, probabilities: Array, groups: int, environment: bool
+    rng: np.random.Generator, probabilities: Array, clones: int, environment: bool
 ) -> tuple[Array, Array, Array]:
     """带条码的祖先各进两个孔，无条码的各进一个孔。先按孔抽比例，再逐细胞抽命运。"""
-    parents = np.r_[np.arange(groups), np.arange(len(probabilities))]
-    wells = np.r_[np.repeat([1, 2], groups), rng.integers(1, 3, size=2 * groups)]
+    parents = np.r_[np.arange(clones), np.arange(len(probabilities))]
+    wells = np.r_[np.repeat([1, 2], clones), rng.integers(1, 3, size=2 * clones)]
     p = probabilities[parents]
     if environment:
         p = (1 - _PREFERENCE) * p + _PREFERENCE * _PREFERRED[wells - 1]
@@ -82,7 +82,7 @@ def _write_forecast(path: Path, clones: Array, predictions: Array) -> None:
     np.add.at(sums, index, predictions)
     with path.open("w", encoding="utf-8", newline="") as file:
         writer = csv.writer(file, lineterminator="\n")
-        writer.writerow(["group", *_TYPES])
+        writer.writerow(["clone", *_TYPES])
         for name, row in zip(names, sums / counts[:, None], strict=True):
             writer.writerow([name, *row])
 
@@ -91,20 +91,17 @@ def _configuration(seed: int, lang: Language, immature: str) -> str:
     """用所选语言说明研究和题目。真正的祖先只留在谱系表里供核对，不交给判卷程序。"""
     if lang == "zh":
         name = "模拟克隆"
-        same = "同一个条码标记同一个祖先，它的后代分到两个孔里。"
         title = "第 6 天的成熟类型"
         question = "只看第 2 天的基因表达，能预测后代会变成 A、B、C 中的哪一类吗？"
         shared = "两孔共享祖先的表达和隐藏状态，分孔后各自独立生长。"
     else:
         name = "Simulated clones"
-        same = "A barcode identifies one ancestor whose descendants are split between two wells."
         title = "Mature cell type on day 6"
         question = "Can day 2 gene expression predict whether descendants become A, B or C?"
         shared = (
             "Both wells share the starting expression and hidden state, then grow independently."
         )
     return f'''name = "{name}"
-same_start = "{same}"
 cells = "cells.csv.gz"
 features = "features.npz"
 coordinates = "fixed"
@@ -156,11 +153,11 @@ def write_study(
     folder: str | Path,
     seed: int,
     lang: Language = "zh",
-    groups: int = 1500,
+    clones: int = 1500,
     fault: Literal["shift", "collisions", "environment"] | None = None,
 ) -> Path:
     """生成一项能直接读入的模拟研究和两份参考答卷。可单独注入晚期错行、条码撞车或孔间偏好。"""
-    if groups < 1:
+    if clones < 1:
         raise ValueError("请至少生成一个克隆。Generate at least one clone.")
     if fault not in (None, "shift", "collisions", "environment"):
         raise ValueError("未知的模拟故障。Unknown simulation fault.")
@@ -168,13 +165,13 @@ def write_study(
     path.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(seed)
     # 特征用单精度保存以缩小样例。两份答卷使用文件里能读到的同一个 x。
-    x = rng.standard_normal(3 * groups).astype(np.float32).astype(float)
+    x = rng.standard_normal(3 * clones).astype(np.float32).astype(float)
     hidden = rng.standard_normal(len(x))
     probabilities = _probabilities(x, hidden)
-    early = np.repeat(np.arange(groups), 1 + rng.poisson(1, size=groups))
-    early = np.r_[early, np.arange(groups, len(x))]
+    early = np.repeat(np.arange(clones), 1 + rng.poisson(1, size=clones))
+    early = np.r_[early, np.arange(clones, len(x))]
     environment = fault == "environment"
-    late, wells, fates = _late_cells(rng, probabilities, groups, environment)
+    late, wells, fates = _late_cells(rng, probabilities, clones, environment)
     parent = np.r_[early, late]
 
     # 晚期细胞沿直线走向各自的中心，走过的比例独立于命运，未成熟者只参加建图。
@@ -187,11 +184,11 @@ def write_study(
     values[len(early) :, :2] += progress[:, None] * _CENTERS[fates]
 
     # 条码另用一条随机数流，使撞车只改变条码，祖先、后代、特征和行序都能与原样本对照。
-    codes: Array = np.arange(groups)
+    codes: Array = np.arange(clones)
     if fault == "collisions":
-        codes = rng.spawn(1)[0].integers(3 * groups, size=groups)
-    clones = np.array([f"g{i + 1:04d}" for i in codes])
-    barcode = np.r_[clones, np.full(2 * groups, "")][parent]
+        codes = rng.spawn(1)[0].integers(3 * clones, size=clones)
+    clone_ids = np.array([f"g{i + 1:04d}" for i in codes])
+    barcode = np.r_[clone_ids, np.full(2 * clones, "")][parent]
     order = rng.permutation(len(parent))
     if fault == "shift":
         rows = order[order >= len(early)]
@@ -201,14 +198,14 @@ def write_study(
     _write_cells(path, cells, order, parent, early, types, wells, barcode)
     np.savez_compressed(path / "features.npz", cell=cells, values=values[order].astype(np.float32))
 
-    full, seen = probabilities[:groups], _seen_only(x[:groups])
+    full, seen = probabilities[:clones], _seen_only(x[:clones])
     if environment:
         # 两孔在计分时等权。答卷只能提前知道两种偏好，不能看实际抽出的比例。
         bias = _PREFERENCE * _PREFERRED.mean(axis=0)
         full = (1 - _PREFERENCE) * full + bias
         seen = (1 - _PREFERENCE) * seen + bias
-    _write_forecast(path / "full_start.csv", clones, full)
-    _write_forecast(path / "seen_only.csv", clones, seen)
+    _write_forecast(path / "full_start.csv", clone_ids, full)
+    _write_forecast(path / "seen_only.csv", clone_ids, seen)
     config = path / "study.toml"
     config.write_text(_configuration(seed, lang, immature), encoding="utf-8")
     return config

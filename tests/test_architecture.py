@@ -19,7 +19,7 @@ _LAYERS = {
     "scoring": 2,
     "models": 2,
     "report": 2,
-    "demos": 2,
+    "simulation": 2,
     "grading": 3,
     "cli": 4,
     "__main__": 4,
@@ -219,7 +219,7 @@ def test_layers() -> None:
 @pytest.mark.parametrize(
     ("path", "statement", "reason"),
     [
-        ("src/splitfate/demos/chaos.py", "from ..grading.analysis import run", "反向引用"),
+        ("src/splitfate/simulation.py", "from .grading.analysis import run", "反向引用"),
         ("src/splitfate/report/web/metadata.py", "from ... import scoring", "同层引用"),
         ("src/splitfate/report/web/sections.py", "from ...data import tables", "同层引用"),
         ("src/splitfate/models/baselines.py", "from .. import data", "同层引用"),
@@ -245,7 +245,7 @@ def test_layers() -> None:
             "import splitfate.cli.main; splitfate.cli.main._score()",
             "私有",
         ),
-        ("src/splitfate/cli/demo.py", "from ..demos import unknown as example", "未登记"),
+        ("src/splitfate/cli/demo.py", "from ..models import unknown as example", "未登记"),
         ("src/splitfate/cli/parser.py", "from benches.larry import run", "外部脚本"),
         (
             "src/splitfate/report/output.py",

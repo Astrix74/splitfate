@@ -60,7 +60,7 @@ def test_same_scores_and_forecasts() -> None:
     bench = load_bench(_QUICK / "bench.toml")
     assert (study.seed, study.folds, study.repeats) == (bench.seed, bench.folds, bench.repeats)
     predictions = {"只看表达": _QUICK / "predictions.csv"}
-    # 两折一轮就足以发现特征精度改变、观测错位以及遗漏单分支训练组。
+    # 两折一轮就足以发现特征精度改变、观测错位以及遗漏单分支训练克隆。
     summary = run_study(
         replace(study, folds=2, repeats=1),
         predictions=predictions,
@@ -71,5 +71,5 @@ def test_same_scores_and_forecasts() -> None:
     result = summary.questions[0].result
     direct = run(replace(bench, folds=2, repeats=1), predictions=predictions, learning_curve=False)
     assert result is not None and list(result.entries) == ["logistic", "forest", "只看表达"]
-    assert result.timepoints == direct.timepoints
+    assert result == replace(direct, inputs=result.inputs, bench=result.bench)
     assert summary.inputs == result.inputs == (*study.inputs, direct.inputs[-1])

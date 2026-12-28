@@ -1,4 +1,4 @@
-"""固定每组的留出折，训练内置方法或提交的模型，汇总未见过该组的模型给出的预测。"""
+"""固定每个克隆的留出折，训练内置方法或提交的模型，汇总未见过该克隆的模型给出的预测。"""
 
 import math
 from collections.abc import Mapping, Sequence
@@ -13,23 +13,23 @@ from ..types import Array, Exam, Model, ModelFactory
 
 
 def _assign(order: Array, folds: int, rng: np.random.Generator) -> Array:
-    """把排好序的组打乱后轮流发给各折，按原组下标返回折号。"""
+    """把排好序的克隆打乱后轮流发给各折，按原克隆下标返回折号。"""
     assignment = np.empty(len(order), dtype=int)
     assignment[rng.permutation(order)] = np.arange(len(order)) % folds
     return assignment
 
 
-def fold_numbers(groups: Sequence[str], folds: int, repeats: int, seed: int) -> Array:
-    """生成导出分组表和交叉拟合共用的折号。每行是一次重复，每列对应一个组。"""
+def fold_numbers(clones: Sequence[str], folds: int, repeats: int, seed: int) -> Array:
+    """生成导出分组表和交叉拟合共用的折号。每行是一次重复，每列对应一个克隆。"""
     if folds < 2 or repeats < 1:
         raise ValueError("交叉拟合至少需要两折、一次重复。")
-    order = np.argsort(groups)
+    order = np.argsort(clones)
     rng = np.random.default_rng(seed)
     return np.stack([_assign(order, folds, rng) for _ in range(repeats)])
 
 
-def _group_means(values: Array, sizes: Array) -> Array:
-    """把按组连续排列的观测预测合成组预测，供内层选参和外层交卷使用。"""
+def _clone_means(values: Array, sizes: Array) -> Array:
+    """把按克隆连续排列的观测预测合成克隆预测，供内层选参和外层交卷使用。"""
     starts = np.cumsum(sizes) - sizes
     if values.ndim == 1:
         # 数值预测可正可负，精确求和避免相抵时丢掉中间的小数。
@@ -89,7 +89,7 @@ class _Regressor:
             self.estimator.n_jobs = 1
 
     def predict(self, x: Array) -> Array:
-        """以原单位交回每条观测的预测，组内平均和跨轮平均仍由交叉拟合负责。"""
+        """以原单位交回每条观测的预测，克隆内平均和跨轮平均仍由交叉拟合负责。"""
         return np.asarray(self.estimator.predict(x) * self.scale + self.origin)
 
 
@@ -100,13 +100,13 @@ def _linear(alpha: float, numeric: bool) -> Model:
     return _Classifier(LogisticRegression(alpha=alpha, l1_ratio=0, max_iter=1000))
 
 
-def _group_sizes(weight: Array) -> Array:
-    """模型接口不传组号。同组的行连续且每行权重是行数的倒数，因此能逐组读出边界。"""
+def _clone_sizes(weight: Array) -> Array:
+    """模型接口不传克隆编号。同一克隆的行连续且每行权重是行数的倒数，因此能逐克隆读出边界。"""
     sizes = []
     start = 0
     while start < len(weight):
         if not 0 < weight[start] <= 1:
-            raise ValueError("训练时的观测权重应为该组观测条数的倒数。")
+            raise ValueError("训练时的观测权重应为该克隆观测条数的倒数。")
         size = round(1 / weight[start])
         sizes.append(size)
         start += size
@@ -114,10 +114,10 @@ def _group_sizes(weight: Array) -> Array:
 
 
 def _choose_alpha(x: Array, y: Array, weight: Array) -> float:
-    """只在当前训练组内再分三折，按所有验证组的平均预测损失选正则强度。两组时互相验证。"""
+    """只在当前训练克隆内再分三折，按所有验证克隆的平均预测损失选正则强度。两个克隆时互相验证。"""
     candidates = (1000.0, 100.0, 10.0, 1.0)
     numeric = y.ndim == 1
-    sizes = _group_sizes(weight)
+    sizes = _clone_sizes(weight)
     if len(sizes) == 1 or (not numeric and np.count_nonzero(y.any(axis=0)) == 1):
         return candidates[0]
 
@@ -131,18 +131,18 @@ def _choose_alpha(x: Array, y: Array, weight: Array) -> float:
         scaler = StandardScaler().fit(x[train], sample_weight=weight[train])
         x_train = scaler.transform(x[train])
         x_test = scaler.transform(x[test])
-        # 标签在同组内相同，预测则要先将该组各行取平均，再计算损失。
+        # 标签在同一克隆内相同，预测则要先将该克隆各行取平均，再计算损失。
         counts = sizes[held]
         target = y[test][np.cumsum(counts) - 1]
         for i, alpha in enumerate(candidates):
             model = _linear(alpha, numeric)
             model.fit(x_train, y[train], weight[train])
-            f = _group_means(model.predict(x_test), counts)
+            f = _clone_means(model.predict(x_test), counts)
             if numeric:
                 losses[i] += ((f - target) ** 2).sum()
             else:
                 losses[i] += (1 - 2 * (f * target).sum(1) + (f * f).sum(1)).sum()
-    # 每个候选都验证了全部组，省去相同的分母。强正则排在前面，平局时取第一档。
+    # 每个候选都验证了全部克隆，省去相同的分母。强正则排在前面，平局时取第一档。
     return candidates[int(np.argmin(losses))]
 
 
@@ -150,7 +150,7 @@ class _Linear:
     """先用内层验证选正则强度，再用整份训练折重新标准化并拟合。"""
 
     def fit(self, x: Array, y: Array, weight: Array) -> None:
-        """标准化和训练都按组等权，避免观测较多的组主导结果。"""
+        """标准化和训练都按克隆等权，避免观测较多的克隆主导结果。"""
         self.model = _linear(_choose_alpha(x, y, weight), y.ndim == 1)
         self.scaler = StandardScaler().fit(x, sample_weight=weight)
         self.model.fit(self.scaler.transform(x), y, weight)
@@ -173,7 +173,7 @@ REGRESSORS: Mapping[str, ModelFactory] = {
 
 
 def _prediction_limit(exam: Exam, means: Array) -> float:
-    """按评估组还原未修正的总体方差。只将尺度用于检查输出，不向模型传递留出组的信息。"""
+    """按评估克隆还原未修正的总体方差。只将尺度用于检查输出，不向模型传递留出克隆的信息。"""
     if exam.spreads is None:
         return 0.0
     center = math.fsum(means[exam.graded]) / exam.graded.sum()
@@ -188,7 +188,7 @@ def _prediction_limit(exam: Exam, means: Array) -> float:
 
 
 def _predict(model: Model, x: Array, shape: tuple[int, ...], limit: float) -> Array:
-    """在组内平均之前逐行检查答卷，防止无效的预测被其他观测抵消。"""
+    """在克隆内平均之前逐行检查答卷，防止无效的预测被其他观测抵消。"""
     prediction = model.predict(x)
     try:
         result = np.asarray(prediction)
@@ -223,8 +223,8 @@ def _predict(model: Model, x: Array, shape: tuple[int, ...], limit: float) -> Ar
         )
         check(
             np.abs(result) > limit,
-            "预测绝对值超过评估组变化幅度的 10 亿倍。请核对预测，或先从结局和预测中减去同一个数",
-            "The prediction exceeds a billion times the variation of the scored groups. "
+            "预测绝对值超过评估克隆变化幅度的 10 亿倍。请核对预测，或先从结局和预测中减去同一个数",
+            "The prediction exceeds a billion times the variation of the scored clones. "
             "Check it or subtract the same number from outcomes and predictions",
         )
         return result
@@ -244,14 +244,14 @@ def _predict(model: Model, x: Array, shape: tuple[int, ...], limit: float) -> Ar
 def cross_fit(
     exam: Exam, make_model: ModelFactory, fold_numbers: Array, seed: int, fraction: float = 1.0
 ) -> Array:
-    """每折先排除留出组，再抽取整组训练。每组先平均观测行的预测，再平均各次重复。"""
+    """每折先排除留出克隆，再抽取整个克隆训练。每个克隆先平均观测行的预测，再平均各次重复。"""
     if not 0 < fraction <= 1:
-        raise ValueError("训练组比例必须大于 0 且不超过 1。")
-    n = len(exam.groups)
+        raise ValueError("训练克隆比例必须大于 0 且不超过 1。")
+    n = len(exam.clones)
     if fold_numbers.ndim != 2 or fold_numbers.shape[1] != n or len(fold_numbers) == 0:
-        raise ValueError(f"折号应为二维数组，每次重复一行，包含全部 {n} 个组。")
+        raise ValueError(f"折号应为二维数组，每次重复一行，包含全部 {n} 个克隆。")
 
-    # lexsort 以最后一个键为主键。组号本身已按名称排序，同组内再按特征从左到右排。
+    # lexsort 以最后一个键为主键。克隆编号本身已按名称排序，同一克隆内再按特征从左到右排。
     order = np.lexsort((*exam.features.T[::-1], exam.rows))
     rows = exam.rows[order]
     x = exam.features[order]
@@ -271,15 +271,15 @@ def cross_fit(
             held = graded & (assignment == fold)
             available = np.flatnonzero(observed & (assignment != fold))
             if len(available) == 0:
-                raise ValueError(f"留出第 {fold} 折后没有带观测的训练组，请调整折数或种子。")
+                raise ValueError(f"留出第 {fold} 折后没有带观测的训练克隆，请调整折数或种子。")
             if fraction < 1:
                 size = max(1, int(fraction * len(available)))
                 available = rng.permutation(available)[:size]
             train = np.isin(rows, available)
-            groups = rows[train]
+            clones = rows[train]
             model = make_model()
-            model.fit(x[train], means[groups], 1 / counts[groups])
+            model.fit(x[train], means[clones], 1 / counts[clones])
             test = x[held[rows]]
             predictions = _predict(model, test, (len(test), *means.shape[1:]), limit)
-            result[held] += _group_means(predictions, counts[held])
+            result[held] += _clone_means(predictions, counts[held])
     return np.asarray(result / len(fold_numbers))

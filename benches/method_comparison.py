@@ -10,9 +10,9 @@ import numpy as np
 
 from methods.common import sample_unbarcoded
 from splitfate import (
+    Result,
     Study,
     StudyResult,
-    TimeResult,
     load_study,
     make_bench,
     run,
@@ -48,19 +48,19 @@ def method_study(study: Study, max_cells: int) -> Study:
     return replace(study, cells=subset, questions=(question,))
 
 
-def versus_raw_walk(study: Study, point: TimeResult) -> dict[str, object]:
-    """只把评估克隆和已有的原始预测交回判卷程序。第一份预测表是未校准的游走，分差仍按组配对重抽。"""
+def versus_raw_walk(study: Study, point: Result) -> dict[str, object]:
+    """只把评估克隆和已有的原始预测交回判卷程序。第一份预测表是未校准的游走，分差仍按克隆配对重抽。"""
     question = next(q for q in study.questions if q.key == "fate")
     bench = make_bench(study, question)
     assert isinstance(bench.outcomes, dict)
-    groups = [row.group for row in point.groups]
-    keep = np.isin(bench.outcomes["group"], groups)
+    clones = [row.clone for row in point.clones]
+    keep = np.isin(bench.outcomes["clone"], clones)
     outcomes = {key: values[keep] for key, values in bench.outcomes.items()}
     predictions = {
         ("raw_walk" if name == "walk" else name): {
-            "group": groups,
+            "clone": clones,
             **{
-                label: [row.forecasts[name][i] for row in point.groups]
+                label: [row.forecasts[name][i] for row in point.clones]
                 for i, label in enumerate(point.classes)
             },
         }
@@ -71,7 +71,7 @@ def versus_raw_walk(study: Study, point: TimeResult) -> dict[str, object]:
 
 
 def summary(result: StudyResult) -> dict[str, Any]:
-    """读取公开接口写出的研究汇总，随临时目录清除同批生成的逐组表。"""
+    """读取公开接口写出的研究汇总，随临时目录清除同批生成的逐克隆表。"""
     with TemporaryDirectory() as folder:
         save(_checked(result), folder)
         data: dict[str, Any] = json.loads((Path(folder) / "study.json").read_bytes())
@@ -86,11 +86,11 @@ def _checked(result: StudyResult) -> StudyResult:
     return result
 
 
-def point(result: StudyResult, key: str = "fate") -> TimeResult:
+def point(result: StudyResult, key: str = "fate") -> Result:
     """按题目短名取培养实验的预测结果，调整配置里的题序不影响两个对照。"""
     answer = next(q.result for q in _checked(result).questions if q.key == key)
     assert answer is not None
-    return answer.timepoints[0]
+    return answer
 
 
 def progress(index: int, total: int, name: str) -> None:

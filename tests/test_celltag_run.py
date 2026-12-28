@@ -12,7 +12,7 @@ import pytest
 
 from benches import method_comparison
 from benches.celltag import run
-from splitfate import Cells, Question, Study, TimeResult, run_study
+from splitfate import Cells, Question, Result, Study, run_study
 
 ROOT = Path(__file__).resolve().parents[1]
 FOLDER = ROOT / "benches/celltag"
@@ -54,11 +54,11 @@ def study() -> Study:
         values[:, None],
     )
     question = Question("fate", "命运", "类型比例", "共同培养", (5,), "culture", (2.5,))
-    return Study("小样本", "共同祖先", cells, (question,), folds=2, repeats=1)
+    return Study("小样本", cells, (question,), folds=2, repeats=1)
 
 
 @pytest.fixture(scope="module")
-def original(study: Study) -> TimeResult:
+def original(study: Study) -> Result:
     """同一份主问题留出预测供各对照共用。"""
     return method_comparison.point(run_study(study, learning_curve=False))
 
@@ -100,7 +100,7 @@ def test_neighbor_fractions() -> None:
     assert list(tied.values()) == pytest.approx([160 / 319] * 2)
 
 
-def test_early_models(study: Study, original: TimeResult, tmp_path: Path) -> None:
+def test_early_models(study: Study, original: Result, tmp_path: Path) -> None:
     """同一套坐标换行序，两种模型的配对差及区间都应为零。重复编号必须拒绝。"""
     path = tmp_path / "early.npz"
     cells = study.cells
@@ -123,8 +123,8 @@ def test_early_models(study: Study, original: TimeResult, tmp_path: Path) -> Non
         run.early_models(study, original, path)
 
 
-def test_walk_diagnostic(study: Study, original: TimeResult) -> None:
-    """逐组取两份培养的均值。原始和校准游走的分差分别与相应的正式成绩比较。"""
+def test_walk_diagnostic(study: Study, original: Result) -> None:
+    """逐克隆取两份培养的均值。原始和校准游走的分差分别与相应的正式成绩比较。"""
     extra = run.walk_diagnostic(study, original)
     assert extra["mono_observed"] == pytest.approx(0.5)
     for model in ("walk", "walk_fit"):
@@ -136,24 +136,24 @@ def test_walk_diagnostic(study: Study, original: TimeResult) -> None:
         assert 0 <= entry["mono_shifted"] <= 1
         column = original.classes.index("Mono")
         assert entry["mono_original"] == pytest.approx(
-            np.mean([row.forecasts[model][column] for row in original.groups])
+            np.mean([row.forecasts[model][column] for row in original.clones])
         )
 
 
-def test_paired(study: Study, original: TimeResult) -> None:
+def test_paired(study: Study, original: Result) -> None:
     """成对比较按克隆编号对齐，与行序无关。调换两份答卷应同时反转符号和区间端点。"""
-    reversed_groups = tuple(
+    reversed_clones = tuple(
         replace(row, forecasts={"forest": row.forecasts["logistic"]})
-        for row in reversed(original.groups)
+        for row in reversed(original.clones)
     )
-    candidate = replace(original, groups=reversed_groups)
+    candidate = replace(original, clones=reversed_clones)
     gap = run.paired(study, candidate, original, "forest")
     assert gap == pytest.approx(asdict(original.entries["forest"].versus_baseline), abs=1e-12)
     opposite = run.paired(study, original, candidate, "forest")
     assert opposite["low"] == pytest.approx(-gap["high"])
     assert opposite["high"] == pytest.approx(-gap["low"])
     with pytest.raises(ValueError, match="无法配对"):
-        run.paired(study, original, replace(candidate, groups=reversed_groups[1:]), "forest")
+        run.paired(study, original, replace(candidate, clones=reversed_clones[1:]), "forest")
 
 
 def test_stop_preserves_summary(tmp_path: Path) -> None:
@@ -202,12 +202,12 @@ def test_reference() -> None:
         (expanded, (1458, 432, 1333), "known_min2", (814, 272)),
     ):
         point = q["result"]
-        assert "groups" not in point
+        assert "clones" not in point
         assert tuple(point["counts"][k] for k in ("pairs", "graded", "training")) == expected
         assert list(point["entries"]) == ["logistic", "forest", "walk", "walk_fit"]
         variant = next(v for v in q["variants"] if v["rule"] == "min2")
         stratum = next(s for s in q["strata"] if s["column"] == column)
-        assert (variant["groups"], stratum["groups"]) == minimum
+        assert (variant["clones"], stratum["clones"]) == minimum
         assert stratum["scores"].keys() == point["entries"].keys()
 
 
@@ -272,7 +272,7 @@ def test_comparisons() -> None:
         point = q["result"]
         variant = next(v for v in q["variants"] if v["rule"] == "min2")
         subset = next(s for s in q["strata"] if s["column"] == column)
-        for minimum, pairs, ceiling, groups, graded, scores in [
+        for minimum, pairs, ceiling, clones, graded, scores in [
             (
                 1,
                 point["counts"]["pairs"],
@@ -283,9 +283,9 @@ def test_comparisons() -> None:
             ),
             (
                 2,
-                variant["groups"],
+                variant["clones"],
                 variant["ceiling"],
-                subset["groups"],
+                subset["clones"],
                 subset["ceiling"],
                 subset["scores"],
             ),
@@ -295,7 +295,7 @@ def test_comparisons() -> None:
                 minimum,
                 pairs,
                 shown(ceiling),
-                groups,
+                clones,
                 shown(graded),
                 *(f"{100 * v['estimate']:.1f}" for v in scores.values()),
             ]

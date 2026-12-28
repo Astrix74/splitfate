@@ -81,7 +81,7 @@ nav > a:hover, tbody tr:hover, .diagonal { background: var(--soft) }
 nav span:not(:first-child) { text-align: right }
 nav small { display: inline-block }
 nav em.warn { font-size: var(--fine); font-style: normal; white-space: nowrap; margin-right: var(--xs) }
-.pass, .best strong, .top { color: var(--sea) }
+.pass, .best strong { color: var(--sea) }
 .stop { color: var(--rust) }
 .warn { color: var(--ochre) }
 p.warn {
@@ -101,9 +101,6 @@ summary { padding: var(--sm) 0; cursor: pointer; font-weight: 600 }
 .checks { border: 0 }
 .checks[open] { width:100% }
 .checks summary { color: var(--muted); font-size: var(--fine); padding:0 }
-.time > summary span { display: inline-block; font-weight: 400; margin-left: var(--md) }
-.time[open] { padding-bottom: var(--lg) }
-.time[open] > summary { color: var(--sea) }
 .facts { display: grid; grid-template-columns: 1fr 2fr; gap: var(--xs) var(--md); margin: var(--md) 0 }
 .facts dt { color: var(--muted) }
 .settings { border-block: var(--edge); margin-top: var(--xl) }
@@ -231,7 +228,6 @@ footer { border-top: var(--hair) }
 #stage .plot { height: 39vh }
 #stage .notices { font-size: var(--fine); line-height: 1.4 }
 #stage .notices p { margin-block: var(--xs); max-width: none }
-#stage [data-slide="trend"]:has(.notices) .plot { height: 24vh }
 #stage .chart { margin-bottom: var(--xl) }
 #stage .metrics strong { font-size: 3em }
 #stage .entry b, #stage .chart li, #stage td [data-entry], #stage th [data-entry] { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
@@ -284,7 +280,6 @@ footer { border-top: var(--hair) }
   .wide tbody th { grid-column: 1/-1 }
   .wide tbody th, .wide td { padding: 0; border: 0 }
   .wide td small { display: inline-block; margin-left: var(--xs) }
-  .time > summary span:last-child { display: block }
   .plot { margin-right: var(--sm) }
   .chart ul { gap: 0 var(--md) }
   #stage nav { font-size: var(--fine) }
@@ -321,7 +316,7 @@ footer { border-top: var(--hair) }
   h2 { margin-top: var(--md) }
   th, td, article { padding-block: var(--xs) }
   table { margin: var(--sm) 0 }
-  [data-slide="pairs"], [data-slide="ceiling"], details:not(.time, .settings), .facts,
+  [data-slide="pairs"], [data-slide="ceiling"], details:not(.settings), .facts,
   tr, .entry, .limit, .pairs, .chart { break-inside: avoid }
   .matrix { overflow: visible; font-size: var(--fine) }
   .matrix table { table-layout: fixed }
