@@ -107,6 +107,7 @@ def _configuration(seed: int, lang: Language, immature: str) -> str:
 same_start = "{same}"
 cells = "cells.csv.gz"
 features = "features.npz"
+coordinates = "fixed"
 library = "library"
 batch = "batch"
 seed = {seed}

@@ -224,6 +224,11 @@ def _conditions(bench: Bench) -> tuple[ConditionPair, ...]:
     return tuple(result)
 
 
+def warn_coordinates(study: Study, question: Question) -> bool:
+    """体检和判卷按题判断坐标是否可能带入结局，条件对照和只算上限的题不使用特征打分。"""
+    return bool(question.start_days) and not question.repeat and study.coordinates in (None, "all")
+
+
 def _score(
     study: Study,
     question: Question,
@@ -270,6 +275,8 @@ def _score(
         walk="walk_fit" if "walk_fit" in answers else None,
     )
     point = result.timepoints[0]
+    if warn_coordinates(study, question):
+        point = replace(point, warnings=(*point.warnings, "coordinate_leakage"))
     if unavailable:
         point = replace(point, warnings=(*point.warnings, "walk_unavailable"))
     result = replace(

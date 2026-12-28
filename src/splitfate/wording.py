@@ -34,6 +34,13 @@ _CONCLUSIONS: dict[str, tuple[str, str]] = {
     ),
 }
 _WARNINGS: dict[str, tuple[str, str]] = {
+    "coordinate_leakage": (
+        "特征坐标可能用到了带条码的晚期细胞，得分可能偏高。起点上限不受影响。请核对 coordinates。",
+        (
+            "The feature coordinates may include information from barcoded late cells. "
+            "This can inflate scores without affecting the ceiling. Check coordinates."
+        ),
+    ),
     "few_groups": (
         "评估组不足 50 个，误差范围可能很宽。",
         "Fewer than 50 groups qualify for scoring. The estimates may be imprecise.",

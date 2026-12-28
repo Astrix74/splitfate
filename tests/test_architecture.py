@@ -13,6 +13,7 @@ _LAYERS = {
     "splitfate.types": 1,
     "splitfate.wording": 1,
     "splitfate.tables": 2,
+    "splitfate.h5ad": 2,
     "splitfate.cells": 2,
     "splitfate.checks": 2,
     "splitfate.shares": 2,
@@ -28,16 +29,19 @@ _LAYERS = {
     "splitfate.figures": 2,
     "splitfate.analysis": 3,
     "splitfate.study": 4,
+    "splitfate.starter": 4,
     "splitfate.output": 4,
     "splitfate.cli": 5,
     "splitfate": 5,
     "splitfate.__main__": 5,
 }
-# 同层之间只允许这三处引用：网页用自己的绘图，总表用成绩单的排版，谱系表用通用表的读表和报错。
+# 同层之间只允许设计稿第 10.1 节列出的展示和读表依赖。
 _PEERS = {
     ("splitfate.report", "splitfate.figures"),
     ("splitfate.overview", "splitfate.terminal"),
     ("splitfate.cells", "splitfate.tables"),
+    ("splitfate.cells", "splitfate.h5ad"),
+    ("splitfate.h5ad", "splitfate.tables"),
 }
 # 这两个文件夹里的脚本与使用者处境相同，只能调用公开接口。
 _SCRIPTS = ("benches", "methods")
@@ -59,7 +63,7 @@ def _dependency(source: str, target: str) -> str | None:
     root = target.partition(".")[0]
     if root in _SCRIPTS:
         return f"核心代码不能引用外部脚本 {root}"
-    if root in sys.stdlib_module_names or root in {"numpy", "scipy", "sklearn"}:
+    if root in sys.stdlib_module_names or root in {"numpy", "scipy", "sklearn", "h5py"}:
         return None
     if target not in _LAYERS:
         return f"未登记的模块 {target}"

@@ -257,7 +257,7 @@ strata = ["population", "start_cells"]
 | `days` | 否 | 一张表，把原文件里的采样日写法换成数字，例如 `"Day 2" = 2`。采样日本来就是数字时不用写 |
 | `missing` | 否 | 一个列表，写明 `clone` 和 `type` 两列里哪些文字表示没有测到，例如 `["nan", "unassigned"]` |
 | `features` | 否 | 特征，见第 3.3 节 |
-| `coordinates` | 否 | 特征的坐标用哪些细胞建立：`unbarcoded` 只用没有条码的细胞，`early` 只用早期细胞，`all` 用了全部细胞。见第 3.3 节 |
+| `coordinates` | 否 | 特征的坐标用哪些细胞建立：`unbarcoded` 只用没有条码的细胞，`early` 只用早期细胞，`all` 用了全部细胞，`fixed` 表示坐标不是用这项研究的细胞拟合的。见第 3.3 节 |
 | `library` | 否 | 谱系表里哪一列是测序文库，数据体检使用 |
 | `batch` | 否 | 哪一列是各自独立加条码的批次。真正的姐妹细胞一定在同一批，数据体检用它估计条码撞车 |
 | `accepted` | 否 | 一张表，键是体检项目，值是理由。见第 4 节 |
@@ -294,7 +294,7 @@ CSV，可以用 gzip 压缩，每行一个细胞。
 
 h5ad 是 HDF5 文件，内部可以链接到别的文件。为了守住“配置只能读取自己文件夹里的内容”，遇到外部链接、外部存储和虚拟数据集一律报错。
 
-**没有测到条码的写法要说清楚。** 有些文件把缺失写成 `nan`、`NA` 或 `unassigned` 这样的文字，直接读取会凭空多出一个巨大的克隆。`missing` 列出的写法按留空处理。没列出而又常见的写法出现在 `clone` 列时，程序报错并给出要加的那一行配置。
+**没有测到条码的写法要说清楚。** 有些文件用 `nan`、`NA`、`unassigned` 或 `-1` 表示缺失，直接读取会凭空多出一个巨大的克隆。`missing` 列出的写法按留空处理。没列出而又常见的写法出现在 `clone` 列时，程序报错并给出要加的那一行配置。`0` 可以是实际的克隆编号，不自动视为缺失。
 
 被引用的列在用得到的行里不能为空。例如 `branch` 列在早期细胞上可以留空，在要当结局的细胞上不能。数值结局列留空表示这个细胞没有测到，不参加那道题。
 
@@ -304,7 +304,7 @@ h5ad 是 HDF5 文件，内部可以链接到别的文件。为了守住“配置
 
 `cells` 是 `.h5ad` 时，`features` 填 `obsm` 里的键名，例如 `X_pca`，行序与 `obs` 相同。
 
-**坐标也会泄漏结局。** 建立特征的坐标时，应当只用没有测到条码的细胞。常见的 h5ad 文件里，`X_pca` 用全部细胞算出，其中包括带条码的晚期细胞，也就是要预测的结局。程序无法从坐标本身看出这一点，由使用者用 `coordinates` 说明。填了 `all` 或没有填写时，`check` 和成绩单都提醒坐标可能带有结局的信息，得分可能偏高。起点上限不使用特征，不受影响。
+**坐标也会泄漏结局。** 建立特征的坐标时，应当只用没有测到条码的细胞。常见的 h5ad 文件里，`X_pca` 用全部细胞算出，其中包括带条码的晚期细胞，也就是要预测的结局。程序无法从坐标本身看出这一点，由使用者用 `coordinates` 说明。如果坐标不是用这项研究的细胞拟合的，例如由模拟数据的生成公式、预训练模型或外部参照数据给出，填 `fixed`。只有用特征打分的题目才检查坐标来源。填了 `all` 或没有填写时，`check` 和成绩单都提醒坐标可能带有结局的信息，得分可能偏高。起点上限不使用特征，不受影响。
 
 已经有 AnnData 对象时，用 `cells_from_anndata(adata, clone="clone", day="day", type="cell_type", features="X_pca")` 直接转换，再交给 `Study(...)`。这个函数只读取对象的 `obs_names`、`obs` 和 `obsm`，因此不需要把 anndata 加入依赖。
 
@@ -594,10 +594,12 @@ uv run splitfate init data/culture.h5ad
 uv run splitfate init data/culture.h5ad --clone clone_id --day time --type cell_type --branch well --start-days 2 --fate-days 4 6 --features X_pca
 ```
 
-- 先列出文件里的列：名称、不同取值的个数、缺失的个数和几个例子，以及可以当特征的坐标。CSV 和 `.h5ad` 都可以。
+- CSV 和 `.h5ad` 都先用表格列出列名、不同取值数、缺失数和几个例子，再列出可用坐标。表格按终端显示宽度对齐，每行不超过 80 列，例子过长时截断。h5ad 的索引显示为“行名（细胞编号）”。
+- 确定了克隆列后，列出最大克隆的编号、细胞数和占全部带条码细胞的比例。超过一成时提醒使用者确认该编号是否表示没有测到条码。
 - 列名与常见写法唯一对上时自动选用，并说明选了哪一列、为什么。对不上或有几列都像时不猜，列出还缺哪些选项，给出一条补全后可以直接复制的命令，退出码为 2。
 - 信息齐全时在数据旁边写出 `study.toml`，再用 `check` 的方式核对一遍，最后给出下一步的命令。已有同名文件时不覆盖，用 `--out` 换名。
-- 采样日是文字时，从文字里取出唯一的数字，写进 `days`。常见的缺失写法写进 `missing`。两者都在屏幕上说明。
+- 只有新配置写入或读入失败时才删除它。体检停止时保留配置，说明保存位置，提示先核对数据、确认无误后可在 `accepted` 中说明理由，再给出复查命令，退出码为 3。
+- 采样日是文字时，从文字里取出唯一的数字，写进 `days`。配置和补全命令里的整数日期省略小数点和末尾的零。常见的缺失写法写进 `missing`。两者都在屏幕上说明。
 - `same_start` 和 `shared` 是实验者才能保证的事，写成中性的句子，并在配置里注明需要按实验核对。`coordinates` 不替使用者填写。
 
 `check`、`split` 和 `run` 都能读两种配置，程序按配置里有没有 `cells` 字段区分。对谱系研究：
@@ -1110,6 +1112,7 @@ class Study:
     folds: int = 5
     repeats: int = 5
     inputs: tuple[InputFile, ...] = ()        # 从文件读入时的名称和指纹
+    coordinates: Literal["unbarcoded", "early", "all", "fixed"] | None = None
 
 @dataclass(frozen=True)
 class Check:
@@ -1186,11 +1189,13 @@ class StudyResult:
 
 `StudyInfo` 含名称、`same_start`、来源、许可证、细胞数、克隆数和全部天数，不含路径。
 
-`TimeResult` 增加五个字段，两种输入都会填写：`by_class`（评估组上的 `ClassShare`）、`all_pairs_by_class`（全部成对组，只有上限）、`rare_classes`（组数不足的类型名）、`adjusted`（`Interval | None`）和 `shuffled`（`Shuffled | None`）。`Entry` 增加 `versus_walk`，`source` 增加 `walk` 和 `fates` 两种取值。`WarningCode` 增加 `split_unstable` 和 `walk_unavailable`，后者由 `study` 加入。`Settings` 增加 `shuffles`。`schema_version` 改为 2。
+`TimeResult` 增加五个字段，两种输入都会填写：`by_class`（评估组上的 `ClassShare`）、`all_pairs_by_class`（全部成对组，只有上限）、`rare_classes`（组数不足的类型名）、`adjusted`（`Interval | None`）和 `shuffled`（`Shuffled | None`）。`Entry` 增加 `versus_walk`，`source` 增加 `walk` 和 `fates` 两种取值。`WarningCode` 增加 `split_unstable` 和 `walk_unavailable`，后者由 `study` 加入。预测题的坐标来自全部细胞或来源未声明时，`check` 和逐题成绩使用同一个 `coordinate_leakage` 提醒。`Settings` 增加 `shuffles`。`schema_version` 改为 2。
 
 | 模块 | 对外提供 |
 |---|---|
 | `tables` | `load_bench(path) -> Bench`，`read_exams(bench, predictions: Mapping[str, Table]) -> tuple[tuple[Exam, ...], tuple[InputFile, ...]]` 返回按时间升序排列的试卷和输入文件的指纹，`InputError` |
+| `h5ad` | `open_h5ad(path)` 在文件打开期间提供行名所在的 `index`、可用的 `columns`、逐列读取的 `column(name)`、可用坐标 `embeddings()` 和 `features(name)`。只访问需要的注释和坐标，文件指纹按原始字节分块计算 |
+| `starter` | `initialize(path, ...)` 列出注释和可用坐标，按唯一匹配和显式选项写出配置，调用与 `check` 相同的检查。新配置读入成功后保留，体检停止时给出复查命令 |
 | `cells` | `load_study(path) -> Study`，`cells_from_anndata(adata, *, clone, day, type, features=None, columns=()) -> Cells`，`make_bench(study, question) -> Bench`，`start_cells(study, question) -> Array` 返回观测表各行对应的细胞下标，`read_fates(table, study, question, inputs) -> Array` 返回 `[早期细胞数, 类别数]`，从文件读入时把指纹加进 `inputs` |
 | `checks` | `inspect(study) -> tuple[Check, ...]` |
 | `walk` | `fate_probabilities(features, start, terminal, outcome, classes) -> Array`，`start` 和 `terminal` 是细胞下标，`outcome` 是每个终点的类别序号，不在名单里的晚期细胞为 −1。返回 `[早期细胞数, 类别数]` |
