@@ -7,6 +7,10 @@ const stage = document.getElementById("stage");
 const previous = document.getElementById("prev");
 const next = document.getElementById("next");
 const full = document.getElementById("full");
+const overview = document.getElementById("overview");
+const counter = document.getElementById("position");
+const questions = [...document.querySelectorAll("main .question")];
+const zh = root.lang === "zh";
 const tip = document.createElement("div");
 tip.className = "tip";
 tip.hidden = true;
@@ -89,7 +93,7 @@ function paginate(source, section, selector) {
       row.remove();
       if (heading && heading !== lastTrack) container.lastElementChild.remove();
       pages.push({source, section: section.cloneNode(true)});
-      container.querySelectorAll(".entry, .track, tr").forEach(node => node.remove());
+      container.querySelectorAll(".entry, .track, tr, a").forEach(node => node.remove());
       if (heading) container.append(heading.cloneNode(true));
       container.append(row);
       count = 0;
@@ -100,14 +104,14 @@ function paginate(source, section, selector) {
   pages.push({source, section});
 }
 
-// 切换视口后重新分页。早期细胞数每层各占一屏，明细在演示中直接展开。
-function layout(source) {
-  stage.classList.remove("playing");
-  const offset = pages.slice(0, index).filter(page => page.source === source).length;
-  pages = [];
-  for (const origin of document.querySelectorAll("main [data-slide]")) {
+// 阅读先展示成绩，演示则从分支如何给出上限讲起。条件对照只含题目和方阵。
+function addQuestion(question, number) {
+  const first = pages.length;
+  const order = ["question", "pairs", "ceiling", "scores", "trend", "matrix", "learning", "early", "classes"];
+  for (const type of order) {
+    const origin = question.querySelector(`[data-slide="${type}"]`);
+    if (!origin) continue;
     const section = origin.cloneNode(true);
-    const type = section.dataset.slide;
     if (type === "scores") {
       paginate(origin, section, ".entry");
     } else if (type === "early" && section.querySelector("details")) {
@@ -123,6 +127,34 @@ function layout(source) {
       pages.push({source: origin, section});
     }
   }
+  // 按分页后的实际屏数编号，换到手机或全屏时跟着重新计算。
+  for (let i = first; i < pages.length; i++) {
+    const page = (i - first + 1) + "/" + (pages.length - first);
+    const item = number + "/" + questions.length;
+    pages[i].label = zh ? `题 ${item} · 第 ${page} 屏` : `Question ${item} · Slide ${page}`;
+    pages[i].question = question;
+  }
+}
+
+// 总览复用阅读页的题名、分数和目标链接。体检只保留结论，避免展开后挤出当前屏。
+function layout(source) {
+  stage.classList.remove("playing");
+  const offset = pages.slice(0, index).filter(page => page.source === source).length;
+  pages = [];
+  if (overview) {
+    const origin = document.querySelector('main [data-slide="overview"]');
+    const section = origin.cloneNode(true);
+    const checks = section.querySelector(".checks");
+    if (checks) checks.replaceWith(checks.querySelector("summary").textContent);
+    paginate(origin, section, "nav > a");
+    const count = pages.length;
+    pages.forEach((page, i) => {
+      page.label = count > 1 ? (i + 1) + "/" + count : "";
+    });
+  }
+  questions.forEach((question, i) => addQuestion(question, i + 1));
+  const limits = document.querySelector('main [data-slide="limits"]');
+  if (limits) pages.push({source: limits, section: limits.cloneNode(true)});
   const first = pages.findIndex(page => page.source === source);
   const last = pages.findLastIndex(page => page.source === source);
   go(first < 0 ? 0 : Math.min(first + offset, last));
@@ -137,7 +169,8 @@ function go(position) {
   stage.classList.remove("playing");
   stage.replaceChildren(section);
   document.getElementById("context").textContent = source.closest(".question")?.dataset.name || "";
-  dialog.querySelector("output").textContent = (index + 1) + " / " + pages.length;
+  counter.textContent = overview ? pages[index].label || "" : (index + 1) + " / " + pages.length;
+  if (overview) overview.disabled = source.dataset.slide === "overview";
   previous.disabled = index === 0;
   next.disabled = index === pages.length - 1;
   section.style.zoom = "";
@@ -151,13 +184,20 @@ function go(position) {
   stage.classList.add("playing");
 }
 
-// 在阅读位置附近的题目开始，退出后还原原来的滚动位置和键盘焦点。
+// 多题从总览开始，单题从问题开始。退出后还原原来的滚动位置和键盘焦点。
 function present() {
   originalY = window.scrollY;
-  const current = [...document.querySelectorAll("main .question")]
-    .findLast(node => node.getBoundingClientRect().top <= innerHeight / 3);
   dialog.showModal();
-  layout(current?.querySelector("[data-slide]"));
+  layout();
+}
+
+// 多屏总览返回当前题所在的那一屏，省去重新翻找题目的步骤。
+function showOverview() {
+  const question = pages[index].question;
+  const target = question && pages.findIndex(page =>
+    page.section.querySelector("nav a[href='#" + question.id + "']")
+  );
+  go(target >= 0 ? target : 0);
 }
 
 // 全屏只由用户手势触发；宿主不允许时仍能在普通窗口里演示。
@@ -186,6 +226,7 @@ function exit() {
 
 full.hidden = !document.fullscreenEnabled;
 full.onclick = fullscreen;
+if (overview) overview.onclick = showOverview;
 previous.onclick = () => go(index - 1);
 next.onclick = () => go(index + 1);
 document.getElementById("exit").onclick = exit;
@@ -220,6 +261,7 @@ document.addEventListener("keydown", e => {
   }
   if (key === " " && e.target.matches("button,summary")) return;
   if (key === "escape") exit();
+  else if (key === "o" && overview) showOverview();
   else if (key === "f" && !full.hidden) fullscreen();
   else if (["arrowright", "arrowdown", " ", "pagedown"].includes(key)) go(index + 1);
   else if (["arrowleft", "arrowup", "pageup"].includes(key)) go(index - 1);
@@ -243,6 +285,13 @@ stage.addEventListener("touchend", e => {
   start = null;
 });
 stage.addEventListener("click", e => {
+  const link = e.target.closest("nav a");
+  if (link) {
+    e.preventDefault();
+    if (!swiped) go(pages.findIndex(page => page.question?.id === link.hash.slice(1)));
+    swiped = false;
+    return;
+  }
   if (!swiped && !e.target.closest("summary") && !window.getSelection().toString()) {
     go(index + (e.clientX < innerWidth / 3 ? -1 : 1));
   }

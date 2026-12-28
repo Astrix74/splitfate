@@ -89,10 +89,19 @@ def _definition(pair: tuple[str, str], term: str, zh: bool) -> str:
 
 
 def _guide(zh: bool, entries: bool) -> str:
-    """看过上限后就地解释缺口和重复结果本身的差异。没有答卷时不存在缺口。"""
+    """在首图下解释缺口和重复结果本身的差异。没有答卷时不存在缺口。"""
+    title = "怎样读分数" if zh else "How to read the scores"
+    sample = (
+        "样本很少时，按这批组的平均值或比例猜也可能偏离 0 分。"
+        if zh
+        else "For small samples, guessing the sample mean or proportions can score above or below zero."
+    )
     missed = _definition(wording.MISSED, "还没预测到" if zh else "Missed", zh)
     uncertain = _definition(wording.UNCERTAIN, "起点决定不了" if zh else "Uncertain", zh)
-    return f'<p class="guide">{missed + "<br>" if entries else ""}{uncertain}</p>'
+    return (
+        f'<details><summary>{title}</summary><p class="guide">'
+        f"{missed + '<br>' if entries else ''}{uncertain}</p><p>{sample}</p></details>"
+    )
 
 
 def _timeline_row(point: TimeResult, result: Result, zh: bool) -> str:
@@ -102,15 +111,10 @@ def _timeline_row(point: TimeResult, result: Result, zh: bool) -> str:
     if point.entries:
         name, entry = max(point.entries.items(), key=lambda item: item[1].score.estimate)
         top = ("最高分 " if zh else "Best ") + f"{points(entry.score.estimate)} · {escape(name)}"
-    pairs = (
-        outcomes(point, zh, slide=False, unit=result.bench.unit)
-        if point is not result.timepoints[0]
-        else ""
-    )
     return (
         f'<details class="time"><summary><b>{time_title(point, zh)}</b>'
         f"<span>{ceiling} {points(point.ceiling.estimate)}</span><span>{top}</span></summary>"
-        f"{pairs}{_ceiling(point, result.bench, zh)}{_detail(point, result, zh)}</details>"
+        f"{_detail(point, result, zh)}</details>"
     )
 
 
@@ -138,8 +142,8 @@ def _limits(zh: bool) -> str:
     )
 
 
-def _scores(point: TimeResult, zh: bool, study: bool, multiple: bool) -> str:
-    """用同一坐标画全体答卷，再按原顺序列明来源、区间和判词。"""
+def _score_notes(point: TimeResult, zh: bool) -> str:
+    """在主图和重复结局之后，按答卷原顺序列明来源、区间和判词。"""
     text = []
     for warning in point.warnings:
         text.append(f'<p class="warn">{wording.warning(warning, zh)}</p>')
@@ -148,9 +152,6 @@ def _scores(point: TimeResult, zh: bool, study: bool, multiple: bool) -> str:
     if not point.entries:
         label = "起点决定不了" if zh else "Uncertain"
         return f"<p>{label} · {estimate(point.undecided)}</p>" + "".join(text)
-    title = "一把尺子" if zh else "Scores on one scale"
-    slide = "" if multiple else ' data-slide="scores"'
-    text.append(f"<section{slide}><h2>{title}</h2>{ruler(point, zh, study)}</section>")
     if point.ceiling.estimate < -wording.ZERO_TOLERANCE or any(
         e.score.estimate < -wording.ZERO_TOLERANCE for e in point.entries.values()
     ):
@@ -190,9 +191,28 @@ def _scores(point: TimeResult, zh: bool, study: bool, multiple: bool) -> str:
 def _detail(
     point: TimeResult, result: Result, zh: bool, question: QuestionResult | None = None
 ) -> str:
-    """数值题的原单位误差接在成绩条下，其余分节共用判卷的结果。"""
+    """阅读先比较得分，再看共同条件与重复结局。多时刻演示选首个时刻讲解上限。"""
     multiple = len(result.timepoints) > 1
-    body = _scores(point, zh, question is not None, multiple)
+    first = point is result.timepoints[0]
+    body = ""
+    if point.entries:
+        title = "各方法离上限还有多远" if zh else "How close does each method get to the ceiling?"
+        slide = "" if multiple else ' data-slide="scores"'
+        body = f"<section{slide}><h2>{title}</h2>{ruler(point, zh, question is not None)}</section>"
+        if not multiple:
+            body += _guide(zh, True)
+    time = f" · {time_title(point, zh)}" if multiple else ""
+    slide = ' data-slide="ceiling"' if first else ""
+    body += (
+        f"<section{slide}><h2>{'起点上限' if zh else 'Ceiling'}{time}</h2>"
+        f'{_ceiling(point, result.bench, zh)}<p class="note">{wording.text(wording.INTERVAL, zh)}</p></section>'
+    )
+    if not multiple and not point.entries:
+        body += _guide(zh, False)
+    body += outcomes(
+        point, zh, slide=first, unit=result.bench.unit, branch=question.branch if question else None
+    )
+    body += _score_notes(point, zh)
     if errors := point.typical_errors:
         items = wording.errors(
             errors.mean_guess,
@@ -254,7 +274,7 @@ def _trend(result: Result, zh: bool) -> tuple[str, str]:
 def _question(
     result: Result, zh: bool, caption: str, question: QuestionResult | None = None
 ) -> str:
-    """先看重复结果如何给出上限，再在同一尺度上读成绩。演示直接引用这些章节。"""
+    """起首一句话点明最高分，紧接共同刻度或时间曲线。演示另排讲述顺序。"""
     first = result.timepoints[0]
     multiple = len(result.timepoints) > 1
     summary, chart = _trend(result, zh) if multiple else (_answer(first, zh), "")
@@ -262,28 +282,16 @@ def _question(
         summary += f" <small>({time_title(first, zh)})</small>"
     if multiple:
         heading = "各时刻的成绩" if zh else "Results by time"
+        chart += _guide(zh, bool(first.entries))
         body = f"<h2>{heading}</h2>" + "".join(
             _timeline_row(p, result, zh) for p in result.timepoints
         )
     else:
         body = _detail(first, result, zh, question)
-    guide = "怎样读分数" if zh else "How to read the scores"
-    sample = (
-        "样本很少时，按这批组的平均值或比例猜也可能偏离 0 分。"
-        if zh
-        else "For small samples, guessing the sample mean or proportions can score above or below zero."
-    )
-    time = f" · {time_title(first, zh)}" if multiple else ""
     return (
         f'<section data-slide="question"><div class="caption">{caption}</div>'
         f'<h1>{escape(result.bench.question)}</h1><p class="lead">{summary}</p>'
-        f'<p class="note">{wording.scale(not first.classes, zh)}</p></section>'
-        f"<details><summary>{guide}</summary>{_guide(zh, bool(first.entries))}<p>{sample}</p></details>"
-        f"{outcomes(first, zh, unit=result.bench.unit)}"
-        f'<section data-slide="ceiling"><h2>{"起点上限" if zh else "Ceiling"}{time}</h2>'
-        f'{_ceiling(first, result.bench, zh)}<p class="note">{wording.text(wording.INTERVAL, zh)}</p></section>'
-        + chart
-        + body
+        f'<p class="note">{wording.scale(not first.classes, zh)}</p></section>' + chart + body
     )
 
 
@@ -299,7 +307,7 @@ def _study(result: StudyResult, zh: bool) -> str:
     )
     title = escape(study.name)
     overview = [
-        f"<h1>{title}</h1>" if multiple else "",
+        f'<section data-slide="overview"><h1>{title}</h1>' if multiple else "",
         f'<div class="study"><span class="size">{"" if multiple else title + " · "}{size}</span>{checks(result, zh)}</div>',
     ]
     sections = []
@@ -344,17 +352,24 @@ def _study(result: StudyResult, zh: bool) -> str:
         back = f'<a href="#top">{"回到总览" if zh else "Overview"}</a>' if multiple else ""
         sections.append(f'<div class="question" id="q{i}" data-name="{name}">{back}{part}</div>')
     if multiple:
-        overview.append("</nav>")
+        overview.append("</nav></section>")
     return "".join(overview + sections)
 
 
-def _controls(zh: bool) -> str:
+def _controls(zh: bool, multiple: bool) -> str:
     """只在脚本可用时显示操作入口，键盘提示随报告语言切换。"""
     theme, system, light, dark, play, prev, nxt, full, close = (
         ("配色", "跟随系统", "浅色", "深色", "演示", "上一页", "下一页", "全屏", "退出")
         if zh
         else ("Theme", "System", "Light", "Dark", "Present", "Back", "Next", "Full screen", "Exit")
     )
+    position = '<output id="position" aria-live="polite"></output>'
+    if multiple:
+        label = "总览" if zh else "Overview"
+        position = (
+            '<button id="overview"><span id="position" aria-live="polite"></span>'
+            f" <b>{label} <kbd>O</kbd></b></button>"
+        )
     return (
         f'<div class="tools"><select aria-label="{theme}"><option value="auto">{system}</option>'
         f'<option value="light">{light}</option><option value="dark">{dark}</option></select>'
@@ -362,7 +377,7 @@ def _controls(zh: bool) -> str:
         f'<dialog aria-label="{play}"><div class="topline"><b>splitfate</b><span id="context"></span>'
         f'<button id="full">{full} <kbd>F</kbd></button><button id="exit">{close} <kbd>Esc</kbd></button></div>'
         f'<div id="stage" tabindex="-1"></div><footer><button id="prev">{prev} <kbd>←</kbd></button>'
-        f'<output aria-live="polite"></output><button id="next">{nxt} <kbd>→</kbd></button></footer></dialog>'
+        f'{position}<button id="next">{nxt} <kbd>→</kbd></button></footer></dialog>'
     )
 
 
@@ -370,12 +385,13 @@ def render(result: Result | StudyResult, lang: Language) -> str:
     """只放行随包安装的脚本。用户输入只写入转义后的正文和属性，脚本和哈希与数据无关。"""
     zh = lang == "zh"
     title = "预测成绩单" if zh else "Prediction report"
+    multiple = isinstance(result, StudyResult) and len(result.questions) > 1
     if isinstance(result, StudyResult):
         name = escape(result.study.name)
         body = _study(result, zh)
     else:
         name = escape(result.bench.name)
-        body = _question(result, zh, name)
+        body = f'<div class="question" data-name="{name}">{_question(result, zh, name)}</div>'
     web = files("splitfate.web")
     css = web.joinpath("report.css").read_text(encoding="utf-8")
     script = web.joinpath("report.js").read_text(encoding="utf-8")
@@ -391,6 +407,6 @@ def render(result: Result | StudyResult, lang: Language) -> str:
         f'<meta http-equiv="Content-Security-Policy" content="{policy}">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f'<title>{name} · {title}</title><style>{css}</style></head><body id="top">'
-        f"<header><div><b>splitfate</b>　{title}</div>{_controls(zh)}"
+        f"<header><div><b>splitfate</b>　{title}</div>{_controls(zh, multiple)}"
         f"<main>{body}{limits}{settings(result, zh)}</main><script>{script}</script></body></html>\n"
     )

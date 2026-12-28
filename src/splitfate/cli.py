@@ -507,18 +507,27 @@ def _chaos_comparison(result: Result, zh: bool) -> list[str]:
     return rows
 
 
+def _display_folder(folder: Path) -> Path:
+    """优先从当前目录写起，其他位置只缩写主目录，避免在清单里逐层回退。"""
+    path = Path(os.path.abspath(folder))
+    if path.is_relative_to(Path.cwd()):
+        return path.relative_to(Path.cwd())
+    home = Path.home()
+    return Path("~") / path.relative_to(home) if path.is_relative_to(home) else path
+
+
 def _files(result: Result | StudyResult, folder: Path, html: bool, demo: bool, zh: bool) -> None:
     """只列出本次写出的文件，旧网页保留在原处并单独提示。"""
-    folder = Path(os.path.relpath(folder))
+    display = _display_folder(folder)
     page = Page("zh" if zh else "en", shutil.get_terminal_size().columns, sys.stdout.isatty())
 
     def listing(title: str, files: list[str]) -> None:
         """标题和路径分开缩进，长目录在交互终端只列一次。"""
         print()
         print("  " + page.paint(title, "1"))
-        paths = [_printable(folder / name, sys.stdout) for name in files]
+        paths = [_printable(display / name, sys.stdout) for name in files]
         if sys.stdout.isatty() and not all(page.fits(path, indent=2) for path in paths):
-            page.add(_printable(folder, sys.stdout) + os.sep, indent=2)
+            page.add(_printable(display, sys.stdout) + os.sep, indent=2)
             for name in files:
                 page.add(_printable(name, sys.stdout), indent=4)
             print("\n".join(page.lines))

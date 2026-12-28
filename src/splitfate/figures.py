@@ -128,7 +128,14 @@ def _dots(group: GroupResult, low: float, high: float) -> tuple[str, str]:
     return line + dots, labels
 
 
-def outcomes(point: TimeResult, zh: bool, *, slide: bool = True, unit: str | None = None) -> str:
+def outcomes(
+    point: TimeResult,
+    zh: bool,
+    *,
+    slide: bool = True,
+    unit: str | None = None,
+    branch: str | None = None,
+) -> str:
     """按一致程度从高到低排列评估组。大样本等距选取含首尾的 400 组，只缩减图面。"""
     groups = sorted(point.groups, key=lambda g: (-g.agreement, tuple(g.branches.values()), g.group))
     total = len(groups)
@@ -140,10 +147,11 @@ def outcomes(point: TimeResult, zh: bool, *, slide: bool = True, unit: str | Non
     branch_names = max((tuple(g.branches) for g in groups), key=len)
     constant = all(tuple(g.branches) == branch_names for g in groups)
     cols = len(branch_names)
-    branches = (
-        branch_names
-        if constant
-        else tuple(f"分支 {i + 1}" if zh else f"Branch {i + 1}" for i in range(cols))
+    # 名称不统一时，列序仅表示每组内的次序，各组原值保留在浮层里。
+    prefix = "分支" if zh else "Branch"
+    branches = tuple(
+        f"{branch or prefix} {name}" if constant else f"{prefix} {i}"
+        for i, name in enumerate(branch_names, 1)
     )
     heading = (
         ("同一起点的两份结局" if cols == 2 else "同一起点的多份结局")

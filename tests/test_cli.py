@@ -410,6 +410,7 @@ def test_demo(
         monkeypatch.setattr("splitfate.demos.chaos.write_bench", write_bench)
         monkeypatch.setattr("splitfate.demos.chaos.many_copies", control)
     args = ["demo", "world" if world else "chaos"]
+    monkeypatch.chdir(tmp_path.parent)
     assert main([*args, "--out", str(tmp_path), "--html", "--lang", language]) == 0
     control.assert_called_once_with(0)
     output = capsys.readouterr()
@@ -694,6 +695,7 @@ def test_study_commands(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """检查列出全部题，判卷按配置顺序只跑所选题，计分题和条件对照共用一份网页。"""
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("splitfate.analysis.cross_fit", Mock(side_effect=AssertionError))
     assert main(["check", str(study_path)]) == 0
     checks = capsys.readouterr().out
@@ -724,13 +726,37 @@ def test_study_commands(
     assert "groups-pair.csv" not in output.out and "groups-<key>" not in output.out
     limit, pair = json.loads((out / "study.json").read_bytes())["questions"]
     assert limit["key"] == "limit" and len(_csv(out / "groups-limit.csv")) == 89
+    assert "branch" not in limit
     assert pair["key"] == "pair" and pair["conditions"] and pair["result"] is None
 
     page = out / "report.html"
     saved = page.read_bytes()
+    assert b"<span>well 1</span><span>well 2</span>" in saved
     assert main([*args, "--lang", "en"]) == 0
     assert "report.html was not updated" in capsys.readouterr().out
     assert page.read_bytes() == saved
+
+
+def test_report_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """当前目录、主目录及其他位置各用最短的明确路径，旧网页的检查仍用实际目录。"""
+    home = tmp_path / "home"
+    project = home / "project"
+    project.mkdir(parents=True)
+    monkeypatch.setattr(Path, "home", lambda: home)
+    monkeypatch.chdir(project)
+    for folder, label in (
+        (project / "out", "out"),
+        (Path("../results"), "~/results"),
+        (tmp_path / "public", str(tmp_path / "public")),
+    ):
+        folder.mkdir()
+        (folder / "report.html").touch()
+        assert main(["run", str(_HAND / "bench.toml"), "--out", str(folder)]) == 0
+        lines = capsys.readouterr().out
+        assert f"    {label}/result.json" in lines.splitlines()
+        assert "report.html 未更新" in lines and "../" not in lines
 
 
 def test_study_split(tmp_path: Path, study_path: Path) -> None:
@@ -872,6 +898,7 @@ def test_default_demo(
         return path
 
     monkeypatch.setattr("splitfate.demos.clones.write_study", small)
+    monkeypatch.chdir(tmp_path.parent)
     monkeypatch.setattr("splitfate.analysis.CLASSIFIERS", {})
     assert main(["demo", "--out", str(tmp_path), "--lang", lang]) == 0
     output = capsys.readouterr()

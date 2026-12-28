@@ -106,8 +106,10 @@ def test_single_report_in_reading_order() -> None:
     assert "换模型或加数据也未必补得上" in page
     assert page.count('class="chart"') == 1
     sections = [
+        "各方法离上限还有多远",
+        "<h2>起点上限</h2>",
+        "共同条件",
         "同一起点的两份结局",
-        "一把尺子",
         "各份答卷的成绩",
         "增加训练数据有用吗",
         "每种类型",
@@ -118,12 +120,29 @@ def test_single_report_in_reading_order() -> None:
         "计算设置与数据指纹",
     ]
     assert [page.index(s) for s in sections] == sorted(page.index(s) for s in sections)
+    assert '<section data-slide="overview"' not in page
     assert '<details class="settings"><summary>' in page and result.inputs[0].sha256 in page
     assert (
         result.bench.same_start in page
         and result.bench.source in page
         and result.bench.license in page
     )
+
+
+def test_study_overview_and_reading_order() -> None:
+    """多题总览复用阅读页的链接，单题从问题开始。英文阅读也先看得分，再看上限与分支。"""
+    study = study_result()
+    page = render(study, "en")
+    assert page.count('<section data-slide="overview"') == 1
+    assert page.index('<section data-slide="overview"') < page.index('data-slide="question"')
+    assert (
+        page.index("How close does each method get to the ceiling?")
+        < page.index("Shared conditions")
+        < page.index("Two outcomes from the same start")
+    )
+    assert 'id="overview"' in page and "<kbd>O</kbd>" in page
+    one = render(replace(study, questions=study.questions[:1]), "en")
+    assert '<section data-slide="overview"' not in one and 'id="overview"' not in one
 
 
 @pytest.mark.parametrize("lang", ["zh", "en"])
@@ -134,6 +153,11 @@ def test_multiple_times_and_save(tmp_path: Path, lang: Language) -> None:
     assert (tmp_path / "report.html").read_bytes() == page.encode()
     assert f'<html lang="{lang}">' in page and "40.6 → -39.5" in page
     assert page.index('class="chart"') < page.index('<details class="time">')
+    assert (
+        page.index('class="chart"')
+        < page.index('<section data-slide="ceiling"')
+        < page.index('<section data-slide="pairs"')
+    )
     assert page.count('<details class="time">') == 2
     assert page.count("<article>") == 6
     assert "-4.6" in page and "139.5" in page

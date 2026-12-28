@@ -118,6 +118,17 @@ def test_shared_ruler(value: float, top: float) -> None:
             )
 
 
+def test_branch_labels() -> None:
+    """谱系题显示原列名和值，独立试题给数字加上分支说明，列名按纯文本处理。"""
+    point = single_result().timepoints[0]
+    pair = replace(point.groups[0], branches={"1": (1.0, 0.0), "2": (0.0, 1.0)})
+    point = replace(point, groups=(pair,))
+    for zh, label in [(True, "分支"), (False, "Branch")]:
+        assert f"<span>{label} 1</span><span>{label} 2</span>" in outcomes(point, zh)
+        assert "<span>well 1</span><span>well 2</span>" in outcomes(point, zh, branch="well")
+        assert "&lt;x&gt; 1" in outcomes(point, zh, branch="<x>")
+
+
 def test_outcome_sample_and_order() -> None:
     """超过四百组时保留一致程度最高与最低的行，数值题用点和线代替比例。"""
     point = single_result().timepoints[0]

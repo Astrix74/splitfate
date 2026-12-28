@@ -17,7 +17,7 @@
   --xs: .28em; --sm: .55em; --md: 1em; --lg: 1.65em; --xl: 2.5em;
   --body: clamp(16px, 1.08vw, 19px);
   --fine: .88em; --heading: 1.55em; --title: clamp(1.7em, 3.3vw, 2.65em);
-  --serif: Georgia, "Songti SC", "Noto Serif CJK SC", serif;
+  --serif: "Times New Roman", "Songti SC", "Noto Serif CJK SC", serif;
   --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif;
   --margin: clamp(18px, 5vw, 80px);
   --measure: 72ch;
@@ -35,7 +35,8 @@ body {
   font-variant-numeric: tabular-nums lining-nums; overflow-wrap: anywhere;
 }
 h1, h2, h3, strong { line-height: 1.23; text-wrap: balance; margin: 0 }
-h1, h2, header b, .topline b { font-family: var(--serif) }
+h1, h2 { font-family: var(--serif); font-variant-numeric: lining-nums tabular-nums }
+header b, .topline b { font-family: Georgia, var(--serif) }
 h1 { font-size: var(--title); letter-spacing: -.025em; margin-block: var(--xs) }
 h2 { font-size: var(--heading); border-top: var(--edge); margin: var(--lg) 0 var(--sm); padding-top: var(--sm) }
 h3 { font-size: 1.06em; margin: var(--md) 0 var(--xs) }
@@ -47,6 +48,7 @@ small, .note, .caption, .guide, .size { color: var(--muted); font-size: var(--fi
 .lead { font-size: 1.2em; line-height: 1.55 }
 .caption { font-weight: 600; letter-spacing: .04em; margin-top: var(--lg) }
 .caption:empty { display: none }
+.question > section:first-of-type + section h2 { margin-top: var(--sm) }
 a, summary { color: var(--ink) }
 a:hover, summary:hover, summary::marker { color: var(--sea) }
 button, select, kbd { font: inherit; color: inherit; background: inherit }
@@ -67,7 +69,7 @@ header b, .topline b { font-size: var(--heading); letter-spacing: -.045em }
 .ready .tools { display: flex }
 #present { background: var(--ink); color: var(--paper); border-color: var(--ink) }
 .question { scroll-margin-top: var(--md) }
-nav + .question, .question + .question { margin-top: var(--xl); border-top: 3px double var(--ink) }
+[data-slide="overview"] + .question, .question + .question { margin-top: var(--xl); border-top: 3px double var(--ink) }
 .question > a { float: right; font-size: var(--fine); margin-top: var(--lg) }
 nav { margin-block: var(--lg) }
 nav > * {
@@ -145,7 +147,7 @@ table small { display: block; font-weight: 400 }
 .ruler { position: relative; margin-top: var(--sm) }
 .field {
   position: absolute; grid-column: 2 / 3; top: 2em; left: 0; width: 100%; height: calc(100% - 2em);
-  pointer-events: none; overflow: visible;
+  pointer-events: none; overflow: hidden;
 }
 .field .rule { stroke: var(--rule) }
 .field .zero { stroke: var(--muted) }
@@ -156,7 +158,8 @@ table small { display: block; font-weight: 400 }
 .head > span, .head div span { font-size: var(--fine) }
 .head > div { position: relative; line-height: 0 }
 .head div span { white-space: nowrap; position: absolute; transform: translateX(-50%) }
-.track { font-size: var(--fine); margin: var(--sm) 0 var(--xs); color: var(--muted); width: fit-content; background: var(--paper); z-index: 3 }
+/* 标题行用纸色盖住整行刻度和色带；横条之间的上限线仍然连续。 */
+.track { font-size: var(--fine); margin: 0; padding: var(--sm) 0 var(--xs); color: var(--muted); background: var(--paper); z-index: 3 }
 .entry { min-height: var(--row); cursor: crosshair }
 .entry svg { width: 100%; height: calc(var(--row) * .83); overflow: visible }
 .entry b { font-weight: 550; line-height: 1.32 }
@@ -206,11 +209,18 @@ dialog[open] { display: grid; grid-template-columns: minmax(0,1fr); grid-templat
 dialog .topline, footer { font-size: .78em; padding-block: var(--sm) }
 footer { border-top: var(--hair) }
 #context { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0 }
-#stage { display: grid; align-items: center; min-width: 0; outline: none; grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) }
-#stage section { width: 100%; min-width: 0; margin: auto; transform-origin: center }
-#stage h1 { font-size: 2.2em }
-#stage h2 { border: 0; padding: 0; margin-top: 0 }
-#stage .caption { margin-top: 0 }
+#stage { display: grid; align-items: start; min-width: 0; outline: none; margin-top: 2vh; grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) }
+#stage section { width: 100%; min-width: 0; margin: 0; transform-origin: top }
+#stage :is(h1,h2) { border: 0; padding: 0; margin: 0 0 var(--sm); font-size: var(--heading) }
+#stage .caption { display: none }
+#stage .study { font-size: var(--fine); color: var(--muted) }
+#stage nav { margin: var(--sm) 0 0 }
+#stage nav > * { padding-block: var(--xs) }
+#stage nav :is(b,small) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; vertical-align: middle }
+#overview b { margin-left: var(--sm); font-weight: 550 }
+#overview:disabled { border-color: transparent; opacity: 1; color: var(--muted) }
+#overview:disabled kbd { display: none }
+#position:empty + b { margin-left: 0 }
 #stage .lead { font-size: 1.13em }
 #stage .samples { height: clamp(7em, calc(var(--rows)*.4em), 40vh) }
 #stage .plot { height: 39vh }
@@ -244,13 +254,15 @@ footer { border-top: var(--hair) }
   .ruler { grid-template-columns: 100% }
   .field { grid-column: 1 / 2 }
   .entry, .head { grid-template-columns: minmax(0,1fr) 4em 4em; column-gap: var(--sm) }
-  .entry > :not(svg), .track { z-index: 3; background: var(--paper); width: fit-content }
+  /* 第一行只放文字。整行遮挡上限线，第二行才露出与所有答卷对齐的刻度。 */
+  .entry::before { content: ""; position: absolute; inset: 0; grid-area: 1 / 1 / 2 / -1; z-index: 3; background: var(--paper) }
+  .entry > :not(svg) { z-index: 4; width: fit-content }
   .entry > :is(strong,span) { justify-self: end }
   .entry > b { max-width: 100% }
-  .entry { background: transparent }
-  .entry.active > :not(svg) { background: var(--soft) }
-  .entry svg { grid-area: 2 / 1 / 3 / -1; margin-bottom: var(--sm) }
-  .track { margin-top: var(--md) }
+  .entry { background: transparent; grid-template-rows: auto auto }
+  .entry.active::before { background: var(--soft) }
+  .entry svg { grid-area: 2 / 1 / 3 / -1 }
+  .entry b { padding-top: var(--xs); padding-bottom: var(--xs) }
   .head { height: 4em }
   .head div { grid-area: 2 / 1 / 3 / -1 }
   .head div span.edge { transform: translateX(-100%) }
@@ -267,7 +279,10 @@ footer { border-top: var(--hair) }
   .time > summary span:last-child { display: block }
   .plot { margin-right: var(--sm) }
   .chart ul { gap: 0 var(--md) }
-  #stage h1 { font-size: 1.68em }
+  #stage nav { font-size: var(--fine) }
+  #stage nav > a { grid-template-columns: .65fr 1.1fr 1fr }
+  #stage nav > a span { min-width: 0 }
+  #overview { white-space: normal; line-height: 1.35 }
   #stage .metrics strong { font-size: 2em }
   #stage .condition-key { display: flex; flex-wrap: wrap; gap: var(--xs) var(--md); font-size: var(--fine) }
   #stage .matrix:has(+ .condition-key) th span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
@@ -281,7 +296,7 @@ footer { border-top: var(--hair) }
   @keyframes grow { from { transform: scaleX(0) } }
   .playing section { animation: enter .24s ease-out }
   .playing .boundary { transform-origin: top; animation: descend .32s ease-out }
-  .playing .entry { animation: enter .26s ease-out var(--delay) both }
+  .playing .entry > * { animation: enter .26s ease-out var(--delay) both }
   .playing .entry :is(.score,.negative) { transform-box: fill-box; transform-origin: left; animation: grow .38s ease-out var(--delay) both }
   .playing .entry .negative { transform-origin: right }
 }

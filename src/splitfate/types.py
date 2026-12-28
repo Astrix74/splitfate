@@ -416,6 +416,7 @@ class QuestionResult:
     strata: tuple[Stratum, ...] = ()
     variants: tuple[Variant, ...] = ()
     conditions: tuple[ConditionPair, ...] = ()
+    branch: str | None = None  # 给网页的分支值补上原列名，不改变逐组表或汇总格式。
 
 
 @dataclass(frozen=True)
