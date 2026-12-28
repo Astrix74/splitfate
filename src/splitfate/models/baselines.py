@@ -113,6 +113,19 @@ def _clone_sizes(weight: Array) -> Array:
     return np.array(sizes)
 
 
+def _fit_scaler(x: Array, weight: Array) -> StandardScaler:
+    """常数列的方差已知为零。先精确居中再拟合，避免加权求和把方差算成负数。"""
+    constant = (x == x[0]).all(axis=0)
+    if not constant.any():
+        return StandardScaler().fit(x, sample_weight=weight)
+    centered = x.copy()
+    centered[:, constant] = 0
+    scaler = StandardScaler().fit(centered, sample_weight=weight)
+    # 变换仍接收原始特征。常数列按训练常量居中，零方差对应的尺度已是 1。
+    scaler.mean_[constant] = x[0, constant]
+    return scaler
+
+
 def _choose_alpha(x: Array, y: Array, weight: Array) -> float:
     """只在当前训练克隆内再分三折，按所有验证克隆的平均预测损失选正则强度。两个克隆时互相验证。"""
     candidates = (1000.0, 100.0, 10.0, 1.0)
@@ -128,7 +141,7 @@ def _choose_alpha(x: Array, y: Array, weight: Array) -> float:
         held = assignment == fold
         test = np.repeat(held, sizes)
         train = ~test
-        scaler = StandardScaler().fit(x[train], sample_weight=weight[train])
+        scaler = _fit_scaler(x[train], weight[train])
         x_train = scaler.transform(x[train])
         x_test = scaler.transform(x[test])
         # 标签在同一克隆内相同，预测则要先将该克隆各行取平均，再计算损失。
@@ -152,7 +165,7 @@ class _Linear:
     def fit(self, x: Array, y: Array, weight: Array) -> None:
         """标准化和训练都按克隆等权，避免观测较多的克隆主导结果。"""
         self.model = _linear(_choose_alpha(x, y, weight), y.ndim == 1)
-        self.scaler = StandardScaler().fit(x, sample_weight=weight)
+        self.scaler = _fit_scaler(x, weight)
         self.model.fit(self.scaler.transform(x), y, weight)
 
     def predict(self, x: Array) -> Array:
