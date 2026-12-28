@@ -14,7 +14,7 @@ import pytest
 
 from splitfate import Array, load_bench, load_study, run
 from splitfate.cli.main import main
-from splitfate.demos.clones import write_study
+from splitfate.simulation import write_study
 from tests.cli.examples import read_csv, write_tiny_bench
 from tests.data.paths import QUICKSTART
 
@@ -148,7 +148,7 @@ def test_cancel(
 ) -> None:
     """在演示数据准备阶段收到中断，清进度后仅提示本次成绩不完整，保留标准退出码。"""
     monkeypatch.setattr(sys.stderr, "isatty", Mock(return_value=True))
-    monkeypatch.setattr("splitfate.demos.clones.write_study", Mock(side_effect=KeyboardInterrupt))
+    monkeypatch.setattr("splitfate.simulation.write_study", Mock(side_effect=KeyboardInterrupt))
     assert main(["demo", "--lang", lang, "--out", str(tmp_path)]) == 130
     output = capsys.readouterr()
     assert not output.out and "\r\x1b[2K" + message in output.err

@@ -50,10 +50,9 @@ def list_files(
                 print("    " + path)
 
     if demo:
-        config = "study.toml" if isinstance(result, StudyResult) else "bench.toml"
         listing(
             "演示数据和参考答卷" if zh else "Demo data and reference predictions",
-            [config, *(item.name for item in result.inputs)],
+            ["study.toml", *(item.name for item in result.inputs)],
         )
     if isinstance(result, StudyResult):
         files = ["study.json", *(f"groups-{q.key}.csv" for q in result.questions if q.result)]

@@ -5,12 +5,11 @@
 ```mermaid
 flowchart TD
     demo[模拟数据] --> study[谱系研究]
-    demo --> bench[单题 Bench]
     cells[CSV 或 h5ad + study.toml] --> study
     study --> check{数据体检}
     check -->|未放行的停止| stop[说明原因和复查办法]
     check -->|条件题| compare[条件对照]
-    check -->|预测题| bench
+    check -->|预测题| bench[单题 Bench]
     tables[通用表 + bench.toml] --> bench
     bench --> groups[按时刻选组]
     groups --> fit[留出预测]
@@ -26,7 +25,7 @@ flowchart TD
 
 ## 依赖方向
 
-路径相对 `src/splitfate/`。每一层只可依赖更低的层。第 2 层的五个包各自独立，彼此不能导入，只通过第 1 层类型交接。
+路径相对 `src/splitfate/`。每一层只可依赖更低的层。第 2 层的五个模块各自独立，彼此不能导入，只通过第 1 层类型交接。
 
 | 层 | 包或文件 | 负责什么 |
 |---|---|---|
@@ -36,7 +35,7 @@ flowchart TD
 | 2 | `models/` | [交叉拟合和游走](specs/models.md) |
 | 2 | `scoring/` | [公式、区间和对照](specs/scoring.md)，根据判卷规格产生结论 |
 | 2 | `report/` | [中英文终端、网页](specs/report.md)和文件写出 |
-| 2 | `demos/` | [三种演示](specs/demos.md)的数据和参照 |
+| 2 | `simulation.py` | [模拟克隆](specs/demos.md)的数据和参照 |
 | 1 | `types.py`、`errors.py` | 数据对象、模型约定和输入错误 |
 
 ## 从哪里读代码

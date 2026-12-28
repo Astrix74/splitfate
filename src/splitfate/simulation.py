@@ -10,7 +10,7 @@ from typing import Literal
 import numpy as np
 from scipy.special import roots_hermitenorm, softmax  # type: ignore[import-untyped]
 
-from ..types import Array, Language
+from .types import Array, Language
 
 _TYPES = ("A", "B", "C")
 _CENTERS = np.array([(4, 4), (-4, 4), (0, 7)])

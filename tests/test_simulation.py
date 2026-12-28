@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from splitfate.demos import clones
+from splitfate import simulation
 from splitfate.models.walk import fate_probabilities
 from splitfate.types import Array
 
@@ -38,7 +38,7 @@ def _sample_scores(rng: np.random.Generator) -> Array:
 
 def test_quadrature_matches_sampling() -> None:
     """用 64 批独立抽样估计各项标准误，并核对 docs/specs/demos.md 公布的舍入值。"""
-    exact = clones.exact_scores()
+    exact = simulation.exact_scores()
     values = np.array(
         [exact[k] for k in ("A", "B", "C", "ceiling", "seen_only", "within", "between")]
     )
@@ -119,11 +119,11 @@ def _split(counts: Array) -> Array:
 
 def test_scores_from_files(tmp_path: Path) -> None:
     """按多个种子的文件分别估计上限、两份答卷得分和拆分，另核对默认演示的单次误差。"""
-    exact = clones.exact_scores()
+    exact = simulation.exact_scores()
     expected = [exact[key] for key in ("ceiling", "ceiling", "seen_only", "within", "between")]
     estimates = []
     for seed in range(10):
-        clones.write_study(tmp_path, seed)
+        simulation.write_study(tmp_path, seed)
         table, _ = _read(tmp_path)
         names, counts = _records(table)
         full = _forecast(tmp_path, "full_start", names)
@@ -135,7 +135,7 @@ def test_scores_from_files(tmp_path: Path) -> None:
 
 def test_study_and_expression(tmp_path: Path) -> None:
     """核对批次、条码、孔和特征，验证每个克隆的预测只用了应当可见的信息。"""
-    path = clones.write_study(tmp_path, 0)
+    path = simulation.write_study(tmp_path, 0)
     assert path == tmp_path / "study.toml"
     config = tomllib.loads(path.read_text(encoding="utf-8"))
     (question,) = config["questions"]
@@ -176,7 +176,7 @@ def test_study_and_expression(tmp_path: Path) -> None:
 
 def test_walk_score_and_excluded_cells(tmp_path: Path) -> None:
     """只把允许的细胞交给游走，按克隆取均值计分。改写全部带条码的晚期细胞后逐位复查。"""
-    clones.write_study(tmp_path, 0)
+    simulation.write_study(tmp_path, 0)
     table, values = _read(tmp_path)
     names, counts = _records(table)
     early = table["day"] == "2"
@@ -197,7 +197,7 @@ def test_walk_score_and_excluded_cells(tmp_path: Path) -> None:
     np.add.at(forecast, group, probabilities[tagged[early]])
     forecast /= np.bincount(group)[:, None]
     _, score = _score(counts, forecast[None])
-    assert 0 < score <= clones.exact_scores()["seen_only"] + 0.04
+    assert 0 < score <= simulation.exact_scores()["seen_only"] + 0.04
     values[~allowed] = np.random.default_rng(1).normal(0, 1e4, size=values[~allowed].shape)
     table["type"][~allowed] = "C"
     np.testing.assert_array_equal(predict(), probabilities)
@@ -205,9 +205,9 @@ def test_walk_score_and_excluded_cells(tmp_path: Path) -> None:
 
 def test_small_study_and_reproducibility(tmp_path: Path) -> None:
     """小研究按克隆数缩放，换目录仍逐字节相同，换语言只影响题目和类型的写法。"""
-    first = clones.write_study(tmp_path / "first", 0, groups=120)
-    second = clones.write_study(tmp_path / "second", 0, groups=120)
-    english = clones.write_study(tmp_path / "english", 0, "en", groups=120)
+    first = simulation.write_study(tmp_path / "first", 0, groups=120)
+    second = simulation.write_study(tmp_path / "second", 0, groups=120)
+    english = simulation.write_study(tmp_path / "english", 0, "en", groups=120)
     assert english.read_text(encoding="utf-8").isascii()
     assert sum(file.stat().st_size for file in first.parent.iterdir()) <= 200_000
     for file in first.parent.iterdir():
@@ -221,9 +221,9 @@ def test_small_study_and_reproducibility(tmp_path: Path) -> None:
 @pytest.mark.parametrize("fault", ["shift", "collisions"])
 def test_barcode_faults(tmp_path: Path, fault: str) -> None:
     """核对两种故障只改克隆号。撞车真值逐个条码数跨孔细胞对，不按克隆大小加权。"""
-    clones.write_study(tmp_path / "clean", 0)
+    simulation.write_study(tmp_path / "clean", 0)
     clean, original = _read(tmp_path / "clean")
-    clones.write_study(tmp_path / fault, 0, fault=fault)
+    simulation.write_study(tmp_path / fault, 0, fault=fault)
     changed, features = _read(tmp_path / fault)
     np.testing.assert_array_equal(features, original)
     for key in clean.keys() - {"clone"}:
@@ -249,7 +249,7 @@ def test_barcode_faults(tmp_path: Path, fault: str) -> None:
 
 def test_environment(tmp_path: Path) -> None:
     """偏好让打乱后的上限为负。扣掉偏好后应恢复到两孔仍由祖先决定的那部分真值。"""
-    clones.write_study(tmp_path, 0, fault="environment")
+    simulation.write_study(tmp_path, 0, fault="environment")
     table, _ = _read(tmp_path)
     _, counts = _records(table)
     records = counts[(counts.sum(axis=2) > 0).all(axis=1)]
@@ -260,7 +260,7 @@ def test_environment(tmp_path: Path) -> None:
     assert (a @ b - pooled @ pooled) / (1 - pooled @ pooled) < -0.03
     adjusted = ((left * right).sum(axis=1).mean() - a @ b) / (1 - (a @ a + b @ b) / 2)
     # 两孔共同的概率波动各缩为原先的 3/4，协方差缩为 9/16。
-    exact = clones.exact_scores()
+    exact = simulation.exact_scores()
     pi = np.array([exact[k] for k in ("A", "B", "C")])
     marginal = 0.75 * pi + [0.25, 0, 0]
     expected = 0.75**2 * (1 - pi @ pi) * exact["ceiling"] / (1 - marginal @ marginal)

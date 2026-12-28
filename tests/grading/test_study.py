@@ -10,9 +10,9 @@ import numpy as np
 import pytest
 
 from splitfate import Cells, InputError, Question, Study, load_study, run_study
-from splitfate.demos.clones import exact_scores, write_study
 from splitfate.models.baselines import CLASSIFIERS, cross_fit, fold_numbers
 from splitfate.models.walk import fate_probabilities
+from splitfate.simulation import exact_scores, write_study
 from splitfate.types import Check, InputFile
 from tests.data.paths import QUICKSTART
 
@@ -370,18 +370,15 @@ def test_row_order_and_missing_outcomes(monkeypatch: pytest.MonkeyPatch) -> None
     assert point.entries["walk"].source == point.entries["walk_fit"].source == "walk"
 
 
-def test_walk_and_fit_stay_below_expression_limit(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """多个独立样本的游走和校准只能利用表达。按组留出，用均值减小小样本评分的波动。"""
-    monkeypatch.setattr(
-        "splitfate.grading.analysis.CLASSIFIERS", {"logistic": CLASSIFIERS["logistic"]}
-    )
+def test_walk_and_fit_stay_below_expression_limit(tmp_path: Path) -> None:
+    """各方法只能利用表达，用多个独立样本的均分核对表达的信息上限。"""
     scores = []
     for seed in range(3):
         study = load_study(write_study(tmp_path, seed, groups=400))
         report = run_study(replace(study, folds=2, repeats=1), learning_curve=False)
         entries = report.questions[0].result.entries
-        scores.append([entries[k].score.estimate for k in ("walk", "walk_fit", "logistic")])
+        scores.append(
+            [entries[k].score.estimate for k in ("walk", "walk_fit", "logistic", "forest")]
+        )
     means = np.mean(scores, axis=0)
     assert (means > 0).all() and (means <= exact_scores()["seen_only"] + 0.04).all()

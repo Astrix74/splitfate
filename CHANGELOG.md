@@ -16,7 +16,7 @@
 
 ### 演示与样例
 
-- 安装后可运行三种离线演示。模拟克隆与小世界可核对标准答案，混沌系统用更多次重复核对估计值。
+- 安装后可离线运行模拟克隆，核对标准答案。
 - 源码仓库提供[模拟克隆样例](benches/quickstart/README.md)、真实实验汇总和复算脚本，安装包不含实验数据。
 - 收录 [LARRY 三个实验](benches/larry/README.md)的汇总与复算步骤，以及 [CellRank、CoSpar 和最优传输](methods/README.md)的独立脚本。首页总表比较了它们在 LARRY 和 CellTag-multi 两项培养实验主问题上的得分。
 - 加入 [CellTag-multi 小鼠血细胞培养](benches/celltag/README.md)。提供文库对应关系、两种结局筛法、每份至少两个细胞的对照，以及与 LARRY 的比较和复算步骤。

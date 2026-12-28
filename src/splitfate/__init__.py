@@ -5,13 +5,13 @@ from pathlib import Path
 from .data.bench import make_bench
 from .data.cells import cells_from_anndata, load_study
 from .data.config import load_bench
-from .demos.clones import write_study as write_clone_study
 from .errors import InputError
 from .grading.analysis import run
 from .grading.study import run_study
 from .report import output
 from .scoring.rules import RULES
 from .scoring.shares import split_shares
+from .simulation import write_study as write_clone_study
 from .types import (
     Array,
     Bench,

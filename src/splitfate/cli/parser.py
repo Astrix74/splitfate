@@ -31,8 +31,6 @@ class _Parser(argparse.ArgumentParser):
             ("argument {demo,init,export,check,split,run}", "argument command")
         ):
             zh = "命令无效，请使用 demo、init、export、check、split 或 run。"
-        elif message.startswith(("argument {clones,world,chaos}", "argument example")):
-            zh = "演示名称无效，请使用 clones、world 或 chaos。"
         else:
             option = message.partition(":")[0].removeprefix("argument ")
             zh = f"请检查参数 {option} 的值。"
@@ -74,9 +72,7 @@ def _commands(zh: bool) -> tuple[tuple[str, str], ...]:
     return (
         (
             "demo",
-            "运行模拟克隆、小世界或混沌系统示例"
-            if zh
-            else "Run the simulated clones, small world or chaos demo",
+            "运行模拟克隆示例" if zh else "Run the simulated clone demo",
         ),
         (
             "init",
@@ -158,15 +154,7 @@ def _task_options(sub: argparse.ArgumentParser, name: str, zh: bool) -> None:
             metavar="study.toml",
             help="谱系研究配置文件" if zh else "Study configuration file",
         )
-    elif name == "demo":
-        sub.add_argument(
-            "example",
-            choices=("clones", "world", "chaos"),
-            nargs="?",
-            default="clones",
-            help="演示试题，默认模拟克隆" if zh else "Demo to run (default: clones)",
-        )
-    else:
+    elif name != "demo":
         sub.add_argument(
             "config",
             type=Path,

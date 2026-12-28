@@ -17,7 +17,7 @@
 | check | 两种配置之一 | 体检、组数和提醒 |
 | split | 一道题、`--out 文件` | `group,graded,repeat,fold`，多时刻加 `time` |
 | run | 配置，可加 `--question 键`、`--predictions 名=文件`、`--fates 名=文件`、`--no-walk`、`--no-learning-curve` | 成绩单，用 `--out 目录` 指定保存位置 |
-| demo | 不填或选 `clones`、`world`、`chaos` | [模拟数据](demos.md)和成绩单 |
+| demo | 无需指定数据 | [模拟数据](demos.md)和成绩单 |
 
 `run`、`demo` 共用 `--view terminal|web|both`，默认 `terminal`。
 

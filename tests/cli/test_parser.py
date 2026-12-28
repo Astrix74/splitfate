@@ -113,3 +113,10 @@ def test_question_errors(
         assert main([*options, "--out", str(out)]) == 2
         assert ("--question" if options[0] == "split" else "--fates") in capsys.readouterr().err
     assert not out.exists()
+
+
+def test_demo_has_no_selector(capsys: pytest.CaptureFixture[str]) -> None:
+    """演示固定使用模拟克隆，帮助中没有数据集选择项。"""
+    with pytest.raises(SystemExit):
+        main(["demo", "--help"])
+    assert "clones" not in capsys.readouterr().out
