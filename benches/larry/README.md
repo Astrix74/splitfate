@@ -92,7 +92,7 @@ uv run python benches/larry/run.py
 | [整理](prepare.py) | 谱系表和坐标合计约 113 MB | 读完整矩阵的[参考峰值](../../docs/design.md#101-目录)约 4.3 GB，在 M1 Pro 上约 40 秒。另需计算并压缩两套坐标 |
 | [判卷](run.py) | 汇总不足 1 MB | 本次在 M1 Pro 上分步运行，三项研究连同坐标检查约 18 分钟，峰值约 0.9 GB。已有命运表时，另判三种方法约 7 分钟，峰值约 0.8 GB |
 
-下载脚本逐份核对压缩文件的 SHA-256，重试时跳过已通过的文件。若只关心移植和细胞因子，可以省去 `--full`，整理后分别给判卷命令加 `--study transplant` 和 `--study cytokines`。只算培养实验用 `--study culture`。已有整理好的文件时，`--data` 指向包含各项研究目录的文件夹，每个目录内应有 `study.toml` 和 `data/`。
+下载脚本逐份核对压缩文件的 SHA-256，重试时跳过已通过的文件。网络中断时最多尝试六次，保留 `.part` 文件。重新运行同一命令即可续传，服务器不支持续传时会从头下载。若只关心移植和细胞因子，可以省去 `--full`，整理后分别给判卷命令加 `--study transplant` 和 `--study cytokines`。只算培养实验用 `--study culture`。已有整理好的文件时，`--data` 指向包含各项研究目录的文件夹，每个目录内应有 `study.toml` 和 `data/`。
 
 [培养](culture/study.toml)使用无条码细胞选高变基因、标准化并建立主成分坐标，再投影每个细胞。[移植](transplant/study.toml)和[细胞因子](cytokines/study.toml)只用公开的二维坐标做体检。每次判卷前先检查姐妹是否更相似、个别文库有无异常和能否估计条码撞车。体检要求停止时，不覆盖该项已有汇总。
 

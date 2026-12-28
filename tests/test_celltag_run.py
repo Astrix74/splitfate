@@ -1,7 +1,6 @@
 """用已提交的汇总核对 CellTag-multi 的体检、两种筛法、与 LARRY 的对照及双语首页。"""
 
 import json
-import re
 from dataclasses import asdict, replace
 from hashlib import sha256
 from pathlib import Path
@@ -11,6 +10,7 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 
+from benches import method_comparison
 from benches.celltag import run
 from splitfate import Cells, Question, Study, TimeResult, run_study
 
@@ -31,9 +31,9 @@ def shown(value: dict[str, float]) -> str:
 
 @pytest.fixture(scope="module")
 def study() -> Study:
-    """无编号早期细胞共十五个，彼此最近。另放一个只有晚期记录的成对克隆，不能混入分差。"""
+    """两天各十五个无编号细胞，晚期比早期整体偏移 94。另放一个只有晚期记录的成对克隆，不能混入分差。"""
     rows = [("", 2.5, "", "", float(i)) for i in range(15)]
-    rows.extend([("", 5, "Mono", "A", 100.0), ("", 5, "Lym", "B", 102.0)])
+    rows.extend(("", 5, "Mono" if i % 2 else "Lym", "A", float(i + 94)) for i in range(15))
     for i, kinds in enumerate(("MM", "ML", "LM", "LL", "MM", "LL", "ML")):
         clone = f"clone-{i}"
         if i < 6:
@@ -58,23 +58,44 @@ def study() -> Study:
 @pytest.fixture(scope="module")
 def original(study: Study) -> TimeResult:
     """同一份主问题留出预测供各对照共用。"""
-    return run.fate(run_study(study, learning_curve=False))
+    return method_comparison.point(run_study(study, learning_curve=False))
 
 
 def test_day_shift(study: Study) -> None:
     """距离和两天均值都排除带编号细胞，移位则覆盖所有晚期行且不改原坐标。"""
     cells = study.cells
     before = cells.features.copy()
-    shifted, mixing = run.day_shift(study)
-    assert mixing == {
+    shifted, neighbors = run.day_shift(study)
+    assert neighbors == {
         "early_untagged": 15,
-        "late_untagged": 2,
-        "late_fraction": 2 / 17,
+        "late_untagged": 15,
         "neighbors": 15,
-        "late_neighbor_fraction": 1 / 15,
+        "sample_per_day": 15,
+        "before_alignment": {"early_to_late": 1 / 15, "late_to_early": 1 / 15},
+        "after_alignment": {"early_to_late": 8 / 15, "late_to_early": 8 / 15},
     }
     np.testing.assert_array_equal(cells.features, before)
     np.testing.assert_array_equal(shifted, before - 94 * (cells.day == 5)[:, None])
+
+
+def test_neighbor_fractions() -> None:
+    """早期细胞更密时，两个方向不能互换。用逐行排序核对分块查找，并核对完全并列时的比例。"""
+    rng = np.random.default_rng(9)
+    early = rng.normal(size=(160, 3))
+    late = rng.normal(scale=4, size=(160, 3))
+    points = np.vstack((early, late))
+    expected = []
+    for i, row in enumerate(points):
+        distances = np.linalg.norm(points - row, axis=1)
+        distances[i] = np.inf
+        neighbors = np.argsort(distances)[:15]
+        expected.append(np.mean((neighbors < 160) != (i < 160)))
+    actual = run.neighbor_fractions(points)
+    assert actual["early_to_late"] == pytest.approx(np.mean(expected[:160]))
+    assert actual["late_to_early"] == pytest.approx(np.mean(expected[160:]))
+    assert actual["early_to_late"] < actual["late_to_early"]
+    tied = run.neighbor_fractions(np.zeros_like(points))
+    assert list(tied.values()) == pytest.approx([160 / 319] * 2)
 
 
 def test_early_models(study: Study, original: TimeResult, tmp_path: Path) -> None:
@@ -140,7 +161,7 @@ def test_stop_preserves_summary(tmp_path: Path) -> None:
     with (
         patch.object(run, "load_study"),
         patch.object(run, "run_study") as grade,
-        patch.object(run, "show") as show,
+        patch.object(method_comparison, "show") as show,
         pytest.raises(SystemExit) as exc,
     ):
         grade.return_value.questions = ()
@@ -188,22 +209,47 @@ def test_reference() -> None:
         assert stratum["scores"].keys() == point["entries"].keys()
 
 
-@pytest.mark.parametrize("name", ["README.md", "README.en.md"])
-def test_homepage(name: str) -> None:
-    """定位首页的 CellTag 实验段落，核对采样时间、评估数、评估上限和两种早期模型。"""
-    text = (ROOT / name).read_text(encoding="utf-8")
-    (line,) = [s for s in text.splitlines() if "benches/celltag/results/culture.json" in s]
-    data = report()
-    point = data["questions"][0]["result"]
-    assert re.findall(r"\d+(?:\.\d+)?", line) == [
-        *(f"{day:g}" for day in data["study"]["days"]),
-        str(point["counts"]["graded"]),
-        *re.findall(r"\d+\.\d+", shown(point["ceiling"])),
-        *(
-            f"{100 * point['entries'][model]['score']['estimate']:.1f}"
-            for model in ("logistic", "forest")
-        ),
-    ]
+def test_method_sample() -> None:
+    """另判三份命运表时只缩小游走图，评估克隆、起点上限和早期模型保持原样。"""
+    culture = report()
+    data = json.loads((FOLDER / "results/methods.json").read_bytes())
+    assert data["settings"]["seed"] == 0
+    assert data["study"]["cells"] == culture["study"]["cells"] - 47_813 + 9_000
+    assert data["inputs"][:2] == culture["inputs"]
+    (question,) = data["questions"]
+    assert question["key"] == "fate"
+    result = question["result"]
+    main = culture["questions"][0]["result"]
+    assert result["counts"]["graded"] == main["counts"]["graded"]
+    assert result["ceiling"] == main["ceiling"]
+    entries = result["entries"]
+    for method in ("logistic", "forest"):
+        assert entries[method]["score"] == main["entries"][method]["score"]
+    assert entries["walk"]["score"] != main["entries"]["walk"]["score"]
+    guide = (FOLDER / "README.md").read_text(encoding="utf-8")
+    for key, label in zip(
+        ("walk", "cellrank", "cospar", "transport"),
+        ("随机游走", "CellRank", "CoSpar", "最优传输"),
+        strict=True,
+    ):
+        fitted = entries[key + "_fit"]
+        walk = "—" if key == "walk" else shown(fitted["versus_walk"])
+        scores = (entries[key]["score"], fitted["score"], fitted["versus_baseline"])
+        assert "| " + " | ".join([label, *map(shown, scores), walk]) + " |" in guide
+    # 抽样前后的游走得分相差很大，说明和两个首页都要写明。
+    full, sampled = (
+        f"{100 * row['walk']['score']['estimate']:.1f}" for row in (main["entries"], entries)
+    )
+    for path in (FOLDER / "README.md", ROOT / "README.md"):
+        assert f"得 {full} 分，用这" in path.read_text(encoding="utf-8")
+        assert f"得 {sampled} 分" in path.read_text(encoding="utf-8")
+    english = (ROOT / "README.en.md").read_text(encoding="utf-8")
+    assert f"scored {full} with" in english and f"and {sampled} with this sample" in english
+    for method in ("cellrank", "cospar", "transport"):
+        assert entries[method]["source"] == entries[method + "_fit"]["source"] == "fates"
+        assert data["versus_raw_walk"][method]["estimate"] == pytest.approx(
+            entries[method]["score"]["estimate"] - entries["walk"]["score"]["estimate"]
+        )
 
 
 def test_comparisons() -> None:
@@ -265,8 +311,11 @@ def test_sensitivity_results() -> None:
     assert early["input"]["sha256"] != data["inputs"][1]["sha256"]
     assert (shift["early_untagged"], shift["late_untagged"]) == (3106, 42298)
     assert shift["neighbors"] == 15
-    assert shift["late_fraction"] == pytest.approx(42298 / (3106 + 42298))
-    assert round(shift["late_neighbor_fraction"], 3) == 0.015
+    assert shift["sample_per_day"] == 2000
+    # 在同一批样本上独立用树查找，两个方向各有 2,000 × 15 个邻居名额。
+    for field, forward, reverse in (("before_alignment", 231, 274), ("after_alignment", 4, 1350)):
+        assert shift[field]["early_to_late"] == forward / 30_000
+        assert shift[field]["late_to_early"] == reverse / 30_000
     assert round(shift["mono_observed"], 3) == 0.738
     assert round(shift["walk"]["mono_original"], 3) == 0.465
     assert round(shift["walk"]["mono_shifted"], 3) == 0.593
@@ -290,10 +339,15 @@ def test_sensitivity_readme() -> None:
     early = data["sensitivity"]["early_only"]
     shift = data["sensitivity"]["day_shift"]
     lines = (FOLDER / "README.md").read_text(encoding="utf-8").splitlines()
-    mixing = next(line for line in lines if "最近的" in line and "邻居" in line)
-    assert f"{100 * shift['late_fraction']:.0f}%" in mixing
-    assert f"最近的 {shift['neighbors']} 个" in mixing
-    assert f"{100 * shift['late_neighbor_fraction']:.1f}%" in mixing
+    assert any(
+        f"各抽取 {shift['sample_per_day']:,} 个" in line
+        and f"最近的 {shift['neighbors']} 个" in line
+        for line in lines
+    )
+    for key, label in (("early_to_late", "早期到晚期"), ("late_to_early", "晚期到早期")):
+        before = shift["before_alignment"][key]
+        after = shift["after_alignment"][key]
+        assert f"| {label} | {100 * before:.2f}% | {100 * after:.2f}% |" in lines
     mono = next(line for line in lines if "实际比例" in line and "单核细胞" in line)
     assert f"{100 * shift['mono_observed']:.1f}%" in mono
     for key, name in (("logistic", "逻辑回归"), ("forest", "随机森林")):

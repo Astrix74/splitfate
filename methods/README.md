@@ -2,7 +2,16 @@
 
 在仓库根目录选择一份有早期特征的类型题。先运行数据体检，通过后再生成答卷。uv 会按各脚本开头固定的版本建立独立的 Python 3.12 环境，首次运行需要下载依赖。
 
-方法脚本目前只读包含 `cell`、`clone`、`day`、`type` 列的 CSV（可用 gzip 压缩）和 `.npz` 特征，使用 h5ad 或配置了 `columns`、`days`、`missing` 时，请先把数据整理成这种格式并移除这些映射。
+方法脚本只读包含 `cell`、`clone`、`day`、`type` 列的 CSV（可用 gzip 压缩）和 `.npz` 特征。如果使用 h5ad 或配置了 `columns`、`days`、`missing`，先导出标准格式。以题目 `fate` 和最优传输为例。
+
+```sh
+uv run splitfate export data/study.toml --out data/standard
+uv run splitfate check data/standard/study.toml
+uv run methods/transport.py data/standard/study.toml --question fate --out out/transport.csv
+uv run splitfate run data/study.toml --question fate --fates transport=out/transport.csv --out out/results
+```
+
+导出时已经换算了列名、日期和缺失值，原配置和新配置都可用来判卷。导出的文件含逐细胞数据，请留在本机。目标文件夹里已有同名文件时，用 `--out` 换一个文件夹。
 
 例如，先生成 120 个模拟克隆，再用三个脚本预测同一道题。换成自己的数据时，省去第一行并替换研究路径和题目短名。
 
@@ -35,7 +44,13 @@ CSV 第一列是 `cell`，其余列按类型名排序。每个早期细胞一行
 
 ## 大研究怎样抽样
 
-默认使用全部可用细胞。CoSpar 的两两距离矩阵和最优传输的跨日矩阵可能超出内存。可在上述生成命令末尾加 `--max-cells 9000`，三个脚本用相同的数就会抽到相同的细胞。抽样保留全部带条码的早期细胞，其余从无条码细胞中按研究的 `seed`（默认 0）无放回抽取。程序打印抽样前后的数量，报告结果时应一并注明。未抽到的稀有终点也会导致对应列为 0。
+默认使用全部可用细胞。CoSpar 的两两距离矩阵和最优传输的跨日矩阵可能超出内存。可在上述生成命令末尾加 `--max-cells 9000`，三个脚本用相同的数就会抽到相同的细胞。抽样保留全部带条码的早期细胞，其余从无条码细胞中按研究的 `seed`（默认 0）无放回抽取。程序打印抽样前后的数量，报告结果时应一并注明。成绩单的误差范围按克隆重抽，不含抽取细胞带来的波动。未抽到的稀有终点也会导致对应列为 0。
+
+## 两套小鼠培养实验的比较
+
+[LARRY](../benches/larry/README.md#复算已发表的方法) 和 [CellTag-multi](../benches/celltag/README.md#复算已发表的方法) 各自只判主问题 `fate`，依次运行三个脚本，用默认参数、`--max-cells 9000` 和研究种子 0。[共用的判卷步骤](../benches/method_comparison.py)让随机游走用同一批细胞重新预测，带条码的晚期细胞只供体检和评分。
+
+每套实验的 `results/methods.json` 都保留直接使用和校准后的全部答卷。比较直接使用的三种方法与未校准游走时看 `versus_raw_walk`，比较校准后与校准游走的分差时看相应答卷的 `versus_walk`。区间按克隆配对重抽。运行 `uv run python benches/benchmark_table.py` 可从这两份汇总更新中英文首页的总表。
 
 ## 加入一个新方法
 

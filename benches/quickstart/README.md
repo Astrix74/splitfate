@@ -14,7 +14,7 @@ uv run splitfate split benches/quickstart/study.toml --out out/splits.csv
 uv run splitfate run benches/quickstart/study.toml --no-learning-curve --html --out out/clones
 ```
 
-打开 `out/clones/report-fate.html` 查看成绩。加上 `--no-walk` 可以跳过随机游走。已有逐细胞的命运概率时，在最后一条命令中加上 `--fates mine=fates.csv`。表头为 `cell,A,B,C`，每行填写一个早期细胞的编号和三类概率，评估组和训练组中的早期细胞都要覆盖。
+打开 `out/clones/report.html` 查看成绩。加上 `--no-walk` 可以跳过随机游走。已有逐细胞的命运概率时，在最后一条命令中加上 `--fates mine=fates.csv`。表头为 `cell,A,B,C`，每行填写一个早期细胞的编号和三类概率，评估组和训练组中的早期细胞都要覆盖。
 
 ## 从两张通用表开始
 

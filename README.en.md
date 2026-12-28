@@ -44,21 +44,29 @@ uv run splitfate run benches/quickstart/study.toml --lang en --no-learning-curve
 
 The [120 simulated clones](benches/quickstart/README.md) come with the source. You can check the data and score the models without downloading either experiment. Scores appear in the terminal by default. With `--html`, the entire study is also saved to `out/clones-en/report.html` for offline reading. Press `P` to present, use the arrow keys or space to turn pages, press `F` to toggle full screen and `Esc` to return to your reading position. Study questions and labels keep their original language.
 
-## What the three LARRY experiments tell us
+## Which methods predict fate in two mouse blood cell experiments?
 
-**[Split wells](benches/larry/results/culture.json) · How much did the early measurements capture?** For 193 of the 307 clones above, researchers sampled just one cell on day 2. Its sisters kept growing. The 29.6-point gap for logistic regression could reflect limits of the model, too little training data or information the measurements missed.
+Both [LARRY](benches/larry/README.md) and [CellTag-multi](benches/celltag/README.md) used early gene expression in mouse blood cells to predict the mix of mature cell types in two cultures. In both experiments, logistic regression and random forests scored above zero and fell short of the ceiling. All [three published methods](methods/README.md) scored higher than the random walk before calibration. After calibration, all three scored below logistic regression, and the paired intervals for their differences from the calibrated walk all included zero.
 
-**[Transplantation](benches/larry/results/transplant.json) · Did sisters still share a fate in different mice?** On day 9, the 56 clones gave a ceiling of 54.8 points with a 95% interval of [40.3, 67.4]. Too few clones had measurements before transplantation to score models. The clones and selection criteria differed from the culture experiment, so we can’t conclude that the ceiling is lower in living animals.
+<!-- splitfate:mouse-scores -->
 
-**[Cytokines](benches/larry/results/cytokines.json) · What happens when the signals that guide cell growth and development change?** On day 6, agreement beyond chance was 62.1 points between G-CSF and M-CSF and 25.6 between M-CSF and the full cocktail. Fates were more alike in the first comparison, but the two comparisons involved different sets of clones. We can’t attribute the entire difference to the signals.
+| Score [95% interval] | [LARRY](benches/larry/results/methods.json) | [CellTag-multi](benches/celltag/results/methods.json) |
+|:---|---:|---:|
+| Starting-state ceiling | 68.0 [62.7, 72.9] | 48.2 [40.5, 55.4] |
+| Logistic regression | 38.4 [32.4, 44.1] | 29.4 [22.1, 35.7] |
+| Random forest | 35.6 [31.2, 40.1] | 28.2 [22.2, 33.3] |
+| Random walk, direct | 10.7 [7.2, 13.6] | -61.8 [-80.9, -47.3] |
+| Random walk, calibrated | 32.8 [27.6, 37.7] | 22.6 [16.1, 28.2] |
+| CellRank, direct | 22.5 [15.1, 29.5] | 2.6 [-8.0, 11.4] |
+| CellRank, calibrated | 34.6 [29.1, 40.1] | 24.3 [17.8, 30.3] |
+| CoSpar, direct | 20.9 [13.6, 27.5] | -3.4 [-13.1, 4.8] |
+| CoSpar, calibrated | 34.2 [28.8, 39.4] | 21.0 [15.1, 26.3] |
+| Optimal transport, direct | 19.1 [12.2, 25.6] | 8.7 [3.0, 14.5] |
+| Optimal transport, calibrated | 33.4 [28.3, 38.6] | 23.5 [17.1, 29.3] |
 
-**[Published methods](benches/larry/results/methods.json) · How close do they get to the ceiling?** CellRank, CoSpar and optimal transport infer fate from cell states. On the split-well clones above, they scored 19 to 23 points out of the box, clearly ahead of the random walk at 10.7. After calibration on training clones they reached 33 to 35, indistinguishable from the calibrated walk and still below logistic regression. To fit in memory, the three methods and this walk all used the same sample of 9,000 cells. We tested these three methods with default settings only on the LARRY split-well question. That comparison can’t establish a general ranking.
+<!-- /splitfate:mouse-scores -->
 
-The [study guide](benches/larry/README.md) covers maturation, score differences between methods, a correction to the row order in the public transplant files and instructions for reproducing the results.
-
-## Does early expression predict fate in another lab?
-
-We used day 2.5 gene expression from [CellTag-multi](benches/celltag/README.md) to predict the mix of mature blood cell types in two cultures on day 5. Across [382 clones with early measurements and outcomes in both cultures](benches/celltag/results/culture.json), the ceiling was **48.2 points** with an interval of [40.5, 55.4]. Logistic regression scored **29.4** and the random forest **28.2**. Both captured some of the signal. The studies used different sampling times, barcodes and selection criteria, so a lower ceiling alone doesn’t imply weaker models or more random cell fates.
+Compare scores only within a column because each experiment has its own zero point (predicting the overall mix) and ceiling. In each experiment, the four methods that use late cells directly shared a sample of 9,000 cells and used only training clones for calibration. The intervals come from resampling clones and leave out the effect of which cells were sampled, which can be large. On CellTag-multi, the uncalibrated walk scored -20.0 with [all eligible cells](benches/celltag/results/culture.json) and -61.8 with this sample. The human melanoma experiments had no usable early measurements, so we could estimate only the ceiling.
 
 ## Do descendants of the same human melanoma cell reach the same state after treatment?
 
@@ -88,6 +96,8 @@ uv run splitfate run data/study.toml --out out/culture --lang en
 `init` creates and checks `study.toml` next to the data. Before scoring, review why cells share a start (`same_start`), what the branches share (`shared`), day mappings and missing labels. Use `--out other.toml` if the file already exists. Omit `--start-days` and `--features` to estimate only the ceiling. For CSV or gzipped CSV, use the same command with the name of the accompanying `.npz` file for features.
 
 Set `coordinates` at the top of the configuration. Use `"unbarcoded"` for coordinates fitted on unbarcoded cells only, `"early"` for early cells only, `"all"` for all cells, or `"fixed"` for coordinates supplied by a pretrained model, external reference or simulation formula. With `"all"` or no setting, prediction questions warn that scores may be inflated. This does not affect the ceiling.
+
+To run [optimal transport, CellRank or CoSpar](methods/README.md), first run `uv run splitfate export data/study.toml --out data/standard --lang en`, then pass `data/standard/study.toml` to the method script.
 
 **Start with a small table.** Try estimating the ceiling for four clones. Create a folder named `out/example/` and save this **lineage table** there as `cells.csv`, with one row per cell. The first three clones have the same outcome in both wells. The fourth has different outcomes.
 

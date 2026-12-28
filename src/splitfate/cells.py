@@ -332,6 +332,7 @@ def _mapping(
             raise _error(
                 where, "请用表格把采样日写法对应到数字。", "Map day labels to numbers in a table."
             )
+        days = days.copy()
         for label, day in days.items():
             if not label.strip() or type(day) not in (int, float):
                 raise _error(
@@ -627,7 +628,14 @@ def _validate(study: Study, configs: Sequence[Config], sheet: Sheet | None = Non
 
 def load_study(path: str | Path) -> Study:
     """先核对配置，再按需读取谱系表和特征文件，原始文件的指纹只记录一次。"""
-    folder, config, data = read_config(path, "study")
+    study, _ = load_study_with_config(path)
+    return study
+
+
+def load_study_with_config(path: str | Path) -> tuple[Study, dict[str, Any]]:
+    """读取一次研究，留一份原配置给标准格式导出，以便保留实验者填写的选项和题目。"""
+    folder, config, original = read_config(path, "study")
+    data = original.copy()
     _check_placement(data, config)
     config.check_fields(data, _STUDY_FIELDS, ("name", "same_start", "cells", "questions"))
     _settings(data, config)
@@ -649,7 +657,7 @@ def load_study(path: str | Path) -> Study:
                 "请用 [[questions]] 填写每道题。",
                 "Define each question in a [[questions]] table.",
             )
-        questions.append(_question(entry, section, keys))
+        questions.append(_question(entry.copy(), section, keys))
     inputs: list[InputFile] = []
     columns = _references(questions, data.get("library"), data.get("batch"))
     if path.suffix.lower() == ".h5ad":
@@ -676,7 +684,7 @@ def load_study(path: str | Path) -> Study:
         cells = replace(cells, features=_load_features(feature_path, cells, inputs))
     study = Study(cells=cells, questions=tuple(questions), inputs=tuple(inputs), **data)
     _validate(study, configs, sheet)
-    return study
+    return study, original
 
 
 def cells_from_anndata(

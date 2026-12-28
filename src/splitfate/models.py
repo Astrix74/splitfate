@@ -35,7 +35,8 @@ def _group_means(values: Array, sizes: Array) -> Array:
         return np.array(
             [math.fsum(values[i : i + n]) / n for i, n in zip(starts, sizes, strict=True)]
         )
-    return np.add.reduceat(values, starts, axis=0) / sizes[:, None]
+    means: Array = np.add.reduceat(values, starts, axis=0) / sizes[:, None]
+    return means
 
 
 class _Classifier:
@@ -215,7 +216,7 @@ def _predict(model: Model, x: Array, shape: tuple[int, ...], limit: float) -> Ar
             f"Return real numbers instead of {result.dtype}.",
         )
 
-    def check(invalid: Array, zh: str, en: str) -> None:
+    def check(invalid: Array | np.bool_, zh: str, en: str) -> None:
         """每项检查单独执行，发现错误就指出第一条不合格的观测。"""
         if invalid.any():
             row = np.flatnonzero(invalid)[0] + 1

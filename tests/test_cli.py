@@ -481,7 +481,9 @@ def test_ascii_output_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     assert b"Traceback" not in buf.getvalue()
 
 
-@pytest.mark.parametrize("command", [[], ["demo"], ["split"], ["run"], ["check"]])
+@pytest.mark.parametrize(
+    "command", [[], ["demo"], ["init"], ["export"], ["split"], ["run"], ["check"]]
+)
 def test_help_language(command: list[str], capsys: pytest.CaptureFixture[str]) -> None:
     """顶层和每个命令都能用英文求助，即使语言参数放在帮助开关之后。"""
     for options in (["--help", "--lang", "en"], ["--lang=en", "-h"]):

@@ -1,12 +1,10 @@
-"""先体检，再判 CellTag-multi 的两道题和主问题的两项坐标对照。仓库只保留汇总。"""
+"""判 CellTag-multi 的两道题和两项坐标对照，也可单独比较主问题的逐细胞命运表。"""
 
 import argparse
-import json
 import os
 import sys
 from dataclasses import asdict, replace
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from time import perf_counter
 
 if __name__ == "__main__":
@@ -21,39 +19,16 @@ if __name__ == "__main__":
         os.environ[variable] = "1"
 
 import numpy as np
-from scipy.spatial import cKDTree
+from scipy.spatial.distance import cdist
 
 from benches.downloads import fingerprint
-from splitfate import (
-    Array,
-    Study,
-    StudyResult,
-    TimeResult,
-    load_study,
-    make_bench,
-    run_study,
-    save,
-    show,
-)
+from benches.method_comparison import compare, point, progress, summary, write_report
+from splitfate import Array, Study, TimeResult, load_study, make_bench, run_study
 from splitfate import run as grade
 
-# 仅用于两天是否混合的检查。正式游走的邻居数由 splitfate 决定。
+# 只用于比较平移前后的跨日近邻。正式游走的邻居数由 splitfate 决定。
 NEIGHBORS = 15
-
-
-def progress(index: int, total: int, name: str) -> None:
-    """体检通过后，在每道题开始时显示进度。"""
-    print(f"正在计算第 {index}/{total} 题，{name}", flush=True)
-
-
-def fate(result: StudyResult) -> TimeResult:
-    """取主问题的逐克隆留出预测。任一套坐标的体检要求停止时都保留上次汇总。"""
-    if not result.questions:
-        show(result)
-        raise SystemExit(3)
-    answer = next(q.result for q in result.questions if q.key == "fate")
-    assert answer is not None
-    return answer.timepoints[0]
+_FOLDER = Path(__file__).parent
 
 
 def paired(study: Study, first: TimeResult, second: TimeResult, method: str) -> dict[str, float]:
@@ -87,7 +62,7 @@ def paired(study: Study, first: TimeResult, second: TimeResult, method: str) -> 
 def rescore(study: Study, features: Array, *, walk: bool) -> TimeResult:
     """只替换特征，沿用原来的克隆分组、折数和种子。对照不重复计算学习曲线。"""
     changed = replace(study, cells=replace(study.cells, features=features), inputs=())
-    return fate(run_study(changed, questions=["fate"], walk=walk, learning_curve=False))
+    return point(run_study(changed, questions=["fate"], walk=walk, learning_curve=False))
 
 
 def early_models(study: Study, original: TimeResult, path: Path) -> dict[str, object]:
@@ -113,42 +88,69 @@ def early_models(study: Study, original: TimeResult, path: Path) -> dict[str, ob
     }
 
 
-def day_shift(study: Study) -> tuple[Array, dict[str, int | float]]:
-    """在原坐标的无编号细胞中检查两天的混合程度，再把全部晚期细胞平移到早期均值。"""
+def neighbor_fractions(points: Array) -> dict[str, float]:
+    """前半为早期，后半为晚期。两个方向分别数异日近邻，并列者平分最后几个名额。"""
+    half = len(points) // 2
+    fractions = {}
+    for name, first, opposite in (
+        ("early_to_late", 0, slice(half, None)),
+        ("late_to_early", half, slice(None, half)),
+    ):
+        hits = 0.0
+        # 分块计算，避免同时保留完整的距离矩阵及其排序副本。只排除自身，保留同坐标的其他细胞。
+        for start in range(first, first + half, 128):
+            block = points[start : min(start + 128, first + half)]
+            distances = cdist(block, points, metric="sqeuclidean")
+            np.fill_diagonal(distances[:, start:], np.inf)
+            cutoff = np.partition(distances, NEIGHBORS - 1, axis=1)[:, NEIGHBORS - 1, None]
+            closer, tied = distances < cutoff, distances == cutoff
+            remaining = NEIGHBORS - closer.sum(axis=1)
+            hits += float(closer[:, opposite].sum())
+            hits += float((remaining * tied[:, opposite].sum(axis=1) / tied.sum(axis=1)).sum())
+        fractions[name] = hits / (NEIGHBORS * half)
+    return fractions
+
+
+def day_shift(study: Study) -> tuple[Array, dict[str, object]]:
+    """按两天全部无编号细胞的均值平移晚期坐标，在同一份等量样本上比较平移前后的两个方向。"""
     cells = study.cells
     assert cells.features is not None
     untagged = cells.clone == ""
     late = cells.day == 5
     points = cells.features[untagged]
     is_late = late[untagged]
-    early = np.flatnonzero(~is_late)
-    if not len(early) or not is_late.any() or len(points) <= NEIGHBORS:
-        raise ValueError("两天都需要无编号细胞，且总数要大于诊断使用的邻居数。")
-    # 按行号排除自己。若有相同坐标，自己可能不在首位，甚至不在返回的候选中。
-    _, indices = cKDTree(points).query(points[early], k=NEIGHBORS + 1, workers=1)
-    other = indices != early[:, None]
-    neighbors = indices[other & (other.cumsum(axis=1) <= NEIGHBORS)]
+    early, later = np.flatnonzero(~is_late), np.flatnonzero(is_late)
+    size = min(2000, len(early), len(later))
+    if 2 * size <= NEIGHBORS:
+        raise ValueError("两天的无编号细胞等量抽样后，细胞总数要大于诊断使用的邻居数。")
     shifted = cells.features.copy()
     shifted[late] -= points[is_late].mean(axis=0) - points[early].mean(axis=0)
+
+    rng = np.random.default_rng(study.seed)
+    ids = cells.cell[untagged]
+    sample = np.concatenate(
+        [rng.choice(rows[np.argsort(ids[rows])], size, replace=False) for rows in (early, later)]
+    )
     return shifted, {
         "early_untagged": len(early),
-        "late_untagged": int(is_late.sum()),
-        "late_fraction": float(is_late.mean()),
+        "late_untagged": len(later),
         "neighbors": NEIGHBORS,
-        "late_neighbor_fraction": float(is_late[neighbors].mean()),
+        "sample_per_day": size,
+        "before_alignment": neighbor_fractions(points[sample]),
+        "after_alignment": neighbor_fractions(shifted[untagged][sample]),
     }
 
 
 def walk_diagnostic(study: Study, original: TimeResult) -> dict[str, object]:
     """比较平移前后的游走及校准答卷。单核细胞比例先在每个克隆内按分支等权，再按克隆平均。"""
-    features, mixing = day_shift(study)
+    features, neighbors = day_shift(study)
     shifted = rescore(study, features, walk=True)
     mono = original.classes.index("Mono")
     observed = [
         np.mean([branch[mono] for branch in row.branches.values()]) for row in original.groups
     ]
     return {
-        **mixing,
+        **neighbors,
         "mono_observed": float(np.mean(observed)),
         **{
             method: {
@@ -168,10 +170,8 @@ def run(folder: Path, destination: Path) -> None:
     """正式题和两个对照依次运行，全部成功后才写入不含逐克隆明细的汇总。"""
     study = load_study(folder / "culture/study.toml")
     result = run_study(study, progress=progress)
-    original = fate(result)
-    with TemporaryDirectory() as tmp:
-        save(result, tmp)
-        summary = json.loads((Path(tmp) / "study.json").read_bytes())
+    original = point(result)
+    report = summary(result)
     print("正在用仅由早期细胞建立的坐标复算早期模型", flush=True)
     start = perf_counter()
     early = early_models(study, original, folder / "culture/data/features_early.npz")
@@ -179,21 +179,21 @@ def run(folder: Path, destination: Path) -> None:
     start = perf_counter()
     walk = walk_diagnostic(study, original)
     print(f"游走诊断用时 {perf_counter() - start:.1f} 秒", flush=True)
-    summary["sensitivity"] = {"early_only": early, "day_shift": walk}
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(
-        json.dumps(summary, ensure_ascii=False, allow_nan=False, indent=2) + "\n", encoding="utf-8"
-    )
-    print(f"已保存 results/{destination.name}", flush=True)
+    report["sensitivity"] = {"early_only": early, "day_shift": walk}
+    write_report(report, destination)
 
 
 def main() -> None:
     """从工作目录中的谱系表和特征复算仓库内的汇总。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", required=True, type=Path, help="制表时指定的工作目录")
+    parser.add_argument("--fates", type=Path, help="指定逐细胞命运表目录时，只重算 methods.json")
     args = parser.parse_args()
     try:
-        run(args.data, Path(__file__).parent / "results/culture.json")
+        if args.fates is None:
+            run(args.data, _FOLDER / "results/culture.json")
+        else:
+            compare(args.data, args.fates, _FOLDER / "results/methods.json")
     except (OSError, ValueError, KeyError) as exc:
         parser.error(str(exc))
 
