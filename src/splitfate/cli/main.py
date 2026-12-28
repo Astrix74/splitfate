@@ -18,10 +18,12 @@ from ..grading.study import run_study
 from ..report.layout import Page, Progress
 from ..report.output import save, show
 from ..scoring.rules import RULES
-from ..types import Bench, Result, Study, StudyResult, Table
+from ..types import Bench, ModelFactory, Result, Study, StudyResult, Table
 from .check import check_task, checked_exam, named_checks, show_alerts, write_splits
 from .demo import clone_comparison, prepare_demo
+from .folds import export_folds
 from .initialize import initialize
+from .models import load_models
 from .parser import build_parser, output_language
 from .paths import display_folder, list_files, open_report, printable
 
@@ -80,7 +82,7 @@ def _load(args: argparse.Namespace) -> Bench | Study:
 
 
 def _grade(
-    args: argparse.Namespace, zh: bool, status: Progress
+    args: argparse.Namespace, zh: bool, status: Progress, models: dict[str, ModelFactory]
 ) -> tuple[Result | StudyResult, dict[str, Table]]:
     """按命令准备题目和答卷，研究先体检，单题直接判卷，保留原始答卷供演示对照。"""
     demo = args.command == "demo"
@@ -112,6 +114,7 @@ def _grade(
         status.update(1, "正在进行数据体检" if zh else "Checking the study data")
         result = run_study(
             task,
+            models=models,
             predictions=answers,
             fates=None if demo else _submissions("--fates", args.fates),
             walk=not args.no_walk,
@@ -122,7 +125,7 @@ def _grade(
             result = replace(result, checks=named_checks(task, result.checks))
     else:
         status.update(2, "正在判卷" if zh else "Scoring")
-        result = run(task, predictions=answers, learning_curve=curve)
+        result = run(task, models=models, predictions=answers, learning_curve=curve)
     return result, answers
 
 
@@ -136,7 +139,8 @@ def _score(args: argparse.Namespace, zh: bool) -> int:
     comparison = []
 
     try:
-        result, answers = _grade(args, zh, status)
+        with load_models([] if demo else args.model) as models:
+            result, answers = _grade(args, zh, status, models)
         stopped = isinstance(result, StudyResult) and not result.questions
         if compare and not stopped:
             status.update(3, "正在计算对照结果" if zh else "Computing reference scores")
@@ -191,7 +195,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "check":
             return check_task(task, args.lang, zh)
         bench = make_bench(task, task.questions[0]) if isinstance(task, Study) else task
-        write_splits(bench, checked_exam(bench), args.out, zh)
+        exam = checked_exam(bench)
+        if args.folds is not None:
+            export_folds(bench, exam, args.folds, args.out, zh)
+        write_splits(bench, exam, args.out, zh)
         return 0
     except KeyboardInterrupt:
         notice = (

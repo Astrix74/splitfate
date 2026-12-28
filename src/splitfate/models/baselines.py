@@ -1,7 +1,8 @@
 """固定每个克隆的留出折，训练内置方法或提交的模型，汇总未见过该克隆的模型给出的预测。"""
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass
 
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor  # type: ignore[import-untyped]
@@ -9,7 +10,7 @@ from sklearn.linear_model import LogisticRegression, Ridge  # type: ignore[impor
 from sklearn.preprocessing import StandardScaler  # type: ignore[import-untyped]
 
 from ..errors import PredictionError
-from ..types import Array, Exam, Model, ModelFactory
+from ..types import Array, Exam, Model, ModelFactory, clone_means
 
 
 def _assign(order: Array, folds: int, rng: np.random.Generator) -> Array:
@@ -26,18 +27,6 @@ def fold_numbers(clones: Sequence[str], folds: int, repeats: int, seed: int) -> 
     order = np.argsort(clones)
     rng = np.random.default_rng(seed)
     return np.stack([_assign(order, folds, rng) for _ in range(repeats)])
-
-
-def _clone_means(values: Array, sizes: Array) -> Array:
-    """把按克隆连续排列的观测预测合成克隆预测，供内层选参和外层交卷使用。"""
-    starts = np.cumsum(sizes) - sizes
-    if values.ndim == 1:
-        # 数值预测可正可负，精确求和避免相抵时丢掉中间的小数。
-        return np.array(
-            [math.fsum(values[i : i + n]) / n for i, n in zip(starts, sizes, strict=True)]
-        )
-    means: Array = np.add.reduceat(values, starts, axis=0) / sizes[:, None]
-    return means
 
 
 class _Classifier:
@@ -150,7 +139,7 @@ def _choose_alpha(x: Array, y: Array, weight: Array) -> float:
         for i, alpha in enumerate(candidates):
             model = _linear(alpha, numeric)
             model.fit(x_train, y[train], weight[train])
-            f = _clone_means(model.predict(x_test), counts)
+            f = clone_means(model.predict(x_test), counts)
             if numeric:
                 losses[i] += ((f - target) ** 2).sum()
             else:
@@ -254,10 +243,29 @@ def _predict(model: Model, x: Array, shape: tuple[int, ...], limit: float) -> Ar
     return result
 
 
-def cross_fit(
-    exam: Exam, make_model: ModelFactory, fold_numbers: Array, seed: int, fraction: float = 1.0
-) -> Array:
-    """每折先排除留出克隆，再抽取整个克隆训练。每个克隆先平均观测行的预测，再平均各次重复。"""
+@dataclass(frozen=True)
+class Fold:
+    """一次模型调用的行下标和权重，训练和外部导出共用同一个顺序。"""
+
+    repeat: int
+    number: int
+    train: Array
+    test: Array
+    weight: Array
+    held: Array  # 本折参与计分的克隆掩码
+    sizes: Array  # 按留出克隆顺序排列的观测数
+
+
+def training_targets(exam: Exam) -> Array:
+    """按克隆取各分支的等权均值，分折后只交出训练行的标签。"""
+    # 数值用精确求和，交换分支名后送进回归树的标签也要逐位相同。
+    return np.array(
+        [p.mean(axis=0) if exam.classes else math.fsum(p) / len(p) for p in exam.branches]
+    )
+
+
+def iter_folds(exam: Exam, fold_numbers: Array, seed: int, fraction: float = 1.0) -> Iterator[Fold]:
+    """按轮次和折号留出评估克隆，只从其余折抽取整个克隆训练。"""
     if not 0 < fraction <= 1:
         raise ValueError("训练克隆比例必须大于 0 且不超过 1。")
     n = len(exam.clones)
@@ -267,19 +275,11 @@ def cross_fit(
     # lexsort 以最后一个键为主键。克隆编号本身已按名称排序，同一克隆内再按特征从左到右排。
     order = np.lexsort((*exam.features.T[::-1], exam.rows))
     rows = exam.rows[order]
-    x = exam.features[order]
     counts = np.bincount(rows, minlength=n)
     observed = counts > 0
     graded = exam.graded & observed
-    # 数值用精确求和，交换分支名后送进回归树的标签也要逐位相同。
-    means = np.array(
-        [p.mean(axis=0) if exam.classes else math.fsum(p) / len(p) for p in exam.branches]
-    )
-    limit = _prediction_limit(exam, means)
-    result = np.zeros_like(means, dtype=float)
-    result[~graded] = np.nan
     rng = np.random.default_rng(seed)
-    for assignment in fold_numbers:
+    for repeat, assignment in enumerate(fold_numbers):
         for fold in np.unique(assignment[graded]):
             held = graded & (assignment == fold)
             available = np.flatnonzero(observed & (assignment != fold))
@@ -289,10 +289,29 @@ def cross_fit(
                 size = max(1, int(fraction * len(available)))
                 available = rng.permutation(available)[:size]
             train = np.isin(rows, available)
-            clones = rows[train]
-            model = make_model()
-            model.fit(x[train], means[clones], 1 / counts[clones])
-            test = x[held[rows]]
-            predictions = _predict(model, test, (len(test), *means.shape[1:]), limit)
-            result[held] += _clone_means(predictions, counts[held])
+            yield Fold(
+                repeat,
+                int(fold),
+                order[train],
+                order[held[rows]],
+                1 / counts[rows[train]],
+                held,
+                counts[held],
+            )
+
+
+def cross_fit(
+    exam: Exam, make_model: ModelFactory, fold_numbers: Array, seed: int, fraction: float = 1.0
+) -> Array:
+    """每折先排除留出克隆，再抽取整个克隆训练。每个克隆先平均观测行的预测，再平均各次重复。"""
+    means = training_targets(exam)
+    limit = _prediction_limit(exam, means)
+    result = np.zeros_like(means, dtype=float)
+    result[~exam.graded | (np.bincount(exam.rows, minlength=len(means)) == 0)] = np.nan
+    for fold in iter_folds(exam, fold_numbers, seed, fraction):
+        model = make_model()
+        model.fit(exam.features[fold.train], means[exam.rows[fold.train]], fold.weight)
+        test = exam.features[fold.test]
+        predictions = _predict(model, test, (len(test), *means.shape[1:]), limit)
+        result[fold.held] += clone_means(predictions, fold.sizes)
     return np.asarray(result / len(fold_numbers))

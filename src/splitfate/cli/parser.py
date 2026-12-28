@@ -167,12 +167,20 @@ def _task_options(sub: argparse.ArgumentParser, name: str, zh: bool) -> None:
             metavar="KEY",
             help="按短名选题，可重复。交表或导出分组时只能选一道"
             if zh
-            else "Select questions by key (repeatable). Select just one for submissions or splits",
+            else "Select questions by key (repeatable). Select just one for tables or splits",
         )
     if name != "check":
         if name == "export":
             target = "标准研究文件夹，同名文件不覆盖" if zh else "Output directory (no overwriting)"
         elif name == "split":
+            sub.add_argument(
+                "--folds",
+                type=Path,
+                metavar="DIR",
+                help="把各折训练和测试数组写到空目录或新目录"
+                if zh
+                else "Write training and test arrays per fold to an empty or new directory",
+            )
             target = "分组表 CSV 文件" if zh else "Output CSV for the splits"
         else:
             target = "结果文件夹" if zh else "Output directory"
@@ -199,8 +207,22 @@ def _score_options(sub: argparse.ArgumentParser, name: str, zh: bool) -> None:
         help="跳过研究中的随机游走" if zh else "Skip the random walk in a study",
     )
     if name == "run":
+        sub.add_argument(
+            "--model",
+            action="append",
+            default=[],
+            metavar="NAME=FILE.py:OBJECT",
+            help="从可信文件加载无参模型工厂，可多次使用"
+            if zh
+            else "Load a zero-argument model factory from a trusted file (repeatable)",
+        )
         for option, purpose in (
-            ("--predictions", "提交逐克隆预测表" if zh else "Submit predictions by clone"),
+            (
+                "--predictions",
+                "提交逐克隆或逐轮逐细胞预测表"
+                if zh
+                else "Submit predictions by clone or by cell and round",
+            ),
             (
                 "--fates",
                 "提交研究中每个早期细胞的命运概率"

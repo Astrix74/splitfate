@@ -1,10 +1,12 @@
 """定义读表、体检、训练、判卷和展示成绩时共用的数据类型。"""
 
+import math
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
+import numpy as np
 from numpy.typing import NDArray
 
 # 同一个接口会传递概率、克隆下标和掩码，具体形状和元素类型由各字段约定。
@@ -87,6 +89,19 @@ class Exam:
     # 读表时留下两类不匹配的克隆编号供 check 定位，成绩单仍只记录数量。
     unobserved_pair_examples: tuple[str, ...] = ()
     unmatched_observation_examples: tuple[str, ...] = ()
+    cells: tuple[str | int, ...] = ()  # 与观测同序的研究细胞编号或通用表数据行号
+
+
+def clone_means(values: Array, sizes: Array) -> Array:
+    """把按克隆连续排列的观测预测合成克隆预测，供模型选参、交叉拟合和逐细胞交表共用。"""
+    starts = np.cumsum(sizes) - sizes
+    if values.ndim == 1:
+        # 数值预测可正可负，精确求和避免相抵时丢掉中间的小数。
+        return np.array(
+            [math.fsum(values[i : i + n]) / n for i, n in zip(starts, sizes, strict=True)]
+        )
+    means: Array = np.add.reduceat(values, starts, axis=0) / sizes[:, None]
+    return means
 
 
 class Model(Protocol):
