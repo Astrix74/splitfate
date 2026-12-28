@@ -1,4 +1,4 @@
-# 每套环境都检查源码、构建安装包并计时运行离线演示。
+# 锁定环境检查源码、构建和演示，另用最低版本验证运行依赖的下限。
 name: CI
 on: [push, pull_request]
 
@@ -34,3 +34,18 @@ jobs:
           --predictions trial=benches/quickstart/predictions.csv
           --no-learning-curve --out out/quickstart
       - run: time uv run splitfate demo --out out/clones
+
+  minimum:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          python-version: "3.12"
+      # 让 uv 从项目声明解析下限，测试时保留这套版本，避免重新同步锁文件。
+      - run: uv venv
+      - run: uv pip install --resolution lowest-direct --group dev -e .
+      - run: time uv run --no-sync pytest
