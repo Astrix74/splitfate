@@ -1,9 +1,10 @@
-"""先让实验者核对注释和日期，再在数据旁边生成一份能通过体检的研究配置。"""
+"""先列出注释和日期，再在数据旁生成研究配置，供体检和判卷使用。"""
 
 import json
 import math
 import re
 import shlex
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from itertools import islice
@@ -13,7 +14,9 @@ from pathlib import Path
 from .cells import load_study, missing_label
 from .h5ad import open_h5ad
 from .tables import InputError, Location, path_inside, read_sheet
+from .terminal import Page, _columns, _take, pad
 from .types import Study
+from .wording import time_label
 
 # 只认完整的常用列名。比如细胞条码 barcode 不能直接当成克隆条码。
 _ALIASES = {
@@ -38,10 +41,12 @@ class _Inventory:
     chosen: dict[str, str]
     days: set[str] = field(default_factory=set)
     missing: set[str] = field(default_factory=set)
+    rows: list[tuple[str, str, str, str]] = field(default_factory=list)
+    largest: tuple[str, int, int] | None = None  # 克隆编号、这个克隆的细胞数和全部带条码细胞数
 
-    def summarize(self, key: str, values: Iterable[object], zh: bool) -> str:
+    def summarize(self, key: str, values: Iterable[object], *, title: str | None = None) -> None:
         """空白和真正的缺失不算不同取值，编号里的前导零按原样显示。"""
-        distinct: dict[str, None] = {}
+        counts: Counter[str] = Counter()
         missing = 0
         for value in values:
             if value is None or ne(value, value) or not str(value).strip():
@@ -52,15 +57,52 @@ class _Inventory:
                 self.missing.add(label)
                 missing += 1
                 continue
-            distinct[label] = None
+            counts[label] += 1
         if key == self.chosen.get("day"):
-            self.days.update(distinct)
-        sample = ", ".join(_quote(v) for v in islice(distinct, 3))
-        return (
-            f"{key}  {len(distinct)} 种取值，缺失 {missing} 个  {sample}"
+            self.days.update(counts)
+        if key == self.chosen.get("clone") and counts:
+            name, size = counts.most_common(1)[0]
+            self.largest = name, size, counts.total()
+        sample = ", ".join(_quote(v) for v in islice(counts, 3))
+        self.rows.append((title or key, str(len(counts)), str(missing), sample))
+
+    def display(self, zh: bool, emit: Callable[[str], None]) -> None:
+        """按显示宽度为列名和计数留足位置，每行的剩余空间给例子。"""
+        page = Page("zh" if zh else "en", 80, False)
+        headings = (
+            ("列名", "不同取值数", "缺失数", "例子")
             if zh
-            else f"{key}  {len(distinct)} distinct, {missing} missing  {sample}"
-        ).rstrip()
+            else ("Column", "Distinct", "Missing", "Examples")
+        )
+        rows = [headings, *self.rows]
+        names = page.names((row[0] for row in rows), limit=36)
+        width = max(map(_columns, names.values()))
+        distinct, missing = (max(_columns(row[i]) for row in rows) for i in (1, 2))
+        for key, values, blanks, sample in rows:
+            prefix = (
+                f"{pad(names[key], width)}  {pad(values, distinct, right=True)}  "
+                f"{pad(blanks, missing, right=True)}  "
+            )
+            available = 80 - _columns(prefix)
+            sample = page.clean(sample)
+            if _columns(sample) > available:
+                sample = _take(sample, available - 1) + ("~" if page.ascii else "…")
+            emit((prefix + sample).rstrip())
+        if self.largest:
+            name, count, total = self.largest
+            label = _quote(name)
+            unit = "cell" if count == 1 else "cells"
+            emit(
+                f"最大克隆 {label} 有 {count} 个细胞，占带条码细胞的 {count / total:.1%}。"
+                if zh
+                else f"The largest clone, {label}, has {count} {unit} ({count / total:.1%} of barcoded cells)."
+            )
+            if count * 10 > total:
+                emit(
+                    "请确认这个编号不是未测到条码时的写法。"
+                    if zh
+                    else "Confirm that this ID does not mean the barcode was missing."
+                )
 
 
 def _select(names: tuple[str, ...], options: Mapping[str, str | None]) -> _Inventory:
@@ -85,11 +127,11 @@ def _survey(
         with open_h5ad(path) as obs:
             inventory = _select(obs.columns, options)
             emit("obs 列清单" if zh else "Columns in obs")
-            for key in (obs.index, *obs.columns):
-                label = inventory.summarize(key, obs.column(key), zh)
-                emit(
-                    label + (("（细胞编号）" if zh else " (cell IDs)") if key == obs.index else "")
-                )
+            title = "行名（细胞编号）" if zh else "Row names (cell IDs)"
+            inventory.summarize(obs.index, obs.column(obs.index), title=title)
+            for key in obs.columns:
+                inventory.summarize(key, obs.column(key))
+            inventory.display(zh, emit)
             choices = ", ".join(f"{key} ({n} x {d})" for key, (n, d) in obs.embeddings().items())
             emit(
                 f"可用坐标 obsm  {choices or '无'}"
@@ -101,7 +143,8 @@ def _survey(
         inventory = _select(sheet.columns, options)
         emit("CSV 列清单" if zh else "CSV columns")
         for key in sheet.columns:
-            emit(inventory.summarize(key, (row.values[key] for row in sheet.rows), zh))
+            inventory.summarize(key, (row.values[key] for row in sheet.rows))
+        inventory.display(zh, emit)
         emit(
             "可用 --features 指定 .npz 特征文件。"
             if zh
@@ -129,7 +172,9 @@ def _days(labels: set[str], path: Path, column: str) -> str | None:
         mapped[label] = value
     if numeric:
         return None
-    return "days = { " + ", ".join(f"{_quote(k)} = {v}" for k, v in mapped.items()) + " }"
+    return (
+        "days = { " + ", ".join(f"{_quote(k)} = {time_label(v)}" for k, v in mapped.items()) + " }"
+    )
 
 
 def _configuration(
@@ -179,10 +224,10 @@ def _configuration(
         if zh
         else 'shared = "Branches of one clone share the conditions before the split."',
         f"branch = {_quote(names['branch'])}",
-        f"fate_days = {list(fate)}",
+        "fate_days = [" + ", ".join(map(time_label, fate)) + "]",
     ]
     if start:
-        lines.append(f"start_days = {list(start)}")
+        lines.append("start_days = [" + ", ".join(map(time_label, start)) + "]")
     if drop:
         lines.append("drop = [" + ", ".join(map(_quote, drop)) + "]")
     return "\n".join(lines) + "\n"
@@ -201,7 +246,7 @@ def initialize(
     emit: Callable[[str], None],
     check: Callable[[Study], int],
 ) -> int:
-    """列出能确认的设置，缺信息时给补全命令。只在同一份配置通过 check 后保留文件。"""
+    """列出能确认的设置，缺信息时给补全命令。读入成功的配置留给实验者核对数据。"""
     folder = path.parent.resolve()
     source = path_inside(folder, path.name, Location(path.name, path.name), "study")
     data = _survey(source, columns, zh, emit)
@@ -227,10 +272,11 @@ def initialize(
     for flag, values in (
         ("--start-days", start_days),
         ("--fate-days", fate_days),
-        ("--drop", drop),
     ):
         if values:
-            args += [flag, *map(str, values)]
+            args += [flag, *map(time_label, values)]
+    if drop:
+        args += ["--drop", *drop]
     if not fate_days:
         needs.append("--fate-days")
         args += ["--fate-days", "结局日" if zh else "DAY"]
@@ -267,25 +313,29 @@ def initialize(
             f"{target.name} 已存在，请用 --out 换一个文件名。",
             f"{target.name} already exists. Choose another filename with --out.",
         ) from None
-    success = False
     try:
         with stream:
             stream.write(text)
-        status = check(load_study(target))
-        if status:
-            return status
-        success = True
-    finally:
-        if not success:
-            target.unlink(missing_ok=True)
-    emit(
-        f"已写出 {target.name}。核对实验说明后运行下面的命令。"
-        if zh
-        else f"Wrote {target.name}. Review the experimental assumptions, then run the command below."
-    )
-    emit(
-        shlex.join(
-            ["splitfate", "run", str(target), "--out", "out", *([] if zh else ["--lang", "en"])]
+        study = load_study(target)
+    except (InputError, OSError):
+        target.unlink(missing_ok=True)
+        raise
+
+    # 配置能读通后，即使体检停止，也要留给实验者核对原始数据和填写放行理由。
+    status = check(study)
+    language = [] if zh else ["--lang", "en"]
+    if status == 3:
+        emit(
+            f"体检停止，已保留 {target}。请先核对数据，确认无误后可在 accepted 中说明理由，再运行下面的命令复查。"
+            if zh
+            else f"Checks stopped. The configuration is saved in {target}. Review the data. If correct, document the reason in accepted and rerun the check below."
         )
-    )
-    return 0
+        emit(shlex.join(["splitfate", "check", str(target), *language]))
+    elif status == 0:
+        emit(
+            f"已写出 {target.name}。核对实验说明后运行下面的命令。"
+            if zh
+            else f"Wrote {target.name}. Review the experimental assumptions, then run the command below."
+        )
+        emit(shlex.join(["splitfate", "run", str(target), "--out", "out", *language]))
+    return status

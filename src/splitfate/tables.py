@@ -436,7 +436,7 @@ def _memory_table(source: Columns, role: Location, required: tuple[str, ...]) ->
     missing = object()
     rows = []
     for i, cells in enumerate(zip_longest(*arrays, fillvalue=missing), 1):
-        where = Location(f"{role.zh}第 {i} 条数据", f"{role.en}, row {i}")
+        where = Location(f"{role.zh} 第 {i} 条数据", f"{role.en}, row {i}")
         row = dict(zip(columns, cells, strict=True))
         for name, cell in row.items():
             if cell is missing:

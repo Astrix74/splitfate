@@ -16,13 +16,13 @@ uv run splitfate init data/culture.h5ad --clone clone_id --day time --type cell_
 
 程序取 `obs` 的行名作为细胞编号，从 `obsm` 读取指定的稠密二维坐标，不加载表达矩阵。请把注释和坐标保存在同一个文件内。也可以把输入换成 `cells.csv` 或 `cells.csv.gz`，并把 `--features` 换成同目录的 `.npz` 文件名。去掉 `--start-days` 和 `--features` 只估计起点上限。需要筛掉某些结局类型时加 `--drop` 和类型名。
 
-`init` 检查生成的配置，通过后在数据旁保留 `study.toml`。已有文件会保留，用 `--out other.toml` 指定新名字。请按实验核对 `same_start` 和 `shared`，再核对文件顶层的设置。
+`init` 在数据旁写出并检查 `study.toml`。体检停止时仍保留配置，先核对数据，再按提示复查。已有同名文件时用 `--out other.toml` 指定新名字。请按实验核对 `same_start` 和 `shared`，再核对文件顶层的设置。
 
 | 设置 | 怎样核对 |
 |---|---|
 | `columns` | 例如 `columns = {clone = "clone_id", day = "time", type = "cell_type"}`。未指定的字段按同名列读取 |
 | `days` | 例如 `days = {"Day 2" = 2, "Day 4" = 4, "Day 6" = 6}`。填写后要涵盖所有采样日。原列已是数字时可以省略 |
-| `missing` | 例如 `missing = ["NA", "unassigned"]`。这些文字在克隆编号和细胞类型两列中按空白处理 |
+| `missing` | 例如 `missing = ["NA", "unassigned"]`。这些文字在克隆编号和细胞类型两列中按空白处理。`init` 也会识别 `-1`，保留编号 `0`。最大克隆占带条码细胞的比例超过一成时，请确认它的编号是否表示未测到条码 |
 | `coordinates` | `init` 无法判断坐标来源，请自行填写。只用无条码细胞填 `"unbarcoded"`，只用早期细胞填 `"early"`，全部细胞填 `"all"`。坐标由模拟公式、预训练模型或外部参照给出，没有用本研究的细胞拟合时填 `"fixed"` |
 
 带条码的晚期细胞参与建立坐标时，坐标可能带有结局信息。填 `"all"` 或未填时，`check` 和成绩单会提醒预测得分可能偏高。只用坐标做体检、只算上限或比较条件时没有这条提醒。

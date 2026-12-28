@@ -297,7 +297,7 @@ def _check_names(where: Location, columns: tuple[str, ...], requested: Sequence[
 
 def missing_label(label: str) -> bool:
     """识别常见的文字占位符。只在 init 建议写入，正式读表始终以用户的清单为准。"""
-    return label.casefold() in {"nan", "na", "n/a", "<na>", "none", "null", "unassigned"}
+    return label.casefold() in {"nan", "na", "n/a", "<na>", "none", "null", "unassigned", "-1"}
 
 
 def _mapping(

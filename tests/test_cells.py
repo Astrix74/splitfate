@@ -770,7 +770,7 @@ def test_mapping_at_top_level(tmp_path: Path, setting: str) -> None:
     _both(error, setting.split()[0], "[[questions]]")
 
 
-@pytest.mark.parametrize("marker", ["nan", "NaN", "NA", "N/A", "null", "None", "unassigned"])
+@pytest.mark.parametrize("marker", ["nan", "NaN", "NA", "N/A", "null", "None", "unassigned", "-1"])
 def test_undeclared_missing(tmp_path: Path, marker: str) -> None:
     """只对未声明的可疑克隆报错，建议的配置要保留先前已经确认的缺失写法。"""
     csv = _CSV.replace("cell,clone", "cell,tag").replace("c2,,", f"c2,{marker},")
