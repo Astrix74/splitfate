@@ -8,8 +8,8 @@ from typing import Any
 import h5py  # type: ignore[import-untyped]
 import numpy as np
 
-from .tables import InputError
-from .types import Array
+from ..errors import InputError
+from ..types import Array
 
 
 def _text(value: object) -> str:

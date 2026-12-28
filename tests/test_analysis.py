@@ -12,9 +12,9 @@ import pytest
 from sklearn.linear_model import Ridge
 
 from splitfate import Array, Bench, InputError, Interval, load_bench, run, save
-from splitfate.analysis import _conclusion
-from splitfate.models import CLASSIFIERS, fold_numbers
-from splitfate.shares import grade
+from splitfate.models.baselines import CLASSIFIERS, fold_numbers
+from splitfate.scoring.rules import _conclusion
+from splitfate.scoring.shares import grade
 from splitfate.types import Counts, TimeResult
 
 _HAND = Path(__file__).parent / "data" / "hand"
@@ -169,7 +169,7 @@ def test_counts_and_alignment() -> None:
 @pytest.mark.parametrize("n", [49, 50])
 def test_few_groups_threshold(n: int, monkeypatch: pytest.MonkeyPatch) -> None:
     """成对组始终有 89 个，拥有观测的评估组不足 50 个时才提醒误差范围很宽。"""
-    monkeypatch.setattr("splitfate.analysis.CLASSIFIERS", {})
+    monkeypatch.setattr("splitfate.grading.analysis.CLASSIFIERS", {})
     bench = load_bench(_QUICK / "bench.toml")
     with (_QUICK / "predictions.csv").open(encoding="utf-8") as stream:
         paired = [row["group"] for row in csv.DictReader(stream)]
@@ -295,7 +295,7 @@ def test_learning_curve(monkeypatch: pytest.MonkeyPatch) -> None:
         observations={"group": obs, "x": obs},
     )
     # 完整默认训练已在复现测试中覆盖。这里单独记录提交模型每折收到的数据。
-    monkeypatch.setattr("splitfate.analysis.CLASSIFIERS", {})
+    monkeypatch.setattr("splitfate.grading.analysis.CLASSIFIERS", {})
     entry = run(bench, models={"按量": BySize}).entries["按量"]
     assert entry.source == "model"
     assert sizes == [4, 4] + [n for n in range(1, 5) for _ in range(6)]
@@ -311,7 +311,9 @@ def test_learning_curve(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_order_labels_and_holdout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """打乱行序、交换分支、重命名类别都不应改变成绩。单改留出组的结局不应影响自己的预测。"""
     # 让一部分组的两个分支不同，特征仍有明显信号。这里单独对比多次重训的逻辑回归。
-    monkeypatch.setattr("splitfate.analysis.CLASSIFIERS", {"logistic": CLASSIFIERS["logistic"]})
+    monkeypatch.setattr(
+        "splitfate.grading.analysis.CLASSIFIERS", {"logistic": CLASSIFIERS["logistic"]}
+    )
     groups = np.arange(40).repeat(2)
     labels = groups % 2
     labels[1::10] = 1 - labels[1::10]
@@ -630,7 +632,7 @@ def test_numeric_scale_and_shift() -> None:
 
 def test_numeric_model_table_and_curve(monkeypatch: pytest.MonkeyPatch) -> None:
     """直接交 Ridge 和按相同五轮折号独立训练后交表应得到同样成绩。另检查学习曲线也计入分支内变异。"""
-    monkeypatch.setattr("splitfate.analysis.REGRESSORS", {})
+    monkeypatch.setattr("splitfate.grading.analysis.REGRESSORS", {})
     ids = np.arange(30)
     rng = np.random.default_rng(26)
     x = rng.normal(size=(len(ids), 2))
@@ -753,7 +755,7 @@ def test_numeric_row_order_and_branch_names(tmp_path: Path) -> None:
 
 def test_numeric_model_output_before_averaging(monkeypatch: pytest.MonkeyPatch) -> None:
     """同一组的两笔巨大预测互相抵消，不能等平均后再检查模型是否越界。"""
-    monkeypatch.setattr("splitfate.analysis.REGRESSORS", {})
+    monkeypatch.setattr("splitfate.grading.analysis.REGRESSORS", {})
 
     class Cancel:
         """每组中间一行贡献正确答案，前后两行的数值超出可用精度。"""
@@ -780,7 +782,7 @@ def test_numeric_model_output_before_averaging(monkeypatch: pytest.MonkeyPatch) 
 def test_numeric_training_only_outlier(monkeypatch: pytest.MonkeyPatch) -> None:
     """训练专用组的极值不参与估计评估组的变化幅度，仍须在创建模型前查出。"""
     factory = Mock(side_effect=AssertionError("不应开始训练"))
-    monkeypatch.setattr("splitfate.analysis.REGRESSORS", {"ridge": factory})
+    monkeypatch.setattr("splitfate.grading.analysis.REGRESSORS", {"ridge": factory})
     data = {"group": list("aabbc"), "branch": list("ABABA"), "value": [1, 1, 3, 3, 1e16]}
     bench = replace(_two_groups(), outcomes=data, observations={"group": list("abc"), "x": [0] * 3})
     with pytest.raises(InputError, match="value.*减去"):
@@ -846,7 +848,7 @@ def test_tied_majorities_renaming() -> None:
 
 def test_graded_and_all_pairs_class_scopes(monkeypatch: pytest.MonkeyPatch) -> None:
     """一个类型只在第 20 个成对组上达到门槛，这一组没有观测，只能参与全部成对组的上限。"""
-    monkeypatch.setattr("splitfate.analysis.CLASSIFIERS", {})
+    monkeypatch.setattr("splitfate.grading.analysis.CLASSIFIERS", {})
     groups = np.arange(40)
     data = {
         "group": groups.repeat(2),

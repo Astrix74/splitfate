@@ -9,10 +9,11 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from splitfate.analysis import run
-from splitfate.cells import cells_from_anndata, load_study, make_bench, read_fates, start_cells
-from splitfate.checks import inspect
-from splitfate.tables import InputError, load_bench
+from splitfate.data.cells import cells_from_anndata, load_study, make_bench, read_fates, start_cells
+from splitfate.data.tables import load_bench
+from splitfate.errors import InputError
+from splitfate.grading.analysis import run
+from splitfate.grading.checks import inspect
 from splitfate.types import InputFile, Question, Study
 
 _CONFIG = """name = "血细胞"

@@ -9,10 +9,10 @@ from collections.abc import Mapping
 from dataclasses import fields, is_dataclass
 from pathlib import Path
 
+from ..types import Language, QuestionResult, Result, StudyResult, TimeResult
+from .html import render as render_html
 from .overview import render as render_study
-from .report import render as render_html
 from .terminal import render as render_text
-from .types import Language, QuestionResult, Result, StudyResult, TimeResult
 
 
 def show(result: Result | StudyResult, lang: Language = "zh") -> None:

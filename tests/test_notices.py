@@ -10,7 +10,8 @@ from typing import get_args
 
 import pytest
 
-from splitfate import overview, report, terminal, wording
+from splitfate.report import html as report
+from splitfate.report import overview, terminal, wording
 from splitfate.types import Language, WarningCode
 from tests.data.samples import single_result, study_result
 

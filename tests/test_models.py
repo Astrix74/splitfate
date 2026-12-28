@@ -8,7 +8,7 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.preprocessing import StandardScaler
 
-from splitfate.models import CLASSIFIERS, REGRESSORS, cross_fit, fold_numbers
+from splitfate.models.baselines import CLASSIFIERS, REGRESSORS, cross_fit, fold_numbers
 from splitfate.types import Array, Exam
 from tests.data.samples import example_exam
 

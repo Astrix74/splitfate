@@ -10,8 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from splitfate import overview, save, terminal, wording
-from splitfate.report import render
+from splitfate import save
+from splitfate.report import overview, terminal, wording
+from splitfate.report.html import render
 from splitfate.types import Check, InputFile, Interval, Language
 from tests.data.samples import multi_result, single_result, study_result
 

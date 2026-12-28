@@ -8,7 +8,7 @@ from math import fsum, sqrt
 
 import numpy as np
 
-from .types import (
+from ..types import (
     Array,
     ClassShare,
     Exam,

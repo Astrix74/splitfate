@@ -3,8 +3,8 @@
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Literal
 
-# 仅判词和说明忽略零附近的舍入误差，结果文件保留原始数值。
-ZERO_TOLERANCE = 1e-9
+from ..scoring.rules import ZERO_TOLERANCE, sparse_outcomes
+from ..types import time_label
 
 # 判卷时已经按优先级选好结论。这里仅把同一结论写给两种语言的读者。
 _CONCLUSIONS: dict[str, tuple[str, str]] = {
@@ -176,11 +176,6 @@ def errors(
     ]
 
 
-def time_label(value: float) -> str:
-    """保留能区分不同时刻的精度，只去掉整数后多余的小数点和零。"""
-    return str(value).removesuffix(".0")
-
-
 def points(value: float) -> str:
     """网页和终端统一用百分制，保留一位小数，舍入到零时不显示负号。"""
     return f"{value * 100:z.1f}"
@@ -309,11 +304,6 @@ STRATA = (
     "Each subgroup has its own zero point. Compare scores within a subgroup only.",
 )
 UNEXPLAINED = ("其余差距未能归因。", "The rest of the gap remains unexplained.")
-
-
-def sparse_outcomes(groups: int, total: int) -> bool:
-    """总表和逐类表都提醒读者，组数和占比同时偏低时误差范围可能过窄。"""
-    return groups < 50 and 5 * groups < total
 
 
 def class_warning(counts: Iterable[tuple[str, int]], total: int, zh: bool) -> str:

@@ -10,9 +10,9 @@ import pytest
 
 from splitfate import load_study, run_study
 from splitfate.cli import main
-from splitfate.overview import render
-from splitfate.terminal import _columns
-from splitfate.wording import warning
+from splitfate.report.overview import render
+from splitfate.report.terminal import _columns
+from splitfate.report.wording import warning
 
 _SAMPLE = Path(__file__).parent / "data/anndata-0.14.0.h5ad"
 _CSV = """cell,clone_id,time,cell_type,well
@@ -130,7 +130,7 @@ def test_warning_by_question(
     other = question.replace('"fate"', '"ceiling"').split("start_days")[0]
     config.write_text(top + "[[questions]]" + question + "[[questions]]" + other)
     expected = int(source in (None, "all"))
-    monkeypatch.setattr("splitfate.analysis.CLASSIFIERS", {})
+    monkeypatch.setattr("splitfate.grading.analysis.CLASSIFIERS", {})
     report = run_study(load_study(config), walk=False, learning_curve=False)
     scored, ceiling = report.questions
     code = "coordinate_leakage"

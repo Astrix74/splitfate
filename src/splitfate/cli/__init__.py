@@ -1,4 +1,4 @@
-"""提供离线演示、生成配置、导出研究、检查试题、导出分组和判卷命令，按读者选择的语言展示结果。"""
+"""由 main 解析命令，按读者选择的语言分发读表、体检、判卷和展示。"""
 
 import argparse
 import codecs
@@ -11,21 +11,23 @@ from dataclasses import replace
 from pathlib import Path
 from typing import NoReturn
 
-from .analysis import count_groups, input_warnings, run, training_folds
-from .cells import load_study, make_bench
-from .checks import inspect
-from .demos import chaos, clones, world
-from .export import export_study
-from .models import fold_numbers
-from .output import save, show
-from .overview import render_checks
-from .shares import grade
-from .starter import day_numbers, initialize
-from .study import run_study, warn_coordinates
-from .tables import InputError, load_bench, read_config, read_exams
-from .terminal import Page, Progress, diagnostic, pad
-from .types import Bench, Check, Exam, Language, Result, Study, StudyResult, Table
-from .wording import points, time_label, warning
+from ..data.cells import load_study, make_bench
+from ..data.export import export_study
+from ..data.starter import day_numbers
+from ..data.tables import load_bench, read_config, read_exams
+from ..demos import chaos, clones, world
+from ..errors import InputError
+from ..grading.analysis import count_groups, input_warnings, run, training_folds
+from ..grading.checks import inspect
+from ..grading.study import run_study, warn_coordinates
+from ..models.baselines import fold_numbers
+from ..report.output import save, show
+from ..report.overview import render_checks
+from ..report.terminal import Page, Progress, diagnostic, pad
+from ..report.wording import points, warning
+from ..scoring.shares import grade
+from ..types import Bench, Check, Exam, Language, Result, Study, StudyResult, Table, time_label
+from .initialize import initialize
 
 # 演示的试题和独立对照使用同一种子，便于重新生成整套结果。
 _DEMO_SEED = 0

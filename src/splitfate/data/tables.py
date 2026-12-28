@@ -14,32 +14,12 @@ from hashlib import file_digest
 from itertools import zip_longest
 from operator import ne
 from pathlib import Path, PureWindowsPath
-from typing import Any, NamedTuple, SupportsFloat
+from typing import Any, SupportsFloat
 
 import numpy as np
 
-from .types import Array, Bench, Columns, Exam, InputFile, Table
-
-
-class InputError(ValueError):
-    """输入有误时同时保留两种说法。Python 调用者看到两句，命令行自行选用其一。"""
-
-    def __init__(self, zh: str, en: str) -> None:
-        """把两条原文作为异常参数保留，方便调用者按语言取用。"""
-        super().__init__(zh, en)
-        self.zh = zh
-        self.en = en
-
-    def __str__(self) -> str:
-        """调试时两种说法各占一行。"""
-        return f"{self.zh}\n{self.en}"
-
-
-class Location(NamedTuple):
-    """保留实际读到的位置。构造中英文错误时都可以引用同一行、同一张表。"""
-
-    zh: str
-    en: str
+from ..errors import InputError, Location
+from ..types import Array, Bench, Columns, Exam, InputFile, Table
 
 
 def fingerprint(path: Path, rows: int) -> InputFile:

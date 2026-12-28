@@ -10,7 +10,7 @@ import pytest
 
 from splitfate import InputError, load_study
 from splitfate.cli import main
-from splitfate.h5ad import open_h5ad
+from splitfate.data.h5ad import open_h5ad
 from splitfate.types import InputFile
 
 _DATA = Path(__file__).parent / "data"

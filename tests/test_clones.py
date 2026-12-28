@@ -9,8 +9,8 @@ import numpy as np
 import pytest
 
 from splitfate.demos import clones
+from splitfate.models.walk import fate_probabilities
 from splitfate.types import Array
-from splitfate.walk import fate_probabilities
 
 
 def _sample_scores(rng: np.random.Generator) -> Array:

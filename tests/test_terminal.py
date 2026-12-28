@@ -9,8 +9,10 @@ from unicodedata import category, east_asian_width
 
 import pytest
 
-from splitfate import load_bench, report, run, wording
-from splitfate.terminal import Progress, render
+from splitfate import load_bench, run
+from splitfate.report import html as report
+from splitfate.report import wording
+from splitfate.report.terminal import Progress, render
 from splitfate.types import Interval, Language, Result, WarningCode
 from tests.data.samples import multi_result, single_result, study_result
 
@@ -114,7 +116,7 @@ def test_progress_clock_and_width(
     monkeypatch.setenv("COLUMNS", "80")
     monkeypatch.setattr(sys.stderr, "isatty", lambda: True)
     now = 10.0
-    monkeypatch.setattr("splitfate.terminal.monotonic", lambda: now)
+    monkeypatch.setattr("splitfate.report.terminal.monotonic", lambda: now)
     status = Progress(4, False)
     try:
         now += 65.9

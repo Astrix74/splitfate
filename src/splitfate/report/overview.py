@@ -2,10 +2,11 @@
 
 from collections.abc import Mapping, Sequence
 
+from ..scoring.rules import ZERO_TOLERANCE
+from ..types import Check, Language, QuestionResult, StudyResult, time_label
 from . import terminal, wording
 from .terminal import Page
-from .types import Check, Language, QuestionResult, StudyResult
-from .wording import points, span, text, time_label
+from .wording import points, span, text
 
 
 def _checks(
@@ -69,8 +70,7 @@ def _overview(page: Page, study: StudyResult) -> None:
             rows.append([title, "", link, "-", "-"])
             continue
         if any(
-            p.warnings or p.ceiling.estimate < -wording.ZERO_TOLERANCE
-            for p in question.result.timepoints
+            p.warnings or p.ceiling.estimate < -ZERO_TOLERANCE for p in question.result.timepoints
         ):
             title = ("[提醒] " if zh else "[Note] ") + title
         point = question.result.timepoints[0]
@@ -203,7 +203,7 @@ def _details(page: Page, question: QuestionResult) -> None:
     names = terminal.question(page, result, study=True)
     _strata(page, question, names, early=True)
     if names and any(
-        e.missed.estimate > wording.ZERO_TOLERANCE
+        e.missed.estimate > ZERO_TOLERANCE
         for point in result.timepoints
         for e in point.entries.values()
     ):

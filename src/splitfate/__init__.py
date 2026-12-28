@@ -1,12 +1,13 @@
 """公开读入谱系研究、创建试题、提交答卷、读取成绩和单独计算分数的 Python 接口。"""
 
-from .analysis import run
-from .cells import cells_from_anndata, load_study, make_bench
+from .data.cells import cells_from_anndata, load_study, make_bench
+from .data.tables import load_bench
 from .demos.clones import write_study as write_clone_study
-from .output import save, show
-from .shares import split_shares
-from .study import run_study
-from .tables import InputError, load_bench
+from .errors import InputError
+from .grading.analysis import run
+from .grading.study import run_study
+from .report.output import save, show
+from .scoring.shares import split_shares
 from .types import (
     Array,
     Bench,

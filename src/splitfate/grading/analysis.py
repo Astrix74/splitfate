@@ -13,8 +13,11 @@ from weakref import WeakValueDictionary
 
 import numpy as np
 
-from .models import CLASSIFIERS, REGRESSORS, PredictionError, cross_fit, fold_numbers
-from .shares import (
+from ..data.tables import read_exams
+from ..errors import InputError, PredictionError
+from ..models.baselines import CLASSIFIERS, REGRESSORS, cross_fit, fold_numbers
+from ..scoring.rules import _conclusion, sparse_outcomes
+from ..scoring.shares import (
     SHUFFLES,
     agreement,
     branch_order_p,
@@ -24,12 +27,10 @@ from .shares import (
     shuffled,
     split_undecided,
 )
-from .tables import InputError, read_exams
-from .types import (
+from ..types import (
     Array,
     Bench,
     BenchInfo,
-    Conclusion,
     Counts,
     Entry,
     Exam,
@@ -47,7 +48,6 @@ from .types import (
     TimeResult,
     WarningCode,
 )
-from .wording import ZERO_TOLERANCE, sparse_outcomes
 
 # 抽样次数、学习曲线的训练比例与重复次数由判卷规则固定，随成绩一起保存。
 DRAWS = 2000
@@ -125,17 +125,6 @@ def input_warnings(exam: Exam) -> list[WarningCode]:
     if len(exam.classes) > 10 and all(map(_is_number, exam.classes)):
         notices.append("numeric_classes")
     return notices
-
-
-def _conclusion(ceiling: Interval, missed: Interval) -> Conclusion:
-    """先排查得分异常高的情况，避免上限接近零时漏掉可能见过答案的模型。"""
-    if missed.estimate + 3 * missed.se < -ZERO_TOLERANCE:
-        return "above_ceiling"
-    if ceiling.low <= ZERO_TOLERANCE:
-        return "no_evidence"
-    if missed.low > ZERO_TOLERANCE:
-        return "room_to_improve"
-    return "near_ceiling"
 
 
 def fresh_models(factories: Mapping[str, ModelFactory]) -> dict[str, ModelFactory]:

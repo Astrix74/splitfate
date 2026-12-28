@@ -7,9 +7,9 @@ from statistics import NormalDist
 import numpy as np
 import pytest
 
+from splitfate.data.tables import load_bench, read_exams
 from splitfate.demos import chaos
-from splitfate.models import CLASSIFIERS, cross_fit, fold_numbers
-from splitfate.tables import load_bench, read_exams
+from splitfate.models.baselines import CLASSIFIERS, cross_fit, fold_numbers
 from splitfate.types import Array
 
 

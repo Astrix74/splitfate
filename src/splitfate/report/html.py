@@ -5,9 +5,19 @@ from hashlib import sha256
 from html import escape
 from importlib.resources import files
 
+from ..scoring.rules import ZERO_TOLERANCE
+from ..types import (
+    BenchInfo,
+    Language,
+    QuestionResult,
+    Result,
+    Source,
+    StudyResult,
+    TimeResult,
+    time_label,
+)
 from . import wording
 from .figures import line_chart, outcomes, ruler
-from .types import BenchInfo, Language, QuestionResult, Result, Source, StudyResult, TimeResult
 from .web import estimate, time_title
 from .web.metadata import checks, settings
 from .web.sections import analysis, conditions
@@ -156,8 +166,8 @@ def _score_notes(point: TimeResult, zh: bool) -> str:
         label = "起点决定不了" if zh else "Uncertain"
         return f"<p>{label} · {estimate(point.undecided)}</p>"
     text = []
-    if point.ceiling.estimate < -wording.ZERO_TOLERANCE or any(
-        e.score.estimate < -wording.ZERO_TOLERANCE for e in point.entries.values()
+    if point.ceiling.estimate < -ZERO_TOLERANCE or any(
+        e.score.estimate < -ZERO_TOLERANCE for e in point.entries.values()
     ):
         text.append(
             '<p class="note">'
@@ -264,7 +274,7 @@ def _trend(result: Result, zh: bool) -> tuple[str, str]:
         a, b = (max(e.score.estimate for e in p.entries.values()) for p in (first, last))
         label = "最高得分" if zh else "Best score"
         best = f'<p class="top">{label} {points(a)} → {points(b)}</p>'
-    if min(start, end) < -wording.ZERO_TOLERANCE:
+    if min(start, end) < -ZERO_TOLERANCE:
         summary += (
             "算出的上限低于零，说明同一起点的结果比随机配对的差别还大。"
             if zh
@@ -313,7 +323,7 @@ def _study(result: StudyResult, zh: bool) -> str:
     """多题先用带页内链接的总览定位，单题直接进入问题。条件对照不虚构评估组总数或上限。"""
     study = result.study
     multiple = len(result.questions) > 1
-    days = ("、" if zh else ", ").join(map(wording.time_label, study.days))
+    days = ("、" if zh else ", ").join(map(time_label, study.days))
     size = (
         f"{study.cells:,} 个细胞，{study.clones:,} 个克隆，第 {days} 天"
         if zh
@@ -415,7 +425,7 @@ def render(result: Result | StudyResult, lang: Language) -> str:
     else:
         name = escape(result.bench.name)
         body = f'<div class="question" data-name="{name}">{_question(result, zh, name)}</div>'
-    web = files("splitfate.web")
+    web = files("splitfate.report.web")
     css = web.joinpath("report.css").read_text(encoding="utf-8")
     script = web.joinpath("report.js").read_text(encoding="utf-8")
     digest = b64encode(sha256(script.encode()).digest()).decode()

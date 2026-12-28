@@ -447,3 +447,8 @@ class StudyResult:
     accepted: Mapping[str, str]
     questions: tuple[QuestionResult, ...]
     schema_version: Literal[2] = 2
+
+
+def time_label(value: float) -> str:
+    """保留能区分不同时刻的精度，只去掉整数后多余的小数点和零。"""
+    return str(value).removesuffix(".0")

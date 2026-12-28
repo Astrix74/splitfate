@@ -11,9 +11,9 @@ import pytest
 
 from splitfate import Cells, InputError, Question, Study, load_study, run_study
 from splitfate.demos.clones import exact_scores, write_study
-from splitfate.models import CLASSIFIERS, cross_fit, fold_numbers
+from splitfate.models.baselines import CLASSIFIERS, cross_fit, fold_numbers
+from splitfate.models.walk import fate_probabilities
 from splitfate.types import Check, InputFile
-from splitfate.walk import fate_probabilities
 
 _QUICK = Path(__file__).parents[1] / "benches" / "quickstart"
 _FATE = Question("fate", "成熟类型", "后代会变成哪一类？", "同一祖先", (6,), "well")
@@ -35,7 +35,7 @@ def _study(rows: list[tuple[str, str, str, str]], question: Question = _FATE) ->
 
 def test_reused_model_between_questions(monkeypatch: pytest.MonkeyPatch) -> None:
     """第二题少一个克隆，八组的留出折改变。轮用两个旧模型会把第一题的答案带进第二题。"""
-    monkeypatch.setattr("splitfate.analysis.CLASSIFIERS", {})
+    monkeypatch.setattr("splitfate.grading.analysis.CLASSIFIERS", {})
     rows = []
     for i in range(20):
         clone = f"{i:02}"
@@ -84,12 +84,14 @@ def test_walk_excludes_tagged_late_cells_and_held_answers(monkeypatch: pytest.Mo
     late = ~early & tagged
     allowed = np.r_[np.flatnonzero(early), np.flatnonzero(~early & ~tagged)]
     graph = Mock(wraps=fate_probabilities)
-    monkeypatch.setattr("splitfate.study.fate_probabilities", graph)
-    monkeypatch.setattr("splitfate.analysis.CLASSIFIERS", {"logistic": CLASSIFIERS["logistic"]})
+    monkeypatch.setattr("splitfate.grading.study.fate_probabilities", graph)
+    monkeypatch.setattr(
+        "splitfate.grading.analysis.CLASSIFIERS", {"logistic": CLASSIFIERS["logistic"]}
+    )
     calibrated = Mock(wraps=cross_fit)
     trained = Mock(wraps=cross_fit)
-    monkeypatch.setattr("splitfate.study.cross_fit", calibrated)
-    monkeypatch.setattr("splitfate.analysis.cross_fit", trained)
+    monkeypatch.setattr("splitfate.grading.study.cross_fit", calibrated)
+    monkeypatch.setattr("splitfate.grading.analysis.cross_fit", trained)
 
     def forecasts(data: Cells) -> dict[str, dict[str, tuple[float, ...]]]:
         """核对两次拟合的折号和训练组，并按组取出预测。"""
@@ -146,8 +148,8 @@ def test_fate_tables_and_inputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         )
     )
     spy = Mock(wraps=cross_fit)
-    monkeypatch.setattr("splitfate.study.cross_fit", spy)
-    monkeypatch.setattr("splitfate.analysis.CLASSIFIERS", {})
+    monkeypatch.setattr("splitfate.grading.study.cross_fit", spy)
+    monkeypatch.setattr("splitfate.grading.analysis.CLASSIFIERS", {})
     path = _QUICK / "predictions.csv"
     report = run_study(
         study,
@@ -189,7 +191,7 @@ def test_strata_keep_held_predictions(monkeypatch: pytest.MonkeyPatch) -> None:
     rows.extend([("unseen", "A", "1", "a"), ("unseen", "B", "0", "a")])
     study = _study(rows, replace(_FATE, start_days=(2,), strata=("other", "start_cells")))
     model = Mock(side_effect=lambda: Mock(predict=lambda x: np.full((len(x), 2), 0.5)))
-    monkeypatch.setattr("splitfate.analysis.CLASSIFIERS", {})
+    monkeypatch.setattr("splitfate.grading.analysis.CLASSIFIERS", {})
     question = run_study(study, models={"half": model}, learning_curve=False).questions[0]
     assert model.call_count == 2
     assert "walk_unavailable" in question.result.timepoints[0].warnings
@@ -220,7 +222,7 @@ def test_variants_use_all_pairs(monkeypatch: pytest.MonkeyPatch) -> None:
         batch="other",
         accepted={"collisions": "刻意让两批祖先重名"},
     )
-    monkeypatch.setattr("splitfate.analysis.CLASSIFIERS", {})
+    monkeypatch.setattr("splitfate.grading.analysis.CLASSIFIERS", {})
     answer = run_study(study, walk=False).questions[0]
     assert answer.result.timepoints[0].counts.graded == 2
     two, five, split = answer.variants
@@ -291,7 +293,7 @@ def test_selection_stop_and_acceptance(monkeypatch: pytest.MonkeyPatch) -> None:
         """只让第二道题停止，模拟题目各自的条码检查。"""
         return (stop,) if any(q.key == "next" for q in selected.questions) else ()
 
-    monkeypatch.setattr("splitfate.study.inspect", inspect)
+    monkeypatch.setattr("splitfate.grading.study.inspect", inspect)
     progress = Mock()
     blocked = run_study(study, progress=progress)
     assert blocked.checks == (stop,) and not blocked.questions
@@ -358,7 +360,7 @@ def test_row_order_and_missing_outcomes(monkeypatch: pytest.MonkeyPatch) -> None
         {k: v[::-1] for k, v in cells.columns.items()},
         cells.features[::-1],
     )
-    monkeypatch.setattr("splitfate.analysis.CLASSIFIERS", {})
+    monkeypatch.setattr("splitfate.grading.analysis.CLASSIFIERS", {})
     actual = run_study(study, learning_curve=False)
     assert actual == run_study(replace(study, cells=reversed_cells), learning_curve=False)
     question = actual.questions[0]
@@ -372,7 +374,9 @@ def test_walk_and_fit_stay_below_expression_limit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """多个独立样本的游走和校准只能利用表达。按组留出，用均值减小小样本评分的波动。"""
-    monkeypatch.setattr("splitfate.analysis.CLASSIFIERS", {"logistic": CLASSIFIERS["logistic"]})
+    monkeypatch.setattr(
+        "splitfate.grading.analysis.CLASSIFIERS", {"logistic": CLASSIFIERS["logistic"]}
+    )
     scores = []
     for seed in range(3):
         study = load_study(write_study(tmp_path, seed, groups=400))

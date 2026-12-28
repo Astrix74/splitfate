@@ -8,7 +8,8 @@ from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor  # ty
 from sklearn.linear_model import LogisticRegression, Ridge  # type: ignore[import-untyped]
 from sklearn.preprocessing import StandardScaler  # type: ignore[import-untyped]
 
-from .types import Array, Exam, Model, ModelFactory
+from ..errors import PredictionError
+from ..types import Array, Exam, Model, ModelFactory
 
 
 def _assign(order: Array, folds: int, rng: np.random.Generator) -> Array:
@@ -169,16 +170,6 @@ REGRESSORS: Mapping[str, ModelFactory] = {
     "ridge": _Linear,
     "forest": lambda: _Regressor(RandomForestRegressor(**_FOREST)),
 }
-
-
-class PredictionError(ValueError):
-    """保留预测输出的错误和行号，答卷名和当前步骤由判卷流程补上。"""
-
-    def __init__(self, zh: str, en: str) -> None:
-        """行号从本折交给 predict 的第一条观测开始计数。"""
-        self.zh = zh
-        self.en = en
-        super().__init__(zh, en)
 
 
 def _prediction_limit(exam: Exam, means: Array) -> float:

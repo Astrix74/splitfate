@@ -5,8 +5,8 @@ from xml.etree import ElementTree as ET
 
 import pytest
 
-from splitfate import wording
-from splitfate.figures import line_chart, outcomes, ruler
+from splitfate.report import wording
+from splitfate.report.figures import line_chart, outcomes, ruler
 from splitfate.types import Interval
 from tests.data.samples import single_result
 

@@ -8,13 +8,13 @@ from typing import cast
 
 import numpy as np
 
-from .analysis import DRAWS, check_names, fresh_models, run, settings, software, training_folds
-from .cells import make_bench, read_fates, start_cells
-from .checks import inspect
-from .models import CLASSIFIERS, cross_fit
-from .shares import agreement, grade
-from .tables import InputError, read_exams
-from .types import (
+from ..data.cells import make_bench, read_fates, start_cells
+from ..data.tables import read_exams
+from ..errors import InputError
+from ..models.baselines import CLASSIFIERS, cross_fit
+from ..models.walk import fate_probabilities
+from ..scoring.shares import agreement, grade
+from ..types import (
     Array,
     Bench,
     Cells,
@@ -34,7 +34,8 @@ from .types import (
     Variant,
     VariantRule,
 )
-from .walk import fate_probabilities
+from .analysis import DRAWS, check_names, fresh_models, run, settings, software, training_folds
+from .checks import inspect
 
 
 def _walk(cells: Cells, question: Question, classes: tuple[str, ...]) -> Array | None:

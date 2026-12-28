@@ -5,9 +5,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from splitfate.data.tables import load_bench, read_exams
 from splitfate.demos import world
-from splitfate.shares import grade
-from splitfate.tables import load_bench, read_exams
+from splitfate.scoring.shares import grade
 
 
 def test_four_cells() -> None:

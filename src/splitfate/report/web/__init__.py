@@ -1,10 +1,9 @@
-"""为网页各节排版时间、区间和带行列标题的表格，输入文字由各节转义。"""
+"""用 time_title、estimate 和 table 排版网页各节的时间、区间和表格，输入文字由各节转义。"""
 
 from collections.abc import Sequence
 from html import escape
 
-from .. import wording
-from ..types import Interval, TimeResult
+from ...types import Interval, TimeResult, time_label
 from ..wording import points, span
 
 
@@ -16,7 +15,7 @@ def estimate(value: Interval) -> str:
 def time_title(point: TimeResult, zh: bool) -> str:
     """时间点用原表的数值表示，不假设天、秒等时间单位。"""
     assert point.time is not None
-    return ("时刻 " if zh else "Time ") + wording.time_label(point.time)
+    return ("时刻 " if zh else "Time ") + time_label(point.time)
 
 
 def table(headers: tuple[str, ...], rows: Sequence[tuple[str, ...]]) -> str:

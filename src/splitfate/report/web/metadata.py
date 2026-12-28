@@ -2,8 +2,8 @@
 
 from html import escape
 
+from ...types import Result, StudyResult, time_label
 from .. import wording
-from ..types import Result, StudyResult
 from ..wording import points, span
 from . import table, time_title
 
@@ -32,7 +32,7 @@ def checks(study: StudyResult, zh: bool) -> str:
     for check in checks:
         label = wording.text(wording.CHECK_NAMES[check.code], zh)
         if check.day is not None:
-            day = wording.time_label(check.day)
+            day = time_label(check.day)
             label += f" · 第 {day} 天" if zh else f" · Day {day}"
         if check.question:
             label += " · " + escape(names.get(check.question, check.question))

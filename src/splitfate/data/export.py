@@ -10,9 +10,9 @@ from typing import Any, BinaryIO
 
 import numpy as np
 
+from ..errors import InputError
+from ..types import Cells
 from .cells import load_study_with_config
-from .tables import InputError
-from .types import Cells
 
 
 def _configuration(config: dict[str, Any]) -> str:

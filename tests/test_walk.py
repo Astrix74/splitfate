@@ -7,9 +7,9 @@ import pytest
 from scipy.spatial.distance import cdist
 
 from splitfate import split_shares
-from splitfate.models import CLASSIFIERS, cross_fit, fold_numbers
+from splitfate.models.baselines import CLASSIFIERS, cross_fit, fold_numbers
+from splitfate.models.walk import fate_probabilities
 from splitfate.types import Array, Exam
-from splitfate.walk import fate_probabilities
 from tests.data.samples import example_exam
 
 
@@ -38,7 +38,7 @@ def test_rename_tied_terminals() -> None:
 
 def test_tied_edges_against_random_draws(monkeypatch: pytest.MonkeyPatch) -> None:
     """每边两个重合细胞，先选同伴再从对面抽一个。对两端独立抽签后的无向边取平均，再解方程。"""
-    monkeypatch.setattr("splitfate.walk._NEIGHBORS", 2)
+    monkeypatch.setattr("splitfate.models.walk._NEIGHBORS", 2)
     points = np.array([[0.0], [0.0], [1.0], [1.0]])
     start, late = np.array([0, 2]), np.array([1, 3])
     actual = fate_probabilities(points, start, late, np.array([0, 1]), ("A", "B"))

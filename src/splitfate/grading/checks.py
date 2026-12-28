@@ -5,7 +5,7 @@ from itertools import combinations
 
 import numpy as np
 
-from .types import Array, Cells, Check, CheckStatus, Question, Study
+from ..types import Array, Cells, Check, CheckStatus, Question, Study
 
 # 每个文库最多取这么多对姐妹，随机参照也抽同样的固定对数。
 _PAIRS = 2000

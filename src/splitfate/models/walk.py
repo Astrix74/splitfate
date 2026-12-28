@@ -4,7 +4,7 @@ import numpy as np
 from scipy.sparse import csr_array, eye_array  # type: ignore[import-untyped]
 from sklearn.neighbors import NearestNeighbors  # type: ignore[import-untyped]
 
-from .types import Array
+from ..types import Array
 
 _NEIGHBORS = 30
 # 每步以这个概率按全图终点比例直接选定结局，让走不到终点的连通分量也有解。

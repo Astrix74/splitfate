@@ -8,7 +8,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from splitfate.tables import InputError, load_bench, read_exams
+from splitfate.data.tables import load_bench, read_exams
+from splitfate.errors import InputError
 from splitfate.types import Bench, Exam, InputFile, Table
 from tests.data.samples import example_exam
 

@@ -12,8 +12,9 @@ from threading import Event, Lock, Thread
 from time import monotonic
 from unicodedata import category, east_asian_width
 
+from ..scoring.rules import ZERO_TOLERANCE
+from ..types import Conclusion, Interval, Language, Result, StudyResult, TimeResult, time_label
 from . import wording
-from .types import Conclusion, Interval, Language, Result, StudyResult, TimeResult
 from .wording import span
 
 # 先清除成串的颜色、光标和窗口标题指令，余下的单个控制字符再按 Unicode 类别过滤。
@@ -274,7 +275,7 @@ class Page:
 
 def _time(point: TimeResult) -> str:
     """时间沿用输入中的单位和精度，只去掉整数后多余的小数点。"""
-    return "" if point.time is None else wording.time_label(point.time)
+    return "" if point.time is None else time_label(point.time)
 
 
 def _header(page: Page, result: Result, study: bool) -> None:
@@ -536,7 +537,7 @@ def _breakdown(page: Page, times: tuple[TimeResult, ...]) -> None:
                 ),
                 indent=2,
             )
-        if any(split.between.estimate < -wording.ZERO_TOLERANCE for _, split in parts):
+        if any(split.between.estimate < -ZERO_TOLERANCE for _, split in parts):
             page.add(wording.text(wording.NEGATIVE_BETWEEN, zh), indent=2)
 
 
@@ -782,7 +783,7 @@ def question(page: Page, result: Result, *, study: bool) -> dict[str, str]:
             elif external == list(names.values())[-len(external) :]:
                 listed = f"最后 {len(external)} 份" if page.zh else f"last {len(external)} entries"
         page.add(label + listed)
-    tol = wording.ZERO_TOLERANCE
+    tol = ZERO_TOLERANCE
     if any(
         not -tol <= p.ceiling.estimate <= 1 + tol
         or any(not -tol <= e.score.estimate <= p.ceiling.estimate + tol for e in p.entries.values())
@@ -804,8 +805,7 @@ def question(page: Page, result: Result, *, study: bool) -> dict[str, str]:
     _breakdown(page, times)
     _classes(page, times, names)
     if study and any(
-        e.missed.estimate > wording.ZERO_TOLERANCE or e.learning_curve
-        for e in first.entries.values()
+        e.missed.estimate > ZERO_TOLERANCE or e.learning_curve for e in first.entries.values()
     ):
         page.add()
         page.add("差距从哪里来" if page.zh else "What explains the gap?", bold=True)

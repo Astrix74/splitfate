@@ -15,7 +15,7 @@ from tests.data.samples import large_study_result, multi_result, single_result, 
 def test_show(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     """把成绩打印到管道时沿用可用列宽且关闭颜色，不能打印数据类的内部表示。"""
     render = Mock(return_value="试抽成绩")
-    monkeypatch.setattr("splitfate.output.render_text", render)
+    monkeypatch.setattr("splitfate.report.output.render_text", render)
     monkeypatch.setenv("COLUMNS", "76")
     result = single_result()
     show(result)
@@ -27,7 +27,7 @@ def test_show(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str
 def test_save(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, multiple: bool) -> None:
     """隔离网页渲染，核对三份文件的内容、顺序、语言选择和重复写入的一致性。"""
     render = Mock(return_value="<html>成绩单</html>")
-    monkeypatch.setattr("splitfate.output.render_html", render)
+    monkeypatch.setattr("splitfate.report.output.render_html", render)
     result = multi_result() if multiple else single_result()
     folder = tmp_path / "reports" / "result"
     save(result, folder)

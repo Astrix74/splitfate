@@ -13,11 +13,11 @@ from zipfile import BadZipFile
 
 import numpy as np
 
+from ..errors import InputError, Location
+from ..types import Array, Bench, Cells, CheckCode, Coordinates, InputFile, Question, Study, Table
 from .h5ad import open_h5ad
 from .tables import (
     Config,
-    InputError,
-    Location,
     Row,
     Sheet,
     check_setting,
@@ -27,7 +27,6 @@ from .tables import (
     read_config,
     read_sheet,
 )
-from .types import Array, Bench, Cells, CheckCode, Coordinates, InputFile, Question, Study, Table
 
 _CORE = ("cell", "clone", "day", "type")
 _LISTS = ("start_days", "fate_days", "keep", "drop", "strata")

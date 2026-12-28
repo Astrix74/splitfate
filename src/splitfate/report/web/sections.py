@@ -2,9 +2,10 @@
 
 from html import escape
 
+from ...scoring.rules import ZERO_TOLERANCE
+from ...types import QuestionResult, Result, TimeResult
 from .. import wording
 from ..figures import line_chart
-from ..types import QuestionResult, Result, TimeResult
 from ..wording import points
 from . import estimate, table
 
@@ -38,7 +39,7 @@ def _breakdown(point: TimeResult, zh: bool) -> str:
             if zh
             else "Between branches<small>Average outcomes differ across branches.</small>"
         )
-    if parts.between.estimate < -wording.ZERO_TOLERANCE:
+    if parts.between.estimate < -ZERO_TOLERANCE:
         label = "分支间差异" if zh else "Between branches"
         between = f"{label}<small>{wording.text(wording.NEGATIVE_BETWEEN, zh)}</small>"
     rows = [(within, estimate(parts.within)), (between, estimate(parts.between))]
@@ -317,7 +318,7 @@ def analysis(
     body = _learning(point, result, zh, slides)
     if question:
         early = _strata(question, zh, early=True)
-        if any(e.missed.estimate > wording.ZERO_TOLERANCE for e in point.entries.values()):
+        if any(e.missed.estimate > ZERO_TOLERANCE for e in point.entries.values()):
             if not early:
                 early = "<h2>差距从哪里来？</h2>" if zh else "<h2>What explains the gap?</h2>"
             early += f"<p>{wording.text(wording.UNEXPLAINED, zh)}</p>"

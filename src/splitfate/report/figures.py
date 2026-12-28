@@ -4,9 +4,9 @@ from bisect import bisect_left
 from html import escape
 from math import floor, log10
 
+from ..types import GroupResult, Interval, TimeResult, time_label
 from . import wording
-from .types import GroupResult, Interval, TimeResult
-from .wording import points, span, time_label
+from .wording import points, span
 
 
 def _range(value: Interval) -> str:

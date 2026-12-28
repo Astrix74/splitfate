@@ -26,7 +26,7 @@ _QUICK = Path(__file__).parents[1] / "benches" / "quickstart"
 def render(monkeypatch: pytest.MonkeyPatch) -> Mock:
     """单独核对传给终端的成绩和显示参数，排版由终端模块的测试检查。"""
     display = Mock(return_value="Scores")
-    monkeypatch.setattr("splitfate.output.render_text", display)
+    monkeypatch.setattr("splitfate.report.output.render_text", display)
     return display
 
 
@@ -698,7 +698,7 @@ def test_study_commands(
 ) -> None:
     """检查列出全部题，判卷按配置顺序只跑所选题，计分题和条件对照共用一份网页。"""
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("splitfate.analysis.cross_fit", Mock(side_effect=AssertionError))
+    monkeypatch.setattr("splitfate.grading.analysis.cross_fit", Mock(side_effect=AssertionError))
     assert main(["check", str(study_path)]) == 0
     checks = capsys.readouterr().out
     assert "数据体检" in checks and "训练的组 115" in checks and checks.count("评估组 89") == 2
@@ -807,8 +807,10 @@ def test_study_submissions(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """同时交逐组预测和两份逐细胞概率，关闭游走后仍要逐折校准两份概率。"""
-    monkeypatch.setattr("splitfate.analysis.CLASSIFIERS", {})
-    monkeypatch.setattr("splitfate.study.fate_probabilities", Mock(side_effect=AssertionError))
+    monkeypatch.setattr("splitfate.grading.analysis.CLASSIFIERS", {})
+    monkeypatch.setattr(
+        "splitfate.grading.study.fate_probabilities", Mock(side_effect=AssertionError)
+    )
     cells = load_study(study_path).cells
     ids = cells.cell[(cells.day == 2) & (cells.clone != "")]
     fates = tmp_path / "fates.csv"
@@ -901,7 +903,7 @@ def test_default_demo(
 
     monkeypatch.setattr("splitfate.demos.clones.write_study", small)
     monkeypatch.chdir(tmp_path.parent)
-    monkeypatch.setattr("splitfate.analysis.CLASSIFIERS", {})
+    monkeypatch.setattr("splitfate.grading.analysis.CLASSIFIERS", {})
     assert main(["demo", "--out", str(tmp_path), "--lang", lang]) == 0
     output = capsys.readouterr()
     assert not output.err and all(os.path.relpath(p) in output.out for p in tmp_path.iterdir())

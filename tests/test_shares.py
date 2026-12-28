@@ -6,7 +6,7 @@ from itertools import combinations, permutations, product
 import numpy as np
 import pytest
 
-from splitfate.shares import (
+from splitfate.scoring.shares import (
     agreement,
     branch_order_p,
     by_class,

@@ -8,7 +8,7 @@ from unicodedata import category, east_asian_width
 
 import pytest
 
-from splitfate.overview import render, render_checks
+from splitfate.report.overview import render, render_checks
 from splitfate.types import Check, ConditionPair, Language, Variant
 from tests.data.samples import large_study_result, study_result
 

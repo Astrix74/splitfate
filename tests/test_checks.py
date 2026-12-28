@@ -5,8 +5,8 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from splitfate.checks import inspect
-from splitfate.shares import split_shares
+from splitfate.grading.checks import inspect
+from splitfate.scoring.shares import split_shares
 from splitfate.types import Cells, Question, Study
 
 _FATE = Question("fate", "命运", "会变成什么？", "一起培养", (6,), "well")
