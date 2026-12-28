@@ -37,7 +37,7 @@ Changelog = "https://github.com/Astrix74/splitfate/blob/main/CHANGELOG.md"
 Issues = "https://github.com/Astrix74/splitfate/issues"
 
 [project.scripts]
-splitfate = "splitfate.cli:main"
+splitfate = "splitfate.cli.main:main"
 
 [dependency-groups]
 dev = [

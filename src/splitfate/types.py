@@ -12,7 +12,7 @@ type Array = NDArray[Any]
 type Coordinates = Literal["unbarcoded", "early", "all", "fixed"]
 type Language = Literal["zh", "en"]
 type Source = Literal["builtin", "model", "predictions", "walk", "fates"]
-# 顺序与设计稿第 6.7 节一致。判卷只选一次结论，终端和网页按语言取对应的文字。
+# 顺序与 docs/specs/grading.md 一致。判卷只选一次结论，终端和网页按语言取对应的文字。
 type Conclusion = Literal["above_ceiling", "no_evidence", "room_to_improve", "near_ceiling"]
 type WarningCode = Literal[
     "few_groups",
@@ -310,7 +310,7 @@ class Cells:
 
 @dataclass(frozen=True)
 class Question:
-    """一道题怎样从谱系表里取数，字段含义见设计稿第 3.1 节。"""
+    """一道题怎样从谱系表里取数，字段含义见 docs/specs/study.md。"""
 
     key: str
     name: str
@@ -361,7 +361,7 @@ class Check:
 
 @dataclass(frozen=True)
 class ClassShare:
-    """一种类型的上限和各份答卷的得分，见设计稿第 2.8 节。"""
+    """一种类型的上限和各份答卷的得分，见 docs/specs/scoring.md。"""
 
     name: str
     groups: int  # 出现过这一类的组数
@@ -447,3 +447,16 @@ class StudyResult:
     accepted: Mapping[str, str]
     questions: tuple[QuestionResult, ...]
     schema_version: Literal[2] = 2
+
+
+def time_label(value: float) -> str:
+    """保留能区分不同时刻的精度，只去掉整数后多余的小数点和零。"""
+    return str(value).removesuffix(".0")
+
+
+@dataclass(frozen=True)
+class ScoreRules:
+    """判卷与成绩单共用同一组判零和稀少类别规则，展示时不再另定阈值。"""
+
+    zero_tolerance: float
+    sparse_outcomes: Callable[[int, int], bool]

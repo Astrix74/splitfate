@@ -38,7 +38,7 @@ jobs:
           uv venv "$RUNNER_TEMP/smoke"
           uv pip install --python "$RUNNER_TEMP/smoke/bin/python" dist/*.whl
           cd "$RUNNER_TEMP"
-          smoke/bin/splitfate demo --html --out demo
+          smoke/bin/splitfate demo --view both --out demo
           test -s demo/report.html
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

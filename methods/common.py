@@ -51,28 +51,8 @@ def _path(folder: Path, name: str) -> Path:
     return path
 
 
-def _question(config: dict[str, Any], key: str, path: Path) -> dict[str, Any]:
-    """只接受能提交命运表的类型题，尤其不能把结局日误作观测日。"""
-    questions = config.get("questions")
-    if not isinstance(questions, list) or not all(
-        isinstance(q, dict) and "key" in q for q in questions
-    ):
-        raise ValueError("请为每道 [[questions]] 填写 key。")
-    keys = [q["key"] for q in questions]
-    if keys.count(key) != 1:
-        raise ValueError(f"请指定唯一的题目短名，可用题目为 {keys}。")
-    q = questions[keys.index(key)]
-    # 映射会改变哪些细胞有条码，不能跳过它们后继续筛选。
-    cells = config.get("cells")
-    if {"columns", "days", "missing"} & config.keys() or (
-        isinstance(cells, str) and not cells.lower().endswith((".csv", ".csv.gz"))
-    ):
-        target = path.parent / "standard"
-        command = shlex.join(["uv", "run", "splitfate", "export", str(path), "--out", str(target)])
-        raise ValueError(
-            "方法脚本只读含 cell、clone、day、type 的 CSV 和 .npz 特征。"
-            f"请先运行下方命令，再用 {target / 'study.toml'} 运行方法。\n{command}"
-        )
+def _check_fields(config: dict[str, Any], q: dict[str, Any]) -> None:
+    """分别核对研究和所选题目的必填、可选字段，防止外部方法忽略拼错的筛选条件。"""
     for section, required, optional in (
         (
             config,
@@ -100,6 +80,31 @@ def _question(config: dict[str, Any], key: str, path: Path) -> dict[str, Any]:
             raise ValueError(f"请补上配置字段 {sorted(missing)}。")
         if unknown := section.keys() - required - optional:
             raise ValueError(f"请核对不认识的配置字段 {sorted(unknown)}。")
+
+
+def _question(config: dict[str, Any], key: str, path: Path) -> dict[str, Any]:
+    """只接受能提交命运表的类型题，尤其不能把结局日误作观测日。"""
+    questions = config.get("questions")
+    if not isinstance(questions, list) or not all(
+        isinstance(q, dict) and "key" in q for q in questions
+    ):
+        raise ValueError("请为每道 [[questions]] 填写 key。")
+    keys = [q["key"] for q in questions]
+    if keys.count(key) != 1:
+        raise ValueError(f"请指定唯一的题目短名，可用题目为 {keys}。")
+    q = questions[keys.index(key)]
+    # 映射会改变哪些细胞有条码，不能跳过它们后继续筛选。
+    cells = config.get("cells")
+    if {"columns", "days", "missing"} & config.keys() or (
+        isinstance(cells, str) and not cells.lower().endswith((".csv", ".csv.gz"))
+    ):
+        target = path.parent / "standard"
+        command = shlex.join(["uv", "run", "splitfate", "export", str(path), "--out", str(target)])
+        raise ValueError(
+            "方法脚本只读含 cell、clone、day、type 的 CSV 和 .npz 特征。"
+            f"请先运行下方命令，再用 {target / 'study.toml'} 运行方法。\n{command}"
+        )
+    _check_fields(config, q)
     if q.get("outcome", "type") != "type" or "repeat" in q or "unit" in q:
         raise ValueError("命运表只用于预测细胞类型，请选择不比较条件的类型题。")
     if "features" not in config or not q.get("start_days") or not q.get("fate_days"):

@@ -102,6 +102,27 @@ def _walk(starts: Array, instructions: Array, rng: np.random.Generator) -> dict[
     return outcomes
 
 
+def _configuration(seed: int, lang: Language) -> str:
+    """为模拟数据写明共同条件、随机种子和交叉拟合次数。"""
+    description = (
+        '''name = "小世界里的滑冰机器人"
+question = "只知道机器人从第几行出发、用哪套指令，能猜出它会停在冰面的哪个区吗？"
+same_start = "冰面有 8 行 8 列，分成四个区。走完一遍，把机器人放回原来的格子再走一遍。"
+shared = "两次都从同一个格子出发，按同一套指令走。只有每一步会不会打滑、往哪边滑是随机的，两次互不影响。"'''
+        if lang == "zh"
+        else '''name = "Skating robot"
+question = "Given the starting row and the instructions, which quadrant will the robot reach?"
+same_start = "The ice is an 8 by 8 grid with four quadrants. The robot returns to the same square for a second run."
+shared = "Both runs start on the same square with the same instructions. Each step can slip at random, independently in each run."'''
+    )
+    return f"""{description}
+observations = "observations.csv"
+outcomes = "outcomes.csv"
+seed = {seed}
+repeats = 1
+"""
+
+
 def write_bench(folder: str | Path, seed: int, lang: Language = "zh") -> Path:
     """抽取考题并模拟两次行走，写出普通试题和两份预测表，返回配置文件路径。"""
     plans, exam, slips = _streams(seed)
@@ -147,24 +168,5 @@ def write_bench(folder: str | Path, seed: int, lang: Language = "zh") -> Path:
                 visible.writerow([group, step, *half[plan, rows[g]]])
 
     config = path / "bench.toml"
-    description = (
-        '''name = "小世界里的滑冰机器人"
-question = "只知道机器人从第几行出发、用哪套指令，能猜出它会停在冰面的哪个区吗？"
-same_start = "冰面有 8 行 8 列，分成四个区。走完一遍，把机器人放回原来的格子再走一遍。"
-shared = "两次都从同一个格子出发，按同一套指令走。只有每一步会不会打滑、往哪边滑是随机的，两次互不影响。"'''
-        if lang == "zh"
-        else '''name = "Skating robot"
-question = "Given the starting row and the instructions, which quadrant will the robot reach?"
-same_start = "The ice is an 8 by 8 grid with four quadrants. The robot returns to the same square for a second run."
-shared = "Both runs start on the same square with the same instructions. Each step can slip at random, independently in each run."'''
-    )
-    config.write_text(
-        f"""{description}
-observations = "observations.csv"
-outcomes = "outcomes.csv"
-seed = {seed}
-repeats = 1
-""",
-        encoding="utf-8",
-    )
+    config.write_text(_configuration(seed, lang), encoding="utf-8")
     return config
