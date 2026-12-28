@@ -90,8 +90,8 @@ def _settings(data: Mapping[str, Any], config: Config) -> None:
         if code not in get_args(CheckCode.__value__):
             raise _error(
                 where,
-                f"未知体检项目 {code}，请使用 similarity、libraries、collisions 或 mixing。",
-                f"Unknown check {code}. Use similarity, libraries, collisions or mixing.",
+                f"未知体检项目 {code}，请使用 similarity、libraries 或 collisions。",
+                f"Unknown check {code}. Use similarity, libraries or collisions.",
             )
         check_setting(code, reason, Location(f"{where.zh}，{code}", f"{where.en}, {code}"))
     if not isinstance(data["questions"], (list, tuple)) or not data["questions"]:

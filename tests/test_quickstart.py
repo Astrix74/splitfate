@@ -68,11 +68,6 @@ def test_same_scores_and_forecasts() -> None:
         learning_curve=False,
     )
     assert (summary.study.cells, summary.study.clones, summary.study.days) == (2422, 120, (2, 6))
-    mixing = summary.checks[-1]
-    assert (mixing.code, mixing.question, mixing.status) == ("mixing", "fate", "warn")
-    assert mixing.values == {"early": 240, "late": 954, "sample": 240, "late_fraction": 57 / 3600}
-    # 只交逐组预测表并关闭游走，体检原判保留，得分旁没有早晚相邻的提醒。
-    assert "poor_mixing" not in summary.questions[0].result.timepoints[0].warnings
     result = summary.questions[0].result
     direct = run(replace(bench, folds=2, repeats=1), predictions=predictions, learning_curve=False)
     assert result is not None and list(result.entries) == ["logistic", "forest", "只看表达"]

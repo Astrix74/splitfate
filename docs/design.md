@@ -368,19 +368,6 @@ o      = 不管批次，在 e、f 两边都出现的名字数
 
 参考值：培养实验主口径约 2.9%，只看第 6 天约 4.4%，移植实验为 0。
 
-### 4.4 早晚细胞是否相邻 `mixing`
-
-随机游走、最优传输、CellRank 和 CoSpar 都假设：细胞会慢慢变成与自己相像的细胞，所以早期细胞附近应当能找到晚期细胞。两个采样日在特征坐标里完全分开时，这个假设落空，它们给出的概率主要反映两团细胞怎样被勉强连起来。CellTag-multi 就是这样，随机游走在那里得到负分（见第 9.7 节）。
-
-对每道有特征和 `start_days` 的类型题检查一次，只用没有条码的细胞：
-
-1. 早期和晚期各取同样多的细胞，取两边较少的数量，每边最多 2,000 个。两边各按细胞编号排序，每道题从研究的 `seed` 重新开始，依次抽早期和晚期，不放回。
-2. 对每个早期细胞，在这批细胞里找欧氏距离最近的 15 个，不含自己，数出其中晚期细胞的比例，再对早期细胞取平均。与第 15 名等距的细胞平分剩余名额，相当于对所有打破平局的办法取平均，避免细胞编号透露日期。
-
-两天均匀混合时约为 50%。低于 5%，也就是均匀混合时的十分之一，就提醒。这个门槛表示数量级上的差别，不按任何方法的得分调整。任何一边不足 100 个时写“未检查”。
-
-这一项只提醒，不停止。两天分开可能是真实的发育变化，也可能是测序批次差异，这项检查分不清两者。有随机游走或逐细胞命运表参加时，提醒同时放在这道题的得分旁边，说明只学早期细胞的方法和起点上限不受影响。
-
 ---
 
 ## 5. 两张通用表
@@ -1165,7 +1152,7 @@ class Study:
 @dataclass(frozen=True)
 class Check:
     """一项体检的结果。"""
-    code: CheckCode                           # similarity、libraries、collisions、mixing
+    code: CheckCode                           # similarity、libraries、collisions
     status: CheckStatus                       # pass、warn、stop、skip
     question: str | None = None               # 只与某一道题有关时写它的 key
     day: float | None = None
@@ -1239,8 +1226,6 @@ class StudyResult:
 `StudyInfo` 含名称、`same_start`、来源、许可证、细胞数、克隆数和全部天数，不含路径。
 
 `TimeResult` 增加五个字段，两种输入都会填写：`by_class`（评估组上的 `ClassShare`）、`all_pairs_by_class`（全部成对组，只有上限）、`rare_classes`（组数不足的类型名）、`adjusted`（`Interval | None`）和 `shuffled`（`Shuffled | None`）。`Entry` 增加 `versus_walk`，`source` 增加 `walk` 和 `fates` 两种取值。`WarningCode` 增加 `split_unstable` 和 `walk_unavailable`，后者由 `study` 加入。预测题的坐标来自全部细胞或来源未声明时，`check` 和逐题成绩使用同一个 `coordinate_leakage` 提醒。`Settings` 增加 `shuffles`。`schema_version` 改为 2。
-
-`mixing` 的 `values` 记录两边可用的无条码细胞数 `early`、`late`，实际检查时另记每边抽取的数量 `sample` 和近邻中晚期细胞的平均占比 `late_fraction`。判卷时 `study` 按第 4.4 节给受影响的题加上得分提醒 `poor_mixing`。
 
 | 模块 | 对外提供 |
 |---|---|
