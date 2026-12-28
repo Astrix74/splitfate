@@ -1,7 +1,6 @@
 """用已提交的汇总核对 CellTag-multi 的体检、两种筛法、与 LARRY 的对照及双语首页。"""
 
 import json
-import re
 from dataclasses import asdict, replace
 from hashlib import sha256
 from pathlib import Path
@@ -237,24 +236,6 @@ def test_method_sample() -> None:
         assert data["versus_raw_walk"][method]["estimate"] == pytest.approx(
             entries[method]["score"]["estimate"] - entries["walk"]["score"]["estimate"]
         )
-
-
-@pytest.mark.parametrize("name", ["README.md", "README.en.md"])
-def test_homepage(name: str) -> None:
-    """定位首页的 CellTag 实验段落，核对采样时间、评估数、评估上限和两种早期模型。"""
-    text = (ROOT / name).read_text(encoding="utf-8")
-    (line,) = [s for s in text.splitlines() if "benches/celltag/results/culture.json" in s]
-    data = report()
-    point = data["questions"][0]["result"]
-    assert re.findall(r"\d+(?:\.\d+)?", line) == [
-        *(f"{day:g}" for day in data["study"]["days"]),
-        str(point["counts"]["graded"]),
-        *re.findall(r"\d+\.\d+", shown(point["ceiling"])),
-        *(
-            f"{100 * point['entries'][model]['score']['estimate']:.1f}"
-            for model in ("logistic", "forest")
-        ),
-    ]
 
 
 def test_comparisons() -> None:

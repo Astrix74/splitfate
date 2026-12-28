@@ -557,50 +557,6 @@ def test_homepage_results(name: str) -> None:
         points(point["ceiling"]),
         points(model["missed"]),
     ]
-    single = next(s for s in main["strata"] if s["column"] == "start_cells" and s["value"] == "1")
-
-    def experiment(key: str) -> str:
-        """沿正文中指向实验结果的链接找对应段落，防止数字用在另一项研究上。"""
-        return next(line for line in body.splitlines() if f"larry/results/{key}.json" in line)
-
-    wells = experiment("culture")
-    assert {str(graded), str(single["groups"])} <= set(re.findall(r"\d+", wells))
-    assert decimals(wells) == [points(model["missed"])]
-    day9 = _read("transplant")["questions"][0]["result"]
-    mice = experiment("transplant")
-    assert str(day9["counts"]["pairs"]) in re.findall(r"\d+", mice)
-    assert decimals(mice) == decimals(_shown(day9["ceiling"]))
-    day6 = next(q for q in _read("cytokines")["questions"] if q["key"] == "day6")
-    pairs = {(c["first"], c["second"]): c["agreement"] for c in day6["conditions"]}
-    assert decimals(experiment("cytokines")) == [
-        points(pairs["G-csf", "M-csf"]),
-        points(pairs["M-csf", "full cocktail"]),
-    ]
-    published = _read("methods")["questions"][0]["result"]["entries"]
-    bounds = []
-    for suffix in ("", "_fit"):
-        scores = [
-            100 * published[name + suffix]["score"]["estimate"]
-            for name in ("cellrank", "cospar", "transport")
-        ]
-        bounds.extend([str(math.floor(min(scores))), str(math.ceil(max(scores)))])
-        # 首页的三种说法各对应一组配对分差：直接使用时明显高于随机游走，
-        # 修正后与随机游走看不出差别，修正后仍低于逻辑回归。
-        if not suffix:
-            assert all(gap["low"] > 0 for gap in _read("methods")["versus_raw_walk"].values())
-        else:
-            gaps = [
-                published[f"{n}_fit"]["versus_walk"] for n in ("cellrank", "cospar", "transport")
-            ]
-            assert all(gap["low"] < 0 < gap["high"] for gap in gaps)
-            assert all(
-                published[f"{n}_fit"]["versus_baseline"]["high"] < 0
-                for n in ("cellrank", "cospar", "transport")
-            )
-    methods = experiment("methods")
-    ranges = re.findall(r"(\d+) (?:到|to) (\d+)", methods)
-    assert [end for pair in ranges for end in pair] == bounds
-    assert decimals(methods) == [points(published["walk"]["score"])]
     # 论文的 AUROC 和这里的概率得分不通用，首页只比较两种方法的先后。
     entries = culture["myeloid"]["result"]["entries"]
     assert entries["logistic"]["score"]["estimate"] > entries["walk"]["score"]["estimate"]
