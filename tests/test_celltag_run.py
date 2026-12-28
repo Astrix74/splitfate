@@ -16,6 +16,8 @@ from splitfate import Cells, Question, Study, TimeResult, run_study
 
 ROOT = Path(__file__).resolve().parents[1]
 FOLDER = ROOT / "benches/celltag"
+STUDY = ROOT / "docs/research/celltag.md"
+MIXING = ROOT / "docs/research/mixing.md"
 
 
 def report(bench: str = "celltag") -> dict[str, Any]:
@@ -226,7 +228,7 @@ def test_method_sample() -> None:
     for method in ("logistic", "forest"):
         assert entries[method]["score"] == main["entries"][method]["score"]
     assert entries["walk"]["score"] != main["entries"]["walk"]["score"]
-    guide = (FOLDER / "README.md").read_text(encoding="utf-8")
+    guide = STUDY.read_text(encoding="utf-8")
     for key, label in zip(
         ("walk", "cellrank", "cospar", "transport"),
         ("随机游走", "CellRank", "CoSpar", "最优传输"),
@@ -240,7 +242,7 @@ def test_method_sample() -> None:
     full, sampled = (
         f"{100 * row['walk']['score']['estimate']:.1f}" for row in (main["entries"], entries)
     )
-    for path in (FOLDER / "README.md", ROOT / "README.md"):
+    for path in (STUDY, ROOT / "README.md"):
         assert f"得 {full} 分，用这" in path.read_text(encoding="utf-8")
         assert f"得 {sampled} 分" in path.read_text(encoding="utf-8")
     english = (ROOT / "README.en.md").read_text(encoding="utf-8")
@@ -254,7 +256,7 @@ def test_method_sample() -> None:
 
 def test_comparisons() -> None:
     """两份培养研究都引用各自的评估上限，两个敏感性对照同时列出全部成对和有早期观测的口径。"""
-    text = (FOLDER / "README.md").read_text(encoding="utf-8")
+    text = STUDY.read_text(encoding="utf-8")
     for bench, label in (("larry", "LARRY"), ("celltag", "CellTag-multi")):
         main = report(bench)["questions"][0]["result"]
         row = [
@@ -338,7 +340,7 @@ def test_sensitivity_readme() -> None:
     main = data["questions"][0]["result"]
     early = data["sensitivity"]["early_only"]
     shift = data["sensitivity"]["day_shift"]
-    lines = (FOLDER / "README.md").read_text(encoding="utf-8").splitlines()
+    lines = MIXING.read_text(encoding="utf-8").splitlines()
     assert any(
         f"各抽取 {shift['sample_per_day']:,} 个" in line
         and f"最近的 {shift['neighbors']} 个" in line
@@ -350,6 +352,7 @@ def test_sensitivity_readme() -> None:
         assert f"| {label} | {100 * before:.2f}% | {100 * after:.2f}% |" in lines
     mono = next(line for line in lines if "实际比例" in line and "单核细胞" in line)
     assert f"{100 * shift['mono_observed']:.1f}%" in mono
+    early_lines = STUDY.read_text(encoding="utf-8").splitlines()
     for key, name in (("logistic", "逻辑回归"), ("forest", "随机森林")):
         row = [
             name,
@@ -357,7 +360,7 @@ def test_sensitivity_readme() -> None:
             shown(early[key]["score"]),
             shown(early[key]["all_days_minus_early"]),
         ]
-        assert "| " + " | ".join(row) + " |" in lines
+        assert "| " + " | ".join(row) + " |" in early_lines
     for key, name in (("walk", "直接使用"), ("walk_fit", "校准后")):
         row = [
             name,

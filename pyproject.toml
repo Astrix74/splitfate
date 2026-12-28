@@ -72,10 +72,6 @@ src = ["src", "."]
 [tool.ruff.lint]
 extend-select = ["I"]
 
-[tool.ruff.format]
-# 设计稿中的示例按文字说明对齐，保留原排版。
-exclude = ["docs/design.md"]
-
 [tool.mypy]
 strict = true
 mypy_path = "src"

@@ -13,6 +13,7 @@ from benches.fatemap.barcodes import EXPERIMENTS
 
 ROOT = Path(__file__).parents[1]
 FOLDER = ROOT / "benches/fatemap"
+RESEARCH = ROOT / "docs/research/fatemap.md"
 
 
 def test_sources() -> None:
@@ -28,8 +29,8 @@ def test_sources() -> None:
 def test_published_summary(study: str) -> None:
     """主结果与筛选表一致。两份首页都报完整区间，敏感性对照仍用同一批克隆。"""
     path = run.RESULTS / f"{study}.json"
-    guide = (FOLDER / "README.md").read_text(encoding="utf-8")
-    assert fingerprint(path) in guide
+    guide = RESEARCH.read_text(encoding="utf-8")
+    assert fingerprint(path) in (FOLDER / "README.md").read_text(encoding="utf-8")
     raw = path.read_text(encoding="utf-8")
     assert not re.search(r"[ACGT]{50}|GSM\d+:[ACGT]{16}", raw)
     data = json.loads(raw)
@@ -96,7 +97,7 @@ def test_published_summary(study: str) -> None:
     main = data["sensitivity"]["no_qualifying_barcode"]
     for field in ("ceiling", "adjusted"):
         assert data["questions"][0]["result"][field] == main[field]
-    for home in (ROOT / "README.md", ROOT / "README.en.md", FOLDER / "README.md"):
+    for home in (ROOT / "README.md", ROOT / "README.en.md", RESEARCH):
         lines = home.read_text(encoding="utf-8").splitlines()
         line = next(s for s in lines if f"results/{study}.json" in s)
         assert str(record["pairs"]) in line.replace(",", "")
@@ -139,7 +140,7 @@ def test_classification_checks(study: str, rule: str) -> None:
 @pytest.mark.parametrize("study", run.STUDIES)
 def test_posthoc_tables(study: str) -> None:
     """核对说明里的两组类数和距离对照，防止抄反两种平移方式或把随机均值当成实测距离。"""
-    guide = (FOLDER / "README.md").read_text(encoding="utf-8")
+    guide = RESEARCH.read_text(encoding="utf-8")
     data = json.loads((run.RESULTS / f"{study}.json").read_bytes())
     main = data["sensitivity"]["no_qualifying_barcode"]
     name = next(key for key, x in EXPERIMENTS.items() if x.study == study)
