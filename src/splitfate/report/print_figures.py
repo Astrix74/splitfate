@@ -1,5 +1,7 @@
 """把已保存的成绩画成论文插图。只有 figure 命令加载 matplotlib，不启动图形窗口。"""
 
+import logging
+from math import ceil
 from pathlib import Path
 
 import matplotlib as mpl
@@ -10,33 +12,33 @@ from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from matplotlib.textpath import TextToPath
-from matplotlib.ticker import MaxNLocator
+from matplotlib.ticker import MultipleLocator
 
 from ..errors import InputError
 from ..types import Language
 from .figures import branch_labels
 from .print_data import PlotData, read_results
-from .wording import points, span
+from .wording import points
 
 # 排版长度统一用磅，保存时才换算为像素。印刷配色取网页浅色主题。
 _WIDTH = 180 / 25.4 * 72
-_INK = "#162629"
-_SEA = "#007355"
+_INK = "#303030"
+# 在网页浅色主题基础上交替安排明暗，加深紫色，让前三类中任两类也能分清。
 _COLORS = (
     "#236da4",
     "#e99741",
-    "#9463a9",
-    "#68bee1",
-    "#cc5963",
-    "#30948d",
-    "#eab7d5",
-    "#574e81",
+    "#432963",
     "#9dae63",
+    "#9463a9",
+    "#eab7d5",
+    "#cc5963",
+    "#d8ce7e",
+    "#30948d",
+    "#68bee1",
     "#a3522c",
     "#80a4ce",
-    "#d8ce7e",
 )
-_HATCHES = ("", "//", r"\\", "..", "xx", "--", "++", "oo", "||", "**", "OO", "++//")
+_ENGLISH_FONTS = ("Helvetica", "Arial", "Liberation Sans", "DejaVu Sans")
 CHINESE_FONTS = (
     "PingFang SC",
     "Microsoft YaHei",
@@ -50,31 +52,39 @@ CHINESE_FONTS = (
 )
 
 
-def _font(zh: bool) -> str:
-    """依次选取能以 TrueType 嵌入 PDF 的字体，英文使用绘图库自带的字体。"""
-    if not zh:
-        return "DejaVu Sans"
-    for name in CHINESE_FONTS:
+def _first_font(candidates: tuple[str, ...], sample: str) -> str:
+    """按指定顺序选取有样字且能以 TrueType 嵌入 PDF 的字体。"""
+    for name in candidates:
         try:
             font = fonts.get_font(fonts.findfont(name, fallback_to_default=False))
         except (ValueError, OSError, RuntimeError):
             continue
         # maxp 1.0 对应 TrueType 轮廓。仅含 CFF 轮廓的同名字体不能嵌入为 TrueType。
         table = font.get_sfnt_table("maxp")
-        if table and table["version"] == (1, 0) and font.get_char_index(ord("中")):
+        if table and table["version"] == (1, 0) and font.get_char_index(ord(sample)):
             return name
-    raise InputError(
-        "未找到中文 TrueType 字体，请安装 Noto Sans SC 的 TTF 版或改用 --lang en。",
-        "Install a Chinese TrueType font such as Noto Sans SC (TTF), or use --lang en.",
-    )
+    if sample == "中":
+        raise InputError(
+            "未找到中文 TrueType 字体，请安装 Noto Sans SC 的 TTF 版或改用 --lang en。",
+            "Install a Chinese TrueType font such as Noto Sans SC (TTF), or use --lang en.",
+        )
+    raise InputError("请安装英文字体 DejaVu Sans。", "Install DejaVu Sans for Latin text.")
 
 
-def _check_text(name: str, questions: list[PlotData], zh: bool) -> None:
-    """导出前逐字检查固定标注和输入名称，防止 PDF 和 PNG 留下缺字方框。"""
-    font = fonts.get_font(fonts.findfont(name))
+def _font(zh: bool) -> list[str]:
+    """两种语言共用数字和拉丁字体，中文图的汉字由下一款字体补足。"""
+    families = [_first_font(_ENGLISH_FONTS, "A")]
+    if zh:
+        families.append(_first_font(CHINESE_FONTS, "中"))
+    return families
+
+
+def _check_text(families: list[str], questions: list[PlotData], zh: bool) -> None:
+    """按绘图时的回退列表逐字检查固定标注和输入名称，避免输出缺字方框。"""
+    faces = [fonts.get_font(fonts.findfont(name, fallback_to_default=False)) for name in families]
     labels = [
-        "0123456789.%-=,[]",
-        "答卷得分起点上限区间每个克隆都猜总体比例平均值分支" if zh else "",
+        "0123456789.%-=()n",
+        "答卷得分起点上限每个克隆都猜总体比例平均值分支（），按两边一致程度排序" if zh else "",
     ]
     for q in questions:
         labels.extend(q.scores)
@@ -84,7 +94,8 @@ def _check_text(name: str, questions: list[PlotData], zh: bool) -> None:
             if q.unit and not q.classes:
                 labels.append(q.unit)
     for char in dict.fromkeys("".join(labels)):
-        if not font.get_char_index(ord(char)):
+        if not any(font.get_char_index(ord(char)) for font in faces):
+            name = ", ".join(families)
             raise InputError(
                 f"字体 {name} 无法显示「{char}」(U+{ord(char):04X})，请更换字体或名称。",
                 f"Font {name} cannot display '{char}' (U+{ord(char):04X}). Change the font or name.",
@@ -119,7 +130,13 @@ def score_figure(q: PlotData, zh: bool) -> Figure:
     limit = q.ceiling
     values = [0.0, *(x for s in [limit, *scores] for x in (s.estimate, s.low, s.high))]
     low, high = min(values), max(values)
-    margin = max(0.01, high - low) * 0.04
+    # 极小分差也保留一个完整刻度，跨度很大时改用更稀疏的 20 分倍数。
+    if high - low < 0.2:
+        if -low > high:
+            low = -0.2
+        else:
+            high = 0.2
+    margin = (high - low) * 0.04
     row = 21 + 11 * max((s.count("\n") for s in names), default=0)
     body = max(2, len(names)) * row
     height = body + 68
@@ -136,12 +153,12 @@ def score_figure(q: PlotData, zh: bool) -> Figure:
     ax.axvline(0, color="#506163", lw=0.5)
     ax.axvline(limit.estimate, color=_INK, lw=1.1)
     rows = range(len(names))
-    ax.hlines(rows, [v.low for v in scores], [v.high for v in scores], color=_SEA, lw=1.25)
-    ax.plot([v.estimate for v in scores], rows, "o", ms=5, color=_SEA)
+    ax.hlines(rows, [v.low for v in scores], [v.high for v in scores], color=_INK, lw=1.25)
+    ax.plot([v.estimate for v in scores], rows, "o", ms=5, color=_INK)
     ax.set_yticks(rows, names)
     ax.tick_params(axis="y", length=0, pad=8, labelsize=8)
     ax.tick_params(axis="x", length=3, labelsize=8)
-    ax.xaxis.set_major_locator(MaxNLocator(6))
+    ax.xaxis.set_major_locator(MultipleLocator(0.2 * ceil((high - low) / 1.6)))
     ax.xaxis.set_major_formatter(lambda x, pos: f"{100 * x:g}")
     for i, s in enumerate(scores):
         ax.text(
@@ -157,20 +174,34 @@ def score_figure(q: PlotData, zh: bool) -> Figure:
         (left - 8) / _WIDTH, header, "答卷" if zh else "Entry", ha="right", va="center", fontsize=8
     )
     fig.text((right + 9) / _WIDTH, header, "得分" if zh else "Score", va="center", fontsize=8)
-    summary = (
-        ("起点上限" if zh else "Ceiling")
-        + f"  {points(limit.estimate)}    "
-        + ("95% 区间" if zh else "95% interval")
-        + f"  {span(limit.low, limit.high)}"
+    # 标注锚定在上限线上。只有居中会越过绘图区边界时，才向内对齐。
+    label = ("起点上限" if zh else "Ceiling") + f" {points(limit.estimate)}"
+    x0, x1 = ax.get_xlim()
+    offset = (limit.estimate - x0) / (x1 - x0) * (right - left)
+    half_width = _width(label) / 2 + 3
+    align = (
+        "left"
+        if offset < half_width
+        else "right"
+        if right - left - offset < half_width
+        else "center"
     )
-    fig.text((left + right) / 2 / _WIDTH, header, summary, ha="center", va="center", fontsize=8)
+    ax.text(
+        limit.estimate,
+        1 + 15 / body,
+        label,
+        transform=ax.get_xaxis_transform(),
+        ha=align,
+        va="center",
+        fontsize=8,
+    )
     if zh:
-        label = "0 分 = 每个克隆都猜" + ("总体比例" if q.classes else "平均值")
+        label = "得分（0 分 = 每个克隆都猜" + ("总体比例" if q.classes else "平均值") + "）"
     else:
         label = (
-            "0 = predicting the overall "
+            "Score (0 = predicting the overall "
             + ("proportions" if q.classes else "mean")
-            + " for every clone"
+            + " for every clone)"
         )
     ax.set_xlabel(label, labelpad=5, fontsize=8)
     return fig
@@ -198,10 +229,17 @@ def outcome_figure(q: PlotData, zh: bool) -> Figure:
     legend = _legend_rows(q.classes or branches)
     heights = [16 + 11 * max(s.count("\n") for s in row) for row in legend]
     # 每行至少留一个输出像素，超过常用版高时仍保留每个克隆。
-    body = max(65.0, min(350.0, n * (7 if q.classes else 10)), n * 72 / 300)
+    body = max(min(4 * n, 90 / 25.4 * 72), n * 72 / 300)
+    title = f"克隆（n = {n}）" if zh else f"Clones (n = {n})"
+    order = "按两边一致程度排序" if zh else "ordered by agreement"
+    caption = title + ("，" if zh else ", ") + order
+    # 只有几行时，竖排文字会超出整张图，改在左侧横排两行。
+    short = body < _width(caption) + 6
+    left = max(_width(title), _width(order)) + 28 if short else 34
+    width = _WIDTH - left - 24
     # 给相邻的 100% 和 0% 刻度留出一个字宽。分支太多时只标首列刻度。
     gap = 30 if len(branches) <= 6 else 4
-    column = (_WIDTH - 48 + gap) / len(branches) - gap
+    column = (width + gap) / len(branches) - gap
     if q.classes and column < 10:
         raise InputError("分支过多，180 mm 内无法排下。", "Too many branches to fit in 180 mm.")
     labels = [_wrap(s, column) for s in branches] if q.classes else []
@@ -215,7 +253,7 @@ def outcome_figure(q: PlotData, zh: bool) -> Figure:
         for j, label in enumerate(labels):
             ax = fig.add_axes(
                 (
-                    (24 + j * (column + gap)) / _WIDTH,
+                    (left + j * (column + gap)) / _WIDTH,
                     bottom / height,
                     column / _WIDTH,
                     body / height,
@@ -243,23 +281,20 @@ def outcome_figure(q: PlotData, zh: bool) -> Figure:
             )
             for i, widths in enumerate(matrix.T):
                 color = _COLORS[i % len(_COLORS)]
-                cycle, index = divmod(i, len(_HATCHES))
-                hatch = _HATCHES[index] + "/" * cycle
                 if not j:
-                    handles.append(Patch(facecolor=color, hatch=hatch, edgecolor="white", lw=0))
+                    handles.append(Patch(facecolor=color, lw=0))
                 ax.barh(
                     rows,
                     widths,
                     left=start,
-                    height=0.94 if n < 140 else 1.0,
+                    height=1.0,
                     color=color,
-                    hatch=hatch,
-                    edgecolor="white",
+                    antialiased=False,
                     lw=0,
                 )
                 start += widths
     else:
-        ax = fig.add_axes((24 / _WIDTH, bottom / height, (_WIDTH - 48) / _WIDTH, body / height))
+        ax = fig.add_axes((left / _WIDTH, bottom / height, width / _WIDTH, body / height))
         ax.set_ylim(n - 0.5, -0.5)
         ax.set_yticks([])
         ax.spines[["left", "right", "top"]].set_visible(False)
@@ -274,6 +309,12 @@ def outcome_figure(q: PlotData, zh: bool) -> Figure:
             xs = [v[i] if i < len(v) else np.nan for v in values]
             ax.plot(xs, rows, marker, ms=min(4.0, body / n * 0.85), color=color)
             handles.append(Line2D([], [], marker=marker, ls="", color=color, ms=4))
+    if short:
+        fig.axes[0].set_ylabel(
+            f"{title}\n{order}", rotation=0, ha="right", va="center", fontsize=8, labelpad=15
+        )
+    else:
+        fig.axes[0].set_ylabel(caption, fontsize=8, labelpad=9)
     offset = 0
     y = sum(heights) + 6
     for row, h in zip(legend, heights, strict=True):
@@ -300,13 +341,13 @@ def export_figures(path: Path, out: Path, key: str | None, lang: Language) -> li
     """固定字体、物理尺寸和 PDF 元数据，按题写出双格式并返回缺少的明细路径。"""
     questions = read_results(path, key)
     zh = lang == "zh"
-    family = _font(zh)
-    _check_text(family, questions, zh)
+    families = _font(zh)
+    _check_text(families, questions, zh)
     out.mkdir(parents=True, exist_ok=True)
     missing = []
     with mpl.rc_context(
         {
-            "font.family": family,
+            "font.family": families,
             "font.size": 8,
             "pdf.fonttype": 42,
             "text.parse_math": False,
@@ -318,7 +359,6 @@ def export_figures(path: Path, out: Path, key: str | None, lang: Language) -> li
             "axes.labelcolor": _INK,
             "xtick.color": _INK,
             "ytick.color": _INK,
-            "hatch.linewidth": 0.35,
         }
     ):
         for q in questions:
@@ -328,8 +368,16 @@ def export_figures(path: Path, out: Path, key: str | None, lang: Language) -> li
                     continue
                 fig = draw(q, zh)
                 target = out / f"{stem}{q.suffix}"
-                fig.savefig(
-                    target.with_suffix(".pdf"), metadata={"Title": q.title, "CreationDate": None}
-                )
+                # Helvetica 的字形表和创建时间会触发内部日志，保留给已配置的日志系统。
+                tables = logging.getLogger("fontTools.ttLib.tables")
+                handler = logging.NullHandler()
+                tables.addHandler(handler)
+                try:
+                    fig.savefig(
+                        target.with_suffix(".pdf"),
+                        metadata={"Title": q.title, "CreationDate": None},
+                    )
+                finally:
+                    tables.removeHandler(handler)
                 fig.savefig(target.with_suffix(".png"), dpi=300)
     return missing

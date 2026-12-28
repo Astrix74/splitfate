@@ -4,10 +4,13 @@ import csv
 import json
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from matplotlib.colors import to_rgb
 from PIL import Image
 
 from splitfate.cli.main import main
@@ -38,7 +41,7 @@ def _rows(path: Path, numeric: bool) -> None:
             writer.writerow([i, json.dumps(branches), 1 if i == 401 else 0, "{}", "{}"])
 
 
-def test_print_scores(tmp_path: Path) -> None:
+def test_print_scores(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """逐行核对点、区间、上限带和零线，连估计值不在区间内的情况也保留原值。"""
     from splitfate.report.print_data import read_results
     from splitfate.report.print_figures import score_figure
@@ -66,7 +69,14 @@ def test_print_scores(tmp_path: Path) -> None:
     ]
     assert [t.get_text() for t in ax.get_yticklabels()] == list(raw["entries"])
     assert {f"{s['estimate'] * 100:.1f}" for s in scores} <= {t.get_text() for t in ax.texts}
-    assert "0" in ax.get_xlabel() and "proportions" in ax.get_xlabel()
+    assert ax.get_xlabel() == "Score (0 = predicting the overall proportions for every clone)"
+    # 此处只检查中文文案，宽度按全角估算，测试机器无需安装中文字体。
+    monkeypatch.setattr("splitfate.report.print_figures._width", lambda s: len(s) * 8)
+    assert score_figure(q, True).axes[0].get_xlabel() == "得分（0 分 = 每个克隆都猜总体比例）"
+    np.testing.assert_allclose(ax.get_xticks() * 5, np.round(ax.get_xticks() * 5))
+    r, g, b = to_rgb(dots.get_color())
+    assert r == g == b and 0 < r < 0.3
+    np.testing.assert_allclose(lines.get_colors()[0][:3], [r, g, b])
     assert not ax.get_title()
     assert all(
         7 <= t.get_fontsize() <= 9
@@ -106,7 +116,126 @@ def test_print_outcomes(tmp_path: Path, numeric: bool) -> None:
         assert right.x0 - left.x1 >= 8 * fig.dpi / 72
         np.testing.assert_array_equal([p.get_width() for p in axes[0].containers[0]], expected)
         assert all(p.get_width() == 1 for p in axes[1].containers[1])
-        assert axes[0].containers[1][0].get_hatch() != axes[0].containers[0][0].get_hatch()
+        for ax in axes:
+            assert all(not p.get_hatch() and p.get_height() == 1 for p in ax.patches)
+        assert [text.get_text() for legend in fig.legends for text in legend.get_texts()] == list(
+            q.classes
+        )
+        assert [p.get_facecolor() for p in fig.legends[0].get_patches()] == [
+            bars[0].get_facecolor() for bars in axes[0].containers
+        ]
+
+
+def test_print_palette() -> None:
+    """模拟后只比较明度，避免依赖观察者分辨相近色相。15 是本项目的印刷下限。"""
+    from splitfate.report.print_figures import _COLORS
+
+    # Machado 等（2009）三种色觉缺陷的最高强度矩阵，在线性 RGB 上模拟红、绿、蓝色盲。
+    # https://raw.githubusercontent.com/njsmith/colorspacious/master/colorspacious/cvd.py
+    matrices = [
+        np.eye(3),
+        [
+            [0.152286, 1.052583, -0.204868],
+            [0.114503, 0.786281, 0.099216],
+            [-0.003882, -0.048116, 1.051998],
+        ],
+        [
+            [0.367322, 0.860646, -0.227968],
+            [0.280085, 0.672501, 0.047413],
+            [-0.011820, 0.042940, 0.968881],
+        ],
+        [
+            [1.255528, -0.076749, -0.178779],
+            [-0.078411, 0.930809, 0.147602],
+            [0.004733, 0.691367, 0.303900],
+        ],
+    ]
+    rgb = np.array([to_rgb(c) for c in _COLORS])
+    linear = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+    for matrix in matrices:
+        simulated = np.clip(linear @ np.transpose(matrix), 0, 1)
+        y = simulated @ [0.2126, 0.7152, 0.0722]
+        lightness = np.where(y > (6 / 29) ** 3, 116 * np.cbrt(y) - 16, (29 / 3) ** 3 * y)
+        # 首尾循环使用。前三色中间一类缺失时，另外两类也可能相邻。
+        assert min(abs(lightness - np.roll(lightness, 1))) >= 15
+        assert abs(lightness[0] - lightness[2]) >= 15
+
+
+@pytest.mark.parametrize(("estimate", "align"), [(-0.6, "left"), (0.25, "center"), (0.95, "right")])
+def test_ceiling_label(tmp_path: Path, estimate: float, align: str) -> None:
+    """上限标注锚定竖线，靠近左右端时向内对齐，避免撞上表头。"""
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+
+    from splitfate.report.print_data import read_results
+    from splitfate.report.print_figures import score_figure
+
+    path = tmp_path / "result.json"
+    _single(path)
+    (q,) = read_results(path)
+    fig = score_figure(replace(q, ceiling=replace(q.ceiling, estimate=estimate)), False)
+    ax = fig.axes[0]
+    FigureCanvasAgg(fig).draw()
+    (label,) = [t for t in ax.texts if t.get_text() == f"Ceiling {estimate * 100:.1f}"]
+    assert label.get_ha() == align
+    x, y = label.get_transform().transform(label.get_position())
+    assert x == pytest.approx(ax.transData.transform((estimate, 0))[0])
+    assert y > ax.bbox.y1
+    bounds = label.get_window_extent()
+    assert ax.bbox.x0 <= bounds.x0 < bounds.x1 <= ax.bbox.x1
+    assert all("95%" not in t.get_text() for t in [*fig.texts, *ax.texts])
+
+
+def test_clone_height(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """覆盖少量、压缩到 90 mm、每行只剩一个像素的三档图高，数量取实际行数。"""
+    from splitfate.report.print_data import read_results
+    from splitfate.report.print_figures import outcome_figure
+    from splitfate.types import CloneResult
+
+    path = tmp_path / "result.json"
+    _single(path)
+    (q,) = read_results(path)
+    clone = CloneResult("id", {"A": (0.0,), "B": (1.0,)}, 0.0, {}, {})
+    for n, height in [(4, 16), (89, 90 / 25.4 * 72), (1400, 1400 * 72 / 300)]:
+        fig = outcome_figure(replace(q, classes=(), clones=[clone] * n), False)
+        ax = fig.axes[0]
+        assert ax.get_position().height * fig.get_figheight() * 72 == pytest.approx(height)
+        assert f"n = {n}" in ax.get_ylabel()
+        assert len(ax.lines[0].get_xdata()) == n
+    monkeypatch.setattr("splitfate.report.print_figures._width", lambda s: len(s) * 8)
+    ax = outcome_figure(replace(q, classes=(), clones=[clone] * 89), True).axes[0]
+    assert ax.get_ylabel() == "克隆（n = 89），按两边一致程度排序"
+
+
+def test_font_fallback(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """在没有系统字体的机器上也能验证回退顺序，两个字体可分担同一标签里的字。"""
+    from splitfate.report import print_figures
+    from splitfate.report.print_data import read_results
+
+    def find(name: str, **kwargs: object) -> str:
+        """依次模拟英文字体缺失，保留一款中文字体。"""
+        if name not in available:
+            raise ValueError
+        return name
+
+    def face(name: str) -> SimpleNamespace:
+        """英文字体只含 ASCII 字符，中文字体只补充其余字符。"""
+        return SimpleNamespace(
+            get_char_index=lambda c: (c >= 128) == (name == "Heiti SC"),
+            get_sfnt_table=lambda _: {"version": (1, 0)},
+        )
+
+    latin = ["Helvetica", "Arial", "Liberation Sans", "DejaVu Sans"]
+    monkeypatch.setattr(print_figures.fonts, "findfont", find)
+    monkeypatch.setattr(print_figures.fonts, "get_font", face)
+    for i, expected in enumerate(latin):
+        available = [*latin[i:], "Heiti SC"]
+        assert print_figures._font(False) == [expected]
+        families = print_figures._font(True)
+        assert families == [expected, "Heiti SC"]
+    path = tmp_path / "result.json"
+    _single(path)
+    (q,) = read_results(path)
+    print_figures._check_text(families, [replace(q, classes=("A型",))], True)
 
 
 def test_figure_files(tmp_path: Path) -> None:
@@ -127,7 +256,11 @@ def test_figure_files(tmp_path: Path) -> None:
         pdf = files[f"{name}.pdf"]
         assert b"/FontFile2" in pdf and b"/Type3 " not in pdf
         assert b"/Title" in pdf and b"/CreationDate" not in pdf
-    assert main(args) == 0
+    # 另起进程核对文件，也检查没有把字体内部诊断混入命令行提示。
+    again = subprocess.run(
+        [sys.executable, "-m", "splitfate", *args], text=True, capture_output=True, check=True
+    )
+    assert not again.stderr
     assert files == {p.name: p.read_bytes() for p in folder.iterdir()}
 
 
