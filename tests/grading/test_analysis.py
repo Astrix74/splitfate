@@ -22,11 +22,11 @@ def test_no_observations() -> None:
     empty = run(bench)
     assert empty.entries == {}
     assert empty.ceiling.estimate == pytest.approx(4 / 7, abs=1e-12)
-    assert empty.timepoints[0].warnings == ("few_groups", "rare_outcomes")
+    assert empty.warnings == ("few_groups", "rare_outcomes")
     # 只要有分支包含多条记录，就有必要解释为什么这批组还不能拆分。
     repeated = {"group": list("aaabb"), "branch": list("AABAB"), "outcome": list("00011")}
     partial = run(replace(bench, outcomes=repeated))
-    assert partial.timepoints[0].warnings == ("few_groups", "rare_outcomes", "few_replicates")
+    assert partial.warnings == ("few_groups", "rare_outcomes", "few_replicates")
     answer = {"group": list("1234"), "a": [1, 1, 0, 0.5], "b": [0, 0, 1, 0.5]}
     scores = run(bench, predictions={"各半": HAND / "predictions.csv", "对照": answer})
     assert scores.ceiling == empty.ceiling
@@ -39,31 +39,6 @@ def test_no_observations() -> None:
     assert scores.entries["对照"].versus_baseline.estimate > 0
     with pytest.raises(InputError, match="观测表.*模型.*预测表"):
         run(bench, models={"外部": Mock})
-
-
-def test_independent_times() -> None:
-    """同名组在两个时刻的分支和预测不同。倒序交卷也要按时刻匹配，分别计算上限和得分。"""
-    bench = replace(
-        two_groups(),
-        observations=None,
-        outcomes={
-            "time": [2] * 4 + [1] * 4,
-            "group": list("aabbaabb"),
-            "branch": list("AB" * 4),
-            "outcome": list("01010011"),
-        },
-    )
-    answer = {
-        "group": list("abba"),
-        "time": [2, 1, 2, 1],
-        "0": [0.5, 0, 0.5, 1],
-        "1": [0.5, 1, 0.5, 0],
-    }
-    first, last = run(bench, predictions={"一份答卷": answer}).timepoints
-    assert (first.time, last.time) == (1, 2)
-    assert first.ceiling.estimate == first.entries["一份答卷"].score.estimate == 1
-    assert last.ceiling.estimate == -1 and last.entries["一份答卷"].score.estimate == 0
-    assert last.groups[0].forecasts["一份答卷"] == (0.5, 0.5)
 
 
 @pytest.mark.parametrize(
@@ -90,7 +65,7 @@ def test_counts_and_alignment() -> None:
         repeats=1,
     )
     answer = {"group": list("acX"), "0": [1, 0.5, 0], "1": [0, 0.5, 1]}
-    point = run(bench, predictions={"预测": answer}, learning_curve=False).timepoints[0]
+    point = run(bench, predictions={"预测": answer}, learning_curve=False)
     assert point.counts == Counts(2, 3, 3, 2, 1, 1, {"预测": 1})
     assert point.ceiling.estimate == 1
     assert point.all_pairs_ceiling == run(replace(bench, observations=None)).ceiling
@@ -109,7 +84,7 @@ def test_few_groups_threshold(n: int, monkeypatch: pytest.MonkeyPatch) -> None:
     with (QUICKSTART / "predictions.csv").open(encoding="utf-8") as stream:
         paired = [row["group"] for row in csv.DictReader(stream)]
     observations = {"group": paired[:n], "x": [1] * n}
-    point = run(replace(bench, observations=observations), learning_curve=False).timepoints[0]
+    point = run(replace(bench, observations=observations), learning_curve=False)
     assert (point.counts.pairs, point.counts.graded) == (89, n)
     assert ("few_groups" in point.warnings) == (n < 50)
 
@@ -122,7 +97,7 @@ def test_parts_and_branch_warnings() -> None:
         "branch": list("AABB" * 60),
         "outcome": list("0011" * 60),
     }
-    point = run(replace(bench, outcomes=repeated, observations=None)).timepoints[0]
+    point = run(replace(bench, outcomes=repeated, observations=None))
     assert point.undecided_parts is not None and point.undecided_parts.groups == 60
     outcomes = {
         "group": np.repeat(np.arange(50), 2),
@@ -131,16 +106,16 @@ def test_parts_and_branch_warnings() -> None:
         "weight": [2] * 100,
     }
     weighted = replace(bench, observations=None, outcomes=outcomes)
-    assert run(weighted).timepoints[0].warnings == ("weighted", "branch_order_suspect")
+    assert run(weighted).warnings == ("weighted", "branch_order_suspect")
     varied = replace(weighted, outcomes={**outcomes, "branch": np.arange(100)})
-    assert run(varied).timepoints[0].warnings == ("weighted", "branch_order_unchecked")
+    assert run(varied).warnings == ("weighted", "branch_order_unchecked")
     # 筛选后有足够多的组，却只有一种结局，不能错误地说成组数不足。
     one_class = {
         "group": np.repeat(np.arange(51), [4] * 50 + [2]),
         "branch": list("AB" * 101),
         "outcome": [0] * 200 + [1, 1],
     }
-    subset = run(replace(weighted, outcomes=one_class)).timepoints[0]
+    subset = run(replace(weighted, outcomes=one_class))
     assert subset.undecided_parts is None and "few_replicates" not in subset.warnings
 
 
@@ -162,7 +137,7 @@ def test_default_files_and_additional_entry(tmp_path: Path) -> None:
     assert name not in page and "&lt;script&gt;alert(1)&lt;/script&gt;" in page
     assert page.count("评估组不足 50 个") == 1
     data = json.loads((tmp_path / "first/result.json").read_bytes())
-    assert data["schema_version"] == 2
+    assert data["schema_version"] == 3
     assert set(data["software"]) == {"splitfate", "python", "numpy", "scipy", "scikit-learn"}
     assert data["settings"] == {
         "seed": 0,
@@ -178,9 +153,13 @@ def test_default_files_and_additional_entry(tmp_path: Path) -> None:
     assert data["inputs"] == [
         {"name": path.name, "sha256": sha256(path.read_bytes()).hexdigest(), "rows": 2}
     ]
-    point = data["timepoints"][0]
+    point = data
     assert set(point) == {
-        "time",
+        "software",
+        "schema_version",
+        "bench",
+        "settings",
+        "inputs",
         "classes",
         "counts",
         "ceiling",
@@ -212,7 +191,7 @@ def test_tied_majorities_renaming() -> None:
             "branch": list("AB" * 35 + "AAAABBBB" * 2),
             "outcome": [a] * 36 + [b] * 34 + [a, b, b, b] * 4,
         }
-        point = run(replace(two_groups(), outcomes=data, observations=None)).timepoints[0]
+        point = run(replace(two_groups(), outcomes=data, observations=None))
         assert "rare_outcomes" in point.warnings
 
 
@@ -228,7 +207,7 @@ def test_graded_and_all_pairs_class_scopes(monkeypatch: pytest.MonkeyPatch) -> N
     graded = groups[1:]
     bench = replace(two_groups(), outcomes=data, observations={"group": graded, "x": graded})
     answer = {"group": graded, "a": np.ones(39), "b": np.zeros(39)}
-    point = run(bench, predictions={"甲": answer}).timepoints[0]
+    point = run(bench, predictions={"甲": answer})
     assert point.rare_classes == ("b",)
     assert [(c.name, c.groups) for c in point.by_class] == [("a", 39)]
     assert list(point.by_class[0].scores) == ["甲"]
@@ -282,7 +261,7 @@ def test_sources_and_paired_walk_comparison(tmp_path: Path) -> None:
             (gain[0], *np.quantile(gain[1:], [0.025, 0.975]), gain[1:].std(ddof=1)), abs=1e-12
         )
     save(result, tmp_path, html=True)
-    saved = json.loads((tmp_path / "result.json").read_bytes())["timepoints"][0]
+    saved = json.loads((tmp_path / "result.json").read_bytes())
     assert saved["entries"]["方法"]["source"] == "fates"
     assert (
         saved["entries"]["方法"]["versus_walk"]["estimate"]
@@ -305,7 +284,7 @@ def test_shifted_environments_warn_without_changing_scores() -> None:
     table = {"group": ids, "a": np.full(60, 0.5), "b": np.full(60, 0.5)}
     point = run(
         replace(two_groups(), observations=None, outcomes=data), predictions={"各半": table}
-    ).timepoints[0]
+    )
     assert "branch_order_suspect" in point.warnings
     assert abs(point.ceiling.estimate) < 0.02
     assert abs(point.adjusted.estimate - 0.04 / 0.21) < 0.02

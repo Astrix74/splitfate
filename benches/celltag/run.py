@@ -23,7 +23,7 @@ from scipy.spatial.distance import cdist
 
 from benches.downloads import fingerprint
 from benches.method_comparison import compare, point, progress, summary, write_report
-from splitfate import Array, Study, TimeResult, load_study, make_bench, run_study
+from splitfate import Array, Result, Study, load_study, make_bench, run_study
 from splitfate import run as grade
 
 # 只用于比较平移前后的跨日近邻。正式游走的邻居数由 splitfate 决定。
@@ -31,7 +31,7 @@ NEIGHBORS = 15
 _FOLDER = Path(__file__).parent
 
 
-def paired(study: Study, first: TimeResult, second: TimeResult, method: str) -> dict[str, float]:
+def paired(study: Study, first: Result, second: Result, method: str) -> dict[str, float]:
     """只交两套坐标中同一方法的留出预测，按克隆配对重抽。公开判卷接口以第一份为参照。"""
     question = next(q for q in study.questions if q.key == "fate")
     bench = make_bench(study, question)
@@ -59,13 +59,13 @@ def paired(study: Study, first: TimeResult, second: TimeResult, method: str) -> 
     return asdict(result.entries["second"].versus_baseline)
 
 
-def rescore(study: Study, features: Array, *, walk: bool) -> TimeResult:
+def rescore(study: Study, features: Array, *, walk: bool) -> Result:
     """只替换特征，沿用原来的克隆分组、折数和种子。对照不重复计算学习曲线。"""
     changed = replace(study, cells=replace(study.cells, features=features), inputs=())
     return point(run_study(changed, questions=["fate"], walk=walk, learning_curve=False))
 
 
-def early_models(study: Study, original: TimeResult, path: Path) -> dict[str, object]:
+def early_models(study: Study, original: Result, path: Path) -> dict[str, object]:
     """按细胞编号对齐只用早期无编号细胞建立的坐标，比较两种早期模型的得分。"""
     with np.load(path, allow_pickle=False) as data:
         ids, values = data["cell"], data["values"]
@@ -141,7 +141,7 @@ def day_shift(study: Study) -> tuple[Array, dict[str, object]]:
     }
 
 
-def walk_diagnostic(study: Study, original: TimeResult) -> dict[str, object]:
+def walk_diagnostic(study: Study, original: Result) -> dict[str, object]:
     """比较平移前后的游走及校准答卷。单核细胞比例先在每个克隆内按分支等权，再按克隆平均。"""
     features, neighbors = day_shift(study)
     shifted = rescore(study, features, walk=True)

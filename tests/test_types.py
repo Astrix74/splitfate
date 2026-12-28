@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from splitfate.types import Bench, BenchInfo, InputFile, Interval
-from tests.data.samples import example_exam, multi_result, single_result
+from tests.data.samples import example_exam, negative_result, single_result
 
 
 def _rows(path: Path) -> list[dict[str, str]]:
@@ -70,27 +70,16 @@ def test_hand_example() -> None:
     assert (score, ceiling - score, 1 - ceiling) == pytest.approx((1 / 7, 3 / 7, 3 / 7), abs=1e-12)
 
 
-def test_shortcuts_require_one_timepoint() -> None:
-    """简写只引用唯一时间点的成绩，多时间点必须提示如何选择。"""
-    result = single_result()
-    assert result.ceiling is result.timepoints[0].ceiling
-    assert result.entries is result.timepoints[0].entries
-    multiple = multi_result()
-    for name in ("ceiling", "entries"):
-        with pytest.raises(ValueError, match=r"result\.timepoints"):
-            getattr(multiple, name)
-
-
 def test_results_match_individual_groups() -> None:
     """按 docs/specs/scoring.md 的通用公式重算两份样例，核对答卷、拆分、学习曲线和结论。"""
-    multiple = multi_result()
-    assert multiple.schema_version == 2
-    assert multiple.settings["shuffles"] == 200 and "scipy" in multiple.software
-    assert multiple.timepoints[-1].ceiling.estimate < 0
-    assert multiple.timepoints[-1].undecided.estimate > 1
-    assert any(e.score.estimate < 0 for e in multiple.timepoints[-1].entries.values())
+    negative = negative_result()
+    assert negative.schema_version == 3
+    assert negative.settings["shuffles"] == 200 and "scipy" in negative.software
+    assert negative.ceiling.estimate < 0
+    assert negative.undecided.estimate > 1
+    assert any(e.score.estimate < 0 for e in negative.entries.values())
 
-    for point in (*single_result().timepoints, *multiple.timepoints):
+    for point in (single_result(), negative):
         n = point.counts.graded
         assert n == point.counts.pairs == len(point.groups)
         branches = np.array([list(g.branches.values()) for g in point.groups])

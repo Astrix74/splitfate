@@ -33,11 +33,9 @@ def training_folds(bench: Bench, exam: Exam, learning_curve: bool) -> Array:
         fold = assignment[observed[0]]
         if np.all(assignment[observed] == fold):
             curve = repeat >= bench.repeats
-            when = "" if exam.time is None else f"时刻 {exam.time}，"
-            time = "" if exam.time is None else f" at time {exam.time}"
             raise InputError(
-                f"{when}{'学习曲线' if curve else ''}第 {repeat + 1} 轮留出折号 {fold} 后没有带观测的训练组，请调整 folds 或 seed。",
-                f"Change folds or seed because holding out fold {fold} in {'learning curve ' if curve else ''}round {repeat + 1}{time} leaves no training groups with observations.",
+                f"{'学习曲线' if curve else ''}第 {repeat + 1} 轮留出折号 {fold} 后没有带观测的训练组，请调整 folds 或 seed。",
+                f"Change folds or seed because holding out fold {fold} in {'learning curve ' if curve else ''}round {repeat + 1} leaves no training groups with observations.",
             )
     return folds
 
@@ -98,16 +96,14 @@ def _forecast(
     try:
         predictions = cross_fit(exam, TrackedModel, folds, seed, fraction)
     except Exception as exc:
-        when = "" if exam.time is None else f"时间点 {exam.time}，"
-        time = "" if exam.time is None else f" at time {exam.time}"
         zh, en = (
             (exc.zh, exc.en)
             if isinstance(exc, (InputError, PredictionError))
             else (str(exc), str(exc))
         )
         raise InputError(
-            f"{when}模型「{name}」在{step[0]}时出错：{zh}",
-            f"Model {name} failed while {step[1]}{time}. {en}",
+            f"模型「{name}」在{step[0]}时出错：{zh}",
+            f"Model {name} failed while {step[1]}. {en}",
         ) from exc
     return predictions[exam.graded], fmean(sizes)
 

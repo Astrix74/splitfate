@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from splitfate.data.config import load_bench
-from splitfate.data.tables import read_exams
+from splitfate.data.tables import read_exam
 from splitfate.errors import InputError
 from tests.data.paths import HAND
 from tests.data.table_samples import (
@@ -115,7 +115,7 @@ def test_split_limits(tmp_path: Path, key: str, value: int) -> None:
         load_bench(write_table(tmp_path, BENCH_CONFIG + f"{key} = {value}", "bench.toml"))
     check_error(error, key, "1000", "第 7 行")
     with pytest.raises(InputError) as error:
-        read_exams(replace(load_bench(HAND / "bench.toml"), **{key: value}), {})
+        read_exam(replace(load_bench(HAND / "bench.toml"), **{key: value}), {})
     check_error(error, key, "1000")
 
 
@@ -126,7 +126,7 @@ def test_inclusive_split_limits(tmp_path: Path) -> None:
     )
     bench = load_bench(config)
     assert bench.seed == 123456 and bench.folds == bench.repeats == 1000
-    read_exams(replace(bench, outcomes=HAND / "outcomes.csv"), {})
+    read_exam(replace(bench, outcomes=HAND / "outcomes.csv"), {})
 
 
 @pytest.mark.parametrize(
@@ -148,5 +148,5 @@ def test_inclusive_split_limits(tmp_path: Path) -> None:
 def test_direct_bench_validation(field: str, value: object) -> None:
     """直接交给程序的试题也不能略过必填说明、可选字段类型或分组参数检查。"""
     with pytest.raises(InputError) as error:
-        read_exams(replace(load_bench(HAND / "bench.toml"), **{field: value}), {})
+        read_exam(replace(load_bench(HAND / "bench.toml"), **{field: value}), {})
     check_error(error, field)

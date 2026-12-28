@@ -39,14 +39,13 @@ def test_progress(
     monkeypatch.setattr(sys.stderr, "isatty", Mock(return_value=tty))
     config = write_tiny_bench(
         tmp_path,
-        "group,branch,outcome,time\na,A,0,1\na,B,0,1\nb,A,1,1\nb,B,1,1\n"
-        "a,A,0,2\na,B,0,2\nb,A,1,2\nb,B,1,2\n",
+        "group,branch,outcome\na,A,0\na,B,0\nb,A,1\nb,B,1\n",
     )
     assert main(["run", str(config), "--out", str(tmp_path), "--no-learning-curve"]) == 0
     output = capsys.readouterr()
     assert "正在" not in output.out and "起点" in output.out
     if tty:
-        assert "1/2" in output.err and "2/2" in output.err and "判卷" in output.err
+        assert "判卷" in output.err
         for i in (1, 2, 3):
             assert f"第 {i}/3 步" in output.err
         assert "00:" in output.err
@@ -122,16 +121,14 @@ def test_external_submission(tmp_path: Path, render: Mock) -> None:
         == 0
     )
     assert render.call_count == 1
-    entries = json.loads((output / "result.json").read_bytes())["timepoints"][0]["entries"]
+    entries = json.loads((output / "result.json").read_bytes())["entries"]
     direct = run(load_bench(config), models={"直接": _Frequency}, learning_curve=False)
     assert list(direct.entries) == ["logistic", "forest", "直接"]
     assert list(entries) == ["logistic", "forest", "外部"]
     assert entries["外部"]["score"]["estimate"] == pytest.approx(
         direct.entries["直接"].score.estimate, abs=1e-12
     )
-    for group, exported in zip(
-        direct.timepoints[0].groups, read_csv(output / "groups.csv"), strict=True
-    ):
+    for group, exported in zip(direct.groups, read_csv(output / "groups.csv"), strict=True):
         assert group.group == exported["group"]
         np.testing.assert_allclose(
             group.forecasts["直接"], json.loads(exported["forecasts"])["外部"], rtol=0, atol=1e-12

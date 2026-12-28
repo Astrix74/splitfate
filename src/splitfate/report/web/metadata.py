@@ -2,11 +2,11 @@
 
 from html import escape
 
-from ...types import Result, StudyResult, time_label
+from ...types import Result, StudyResult, day_label
 from .. import checks as labels
 from .. import wording
 from ..wording import points, span
-from .layout import table, time_title
+from .layout import table
 
 _PARAMETERS = {
     "seed": ("固定随机顺序的种子", "Random seed"),
@@ -33,7 +33,7 @@ def checks(study: StudyResult, zh: bool) -> str:
     for check in checks:
         label = wording.text(labels.CHECK_NAMES[check.code], zh)
         if check.day is not None:
-            day = time_label(check.day)
+            day = day_label(check.day)
             label += f" · 第 {day} 天" if zh else f" · Day {day}"
         if check.question:
             label += " · " + escape(names.get(check.question, check.question))
@@ -77,53 +77,50 @@ def _facts(items: list[tuple[str, object]]) -> str:
 
 
 def _counts(result: Result | StudyResult, zh: bool) -> list[str]:
-    """按题目和时间点分别列出各类组数与未参与判卷的预测行。"""
+    """按题目分别列出各类组数与未参与判卷的预测行。"""
     text = []
     tasks = (
         [(q.name, q.result) for q in result.questions if q.result]
         if isinstance(result, StudyResult)
         else [("", result)]
     )
-    for name, task in tasks:
-        for p in task.timepoints:
-            n = p.counts
-            heading = "各类组数" if zh else "Group counts"
-            if name:
-                heading += " · " + escape(name)
-            if p.time is not None:
-                heading += f" · {time_title(p, zh)}"
-            counts: list[tuple[str, object]] = [
-                ("评估组" if zh else "Scored", n.graded),
-                ("训练组" if zh else "Training", n.training),
-                ("全部成对组" if zh else "Two or more branches", n.pairs),
-                (
-                    "全部成对组的起点上限" if zh else "Ceiling for all repeated groups",
-                    f"{points(p.all_pairs_ceiling.estimate)} {span(p.all_pairs_ceiling.low, p.all_pairs_ceiling.high)}",
-                ),
-                ("单分支组" if zh else "One branch", n.single),
-                (
-                    "缺观测的成对组" if zh else "Repeated groups without observations",
-                    n.unobserved_pairs,
-                ),
-                (
-                    "有观测但没有结局" if zh else "Observed without outcomes",
-                    n.unmatched_observations,
-                ),
-            ]
-            if p.classes:
-                counts.append(("结局类别" if zh else "Outcomes", ", ".join(p.classes)))
-            elif task.bench.unit:
-                counts.append(("结局单位" if zh else "Outcome unit", task.bench.unit))
-            for entry, ignored in n.ignored_predictions.items():
-                counts.append(
-                    (("忽略的预测组 · " if zh else "Ignored predictions · ") + entry, ignored)
-                )
-            text.append(f"<h3>{heading}</h3>{_facts(counts)}")
+    for name, p in tasks:
+        n = p.counts
+        heading = "各类组数" if zh else "Group counts"
+        if name:
+            heading += " · " + escape(name)
+        counts: list[tuple[str, object]] = [
+            ("评估组" if zh else "Scored", n.graded),
+            ("训练组" if zh else "Training", n.training),
+            ("全部成对组" if zh else "Two or more branches", n.pairs),
+            (
+                "全部成对组的起点上限" if zh else "Ceiling for all repeated groups",
+                f"{points(p.all_pairs_ceiling.estimate)} {span(p.all_pairs_ceiling.low, p.all_pairs_ceiling.high)}",
+            ),
+            ("单分支组" if zh else "One branch", n.single),
+            (
+                "缺观测的成对组" if zh else "Repeated groups without observations",
+                n.unobserved_pairs,
+            ),
+            (
+                "有观测但没有结局" if zh else "Observed without outcomes",
+                n.unmatched_observations,
+            ),
+        ]
+        if p.classes:
+            counts.append(("结局类别" if zh else "Outcomes", ", ".join(p.classes)))
+        elif p.bench.unit:
+            counts.append(("结局单位" if zh else "Outcome unit", p.bench.unit))
+        for entry, ignored in n.ignored_predictions.items():
+            counts.append(
+                (("忽略的预测组 · " if zh else "Ignored predictions · ") + entry, ignored)
+            )
+        text.append(f"<h3>{heading}</h3>{_facts(counts)}")
     return text
 
 
 def settings(result: Result | StudyResult, zh: bool) -> str:
-    """在页尾折叠逐时刻样本数、计算参数、软件版本和校验输入文件所需的指纹。"""
+    """在页尾折叠各题样本数、计算参数、软件版本和校验输入文件所需的指纹。"""
     title = "计算设置与数据指纹" if zh else "Calculation settings and data fingerprints"
     text = [f'<details class="settings"><summary>{title}</summary>']
     meta = result.study if isinstance(result, StudyResult) else result.bench

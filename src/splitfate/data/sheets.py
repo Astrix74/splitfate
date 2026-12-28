@@ -8,7 +8,6 @@ import re
 import zlib
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
 from hashlib import file_digest
 from itertools import zip_longest
 from operator import ne
@@ -94,7 +93,7 @@ class Row:
         return text
 
     def number(self, column: str) -> float:
-        """统一检查时间、权重、特征与概率，避免缺失值和无穷大传给计算模块。"""
+        """统一检查权重、特征与概率，避免缺失值和无穷大传给计算模块。"""
         cell = self.values[column]
         # NumPy 允许强制转成浮点并丢掉虚部，必须在转换之前拦下。
         if isinstance(cell, (complex, np.complexfloating)):
@@ -111,7 +110,7 @@ class Row:
                 f"{self.where.zh}，{column} 列不是有限数值，请填写有限数字。",
                 f"Enter a finite number in column {column} of {self.where.en}.",
             )
-        return value or 0.0  # 统一正负零，时间点的写法不随首行变化。
+        return value or 0.0  # 统一正负零。
 
     def value(self, column: str = "value") -> float:
         """结局和预测共用数值范围，为平方与求和留下足够的浮点空间。"""
@@ -152,22 +151,6 @@ class Row:
                 f"Adjust the probabilities in columns {', '.join(classes)} of {self.where.en} to sum to 1 within 1e-6.",
             )
         return values
-
-    def time(self) -> float:
-        """逐项核对分组表将写出的数字，避免时间在导出和交回时改变。"""
-        value = self.number("time")
-        raw = self.values["time"]
-        if not isinstance(raw, (str, int, np.integer)):
-            return value
-        try:
-            if Decimal(str(raw)) == Decimal(str(value)):
-                return value
-        except InvalidOperation:
-            pass
-        raise InputError(
-            f"{self.where.zh}，time 列的 {raw} 转成浮点数再写出时变成了 {value}，请改用相对时间。",
-            f"Use relative times in {self.where.en} because time {raw} would be written as {value} after floating-point conversion.",
-        )
 
 
 @dataclass
@@ -322,6 +305,11 @@ def read_sheet(
         table = _csv_table(Path(source), required, inputs)
     else:
         table = _memory_table(source, role, required)
+    if identifier == "group" and "time" in table.columns:
+        raise InputError(
+            f"{table.header.zh}，不支持 time 列。请每天各出一道题，并从每张表中去掉 time 列。",
+            f"The time column in {table.header.en} is not supported. Make a separate question for each day and remove time from each table.",
+        )
     if not table.rows:
         raise InputError(
             f"{table.name.zh}，{identifier} 列没有数据，请至少填写一行。",

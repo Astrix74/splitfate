@@ -42,8 +42,7 @@ def check_error(error: pytest.ExceptionInfo[InputError], *parts: str) -> None:
 
 def compare_exams(actual: Exam, expected: Exam) -> None:
     """逐项比较两份试卷，包括变长的分支数组以及评估组以外的空预测。"""
-    assert (actual.time, actual.groups, actual.classes) == (
-        expected.time,
+    assert (actual.groups, actual.classes) == (
         expected.groups,
         expected.classes,
     )

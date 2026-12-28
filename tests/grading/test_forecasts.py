@@ -116,8 +116,8 @@ def test_order_labels_and_holdout(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
         score, abs=1e-3
     )
     changed = replace(bench, outcomes={**outcomes, "outcome": np.where(groups == 0, 1, labels)})
-    before = original.timepoints[0].groups
-    after = run(changed, learning_curve=False).timepoints[0].groups
+    before = original.groups
+    after = run(changed, learning_curve=False).groups
     assert before[0].forecasts == after[0].forecasts
     assert any(x.forecasts != y.forecasts for x, y in zip(before, after, strict=True))
 

@@ -27,9 +27,8 @@ def prepare_demo(folder: Path, lang: Language) -> tuple[Study, dict[str, Table]]
 
 def clone_comparison(result: StudyResult, zh: bool, answers: dict[str, Table]) -> list[str]:
     """把同一批模拟克隆的上限、两份最优答卷和孔内外差异与总体真值并排显示。"""
-    scored = result.questions[0].result
-    assert scored is not None
-    point = scored.timepoints[0]
+    point = result.questions[0].result
+    assert point is not None
     parts = point.undecided_parts
     exact = simulation.exact_scores()
     full, seen = answers

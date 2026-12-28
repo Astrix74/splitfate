@@ -27,17 +27,16 @@
 - **REP-01** 初次出现分数时解释零分、满分、上限和分数与命中率的区别，说明重复估计有误差。 `test_score_guide_and_negative_between`、`test_uncertainty_when_start_determines_everything`
 - **REP-02** 网页和终端用相同的数字、判词和提醒。百分制分数保留一位小数，不显示负零。 `test_numbers_agree_across_outputs`、`test_wording_agrees_with_web`、`test_shared_interval_format`
 - **REP-03** 先列内置方法，再按交卷顺序列全答卷。提及最高分不改变基准，同分仍分别列出。 `test_main_numbers_and_reproduction`、`test_single_report_in_reading_order`、`test_shared_conclusion_and_tied_scores`
-- **REP-04** 坐标和缺游走提醒紧跟得分，样本、结局、分支和拆分提醒紧跟上限。无答卷时全部跟上限，多时刻注明涉及范围。 `test_warning_targets`、`test_warning_positions`、`test_time_and_overview_notices`
+- **REP-04** 坐标和缺游走提醒紧跟得分，样本、结局、分支和拆分提醒紧跟上限。无答卷时全部跟上限。 `test_warning_targets`、`test_warning_positions`、`test_overview_notices`
 - **REP-05** 总表区分停止、放行和未检查。异常题标出提醒，放行理由保留。 `test_order_and_values`、`test_check_stop_and_acceptance`、`test_skips_and_untrusted_text`
 - **REP-06** 类别题展示赛道、类型份额和成绩、训练量与分层、筛法和对照。稀有类型按[计分](scoring.md)只列名称。 `test_only_ceiling_and_rare_classes`、`test_sparse_class_warning`、`test_study_sections`
 - **REP-07** 条件题行列用同一组条件，对角线是同条件不同重复，样本不足的格子只给数量和缺值标记。 `test_condition_overview_and_headers`、`test_only_conditions`
-- **REP-08** 数值题写明单位，单时刻按猜平均、各答卷、看清起点列典型误差。多时刻终端只列分数，网页和结果保留误差。 `test_numeric_reports`、`test_numeric_multi_time_and_ceiling_only`
-- **REP-09** 多时刻逐行列上限和所有得分，合并相同结论，外部预测表过多时按全部或最后几份说明来源。 `test_time_scope_and_codes`、`test_one_prediction_source_line`、`test_many_prediction_tables_fit_one_line`
+- **REP-08** 数值题写明单位，按猜平均、各答卷、看清起点列典型误差。 `test_numeric_reports`、`test_numeric_ceiling_only`
+- **REP-09** 合并相同结论，外部预测表过多时按全部或最后几份说明来源。 `test_one_prediction_source_line`、`test_many_prediction_tables_fit_one_line`
 - **REP-10** 横条超界仍显示真实数值，负上限给解释，拆分组不同要注明。 `test_scores_on_both_sides_of_scale`、`test_breakdown_explains_different_groups`、`test_zero_tolerance_in_notes`
 - **REP-11** 终端按显示宽度排版，80 列能读中英文。管道或设置 NO_COLOR 时不用颜色，不支持 UTF-8 时退到 ASCII。 `test_width_and_color`、`test_large_study_width`、`test_ascii_fallback`、`test_show`
 - **REP-12** 复算信息列版本、种子、抽样次数和输出位置，依次优先用相对路径、主目录缩写和绝对路径。 `test_main_numbers_and_reproduction`、`test_report_paths`
 - **REP-13** 多题网页从总览跳到题目，单题直接展示。得分与上限共用刻度，超过 400 组的结局图保留首尾。 `test_study_overview_and_reading_order`、`test_shared_ruler`、`test_outcome_sample_and_order`
-- **REP-14** 时间曲线按真实间隔排点，提供读屏数值，使用线型与编号，列出各时刻提醒。 `test_time_spacing_and_accessible_values`、`test_ceiling_style_and_numbered_entries`、`test_time_and_overview_notices`
 - **REP-15** 输入文字在网页转义，终端清除控制字符。网页只允许摘要匹配的内嵌脚本执行。 `test_all_input_surfaces_are_plain_text`、`test_study_inputs_escaped`、`test_trusted_script_digest`、`test_names_and_control_sequences`
 - **REP-16** 演示页按完整提醒分页，重复显示受影响的图和上限。 `test_presenter_paginates_notices`
 - **REP-17** 阅读页按 P 进入演示，方向键、空格、点击或滑动翻页，F 全屏，O 回总览，Esc 回原位置。 未覆盖

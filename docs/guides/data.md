@@ -55,7 +55,7 @@ uv run splitfate run data/study.toml --view both --out out/culture
 | [结局表](../../benches/quickstart/outcomes.csv) | 每行一条记录。`group` 是克隆，`branch` 是孔。类别填 `outcome`，数值填 `value`，二选一。可用 `weight` 指定权重 |
 | [观测表](../../benches/quickstart/observations.csv) | 每行一个早期细胞。`group` 以外的列全部作为数值特征交给模型。省去 `observations` 仍可估上限和评外部预测表 |
 
-同一分支有多条记录时，类别题计算各类比例，数值题计算均值和方差。若有多个时间点，结局表和预测表都加 `time`，逐时刻训练和评估。单题输出为 `result.json`、`groups.csv` 和可选的 `report.html`。完整字段见[通用表规格](../specs/bench.md)。
+同一分支有多条记录时，类别题计算各类比例，数值题计算均值和方差。若要分别比较不同采样日，请每天各出一道题。结局、观测、预测表都不能带 `time` 列。单题输出为 `result.json`、`groups.csv` 和可选的 `report.html`。完整字段见[通用表规格](../specs/bench.md)。
 
 ## 已有 AnnData 对象
 

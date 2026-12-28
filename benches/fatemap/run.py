@@ -103,7 +103,7 @@ def score_states(
     else:
         question = next(q for q in study.questions if q.key == "fate")
         changed = replace(study, cells=replace(study.cells, type=labels), questions=(question,))
-        point = run(make_bench(changed, question), learning_curve=False).timepoints[0]
+        point = run(make_bench(changed, question), learning_curve=False)
         estimate = point.ceiling.estimate
         summary["ceiling"] = asdict(point.ceiling)
         summary["adjusted"] = asdict(point.adjusted) if point.adjusted is not None else None

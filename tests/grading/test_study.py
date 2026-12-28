@@ -112,7 +112,7 @@ def test_walk_excludes_tagged_late_cells_and_held_answers(monkeypatch: pytest.Mo
         np.testing.assert_array_equal(features, cells.features[allowed])
         assert len(starts) == early.sum() and len(ends) == (~early & ~tagged).sum()
         assert classes == ("A", "B", "C") and set(codes) == {-1, 0, 1, 2}
-        return {row.group: row.forecasts for row in result.timepoints[0].groups}
+        return {row.group: row.forecasts for row in result.groups}
 
     first = forecasts(cells)
     labels = cells.type.copy()
@@ -167,14 +167,14 @@ def test_fate_tables_and_inputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     )
     assert [result.entries[name].source for name in ("mine", "mine_fit")] == ["fates", "fates"]
     assert all(e.versus_walk is None for e in result.entries.values())
-    assert "walk_unavailable" not in result.timepoints[0].warnings
+    assert "walk_unavailable" not in result.warnings
     assert spy.call_count == 1
     exam = spy.call_args.args[0]
     assert len(exam.features) == len(indices) and len(np.unique(exam.rows)) == 115
     np.testing.assert_array_equal(
         np.unique(exam.features[:, 1]), np.log(np.array([0.25, 0.5]) + 1e-6)
     )
-    for row in result.timepoints[0].groups:
+    for row in result.groups:
         fraction = (np.flatnonzero(cells.clone[indices] == row.group) % 2).mean()
         assert row.forecasts["mine"] == pytest.approx(
             (0.75 * (1 - fraction), 0.25 + 0.25 * fraction, 0.5 * fraction)
@@ -194,7 +194,7 @@ def test_strata_keep_held_predictions(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("splitfate.grading.analysis.CLASSIFIERS", {})
     question = run_study(study, models={"half": model}, learning_curve=False).questions[0]
     assert model.call_count == 2
-    assert "walk_unavailable" in question.result.timepoints[0].warnings
+    assert "walk_unavailable" in question.result.warnings
     strata = {(s.column, s.value): s for s in question.strata}
     assert [s.groups for s in question.strata] == [20, 21, 20, 20, 1]
     one = strata["start_cells", "1"]
@@ -224,7 +224,7 @@ def test_variants_use_all_pairs(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     monkeypatch.setattr("splitfate.grading.analysis.CLASSIFIERS", {})
     answer = run_study(study, walk=False).questions[0]
-    assert answer.result.timepoints[0].counts.graded == 2
+    assert answer.result.counts.graded == 2
     two, five, split = answer.variants
     assert (two.rule, two.groups, two.ceiling.estimate) == ("min2", 20, 0)
     assert (five.rule, five.groups, five.ceiling) == ("min5", 0, None)
@@ -272,7 +272,7 @@ def test_faults(tmp_path: Path, fault: str) -> None:
         assert 0.05 <= collisions.values["phi"] < 0.30
     else:
         assert early.status == late.status == collisions.status == "pass"
-        point = report.questions[0].result.timepoints[0]
+        point = report.questions[0].result
         assert "branch_order_suspect" in point.warnings and point.shuffled.mean < 0
         exact = exact_scores()
         pi = np.array([exact[k] for k in "ABC"])
@@ -328,8 +328,8 @@ def test_numeric_stratum_and_minimum() -> None:
     study = _study(rows, question)
     answer = {"group": np.arange(20), "value": np.arange(20) % 2 + 2}
     result = run_study(study, predictions={"mean": answer}).questions[0]
-    assert not result.result.timepoints[0].classes
-    assert "walk_unavailable" not in result.result.timepoints[0].warnings
+    assert not result.result.classes
+    assert "walk_unavailable" not in result.result.warnings
     # 孔内方差为 2，组均值各有一半相差 1。两孔同分布，预测损失等于同组差异。
     expected = 1 - 2 / (2 + 0.25 * 20 / 19)
     (level,) = result.strata
@@ -365,7 +365,7 @@ def test_row_order_and_missing_outcomes(monkeypatch: pytest.MonkeyPatch) -> None
     assert actual == run_study(replace(study, cells=reversed_cells), learning_curve=False)
     question = actual.questions[0]
     assert [(s.column, s.groups) for s in question.strata] == [("start_cells", 22)]
-    point = question.result.timepoints[0]
+    point = question.result
     assert (point.counts.unmatched_observations, point.counts.unobserved_pairs) == (1, 2)
     assert point.entries["walk"].source == point.entries["walk_fit"].source == "walk"
 

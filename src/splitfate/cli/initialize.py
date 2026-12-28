@@ -21,7 +21,7 @@ from ..data.starter import (
 )
 from ..errors import InputError, Location
 from ..report.layout import Page, display_width, pad, take_columns
-from ..types import time_label
+from ..types import day_label
 from .check import check_task
 from .paths import printable
 
@@ -135,7 +135,7 @@ def _suggest(data: Inventory, source: Path, options: Options, zh: bool) -> bool:
         ("--fate-days", fate_days),
     ):
         if values:
-            args += [flag, *map(time_label, values)]
+            args += [flag, *map(day_label, values)]
     if drop:
         args += ["--drop", *drop]
     if not fate_days:

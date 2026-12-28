@@ -1,9 +1,9 @@
 """按计分规则选择中英文判词和提示，供终端和网页共用。"""
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping
 from typing import Literal
 
-from ..types import ScoreRules, time_label
+from ..types import ScoreRules
 
 # 判卷时已经按优先级选好结论。这里仅把同一结论写给两种语言的读者。
 _CONCLUSIONS: dict[str, tuple[str, str]] = {
@@ -211,42 +211,6 @@ def warning_sections(
     if ceiling < -rules.zero_tolerance:
         sections["ceiling"].append(text(NEGATIVE, zh))
     return sections
-
-
-def time_scope(times: Sequence[str], indices: list[int], zh: bool) -> str:
-    """相邻时刻合成起止范围，不把中间出现别的结论的时刻也算进去。"""
-    if len(times) == 1:
-        return ""
-    if len(indices) == len(times):
-        return "所有时刻" if zh else "All times"
-    spans: list[tuple[int, int]] = []
-    for i in indices:
-        if spans and spans[-1][1] + 1 == i:
-            spans[-1] = spans[-1][0], i
-        else:
-            spans.append((i, i))
-    sep = " 至 " if zh else " to "
-    return ("时刻 " if zh else "Time ") + ", ".join(
-        times[a] if a == b else times[a] + sep + times[b] for a, b in spans
-    )
-
-
-def timed_warnings(
-    rules: ScoreRules, moments: Iterable[tuple[float | None, Iterable[str], float]], zh: bool
-) -> list[str]:
-    """曲线和时间表同时列出两类数字，逐条合并相同提醒并标明实际出现的时刻。"""
-    labels = []
-    grouped: dict[str, list[int]] = {}
-    for i, (value, codes, ceiling) in enumerate(moments):
-        labels.append("" if value is None else time_label(value))
-        sections = warning_sections(rules, codes, ceiling, zh, has_entries=True)
-        for messages in sections.values():
-            for message in messages:
-                grouped.setdefault(message, []).append(i)
-    return [
-        "  ".join(filter(None, [time_scope(labels, indices, zh), message]))
-        for message, indices in grouped.items()
-    ]
 
 
 def gain_note(improved: bool, zh: bool) -> str:

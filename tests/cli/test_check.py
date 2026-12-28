@@ -55,7 +55,7 @@ def test_rare_outcomes(
     for lang, phrase in [("zh", "五分之一"), ("en", "one fifth")]:
         assert main(["check", str(config), "--lang", lang]) == 0
         assert (phrase in capsys.readouterr().out) == warn
-    point = run(load_bench(config)).timepoints[0]
+    point = run(load_bench(config))
     assert point.ceiling.low == point.ceiling.high == 1
     assert ("rare_outcomes" in point.warnings) == warn
 
@@ -148,24 +148,18 @@ def test_bad_row(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert "请" in output.err and "Traceback" not in output.err
 
 
-def test_multi_split(tmp_path: Path) -> None:
-    """同一组在不同时刻的结局数可能不同，应按各时间点单独标记是否评估。"""
+def test_split_flags(tmp_path: Path) -> None:
+    """单分支的克隆只训练，导出时须与评估克隆区分。"""
     config = write_tiny_bench(
         tmp_path,
-        "group,branch,outcome,time\na,A,0,1\na,B,0,1\nb,A,1,1\nb,B,1,1\n"
-        "a,A,0,2\na,B,0,2\nb,A,1,2\nc,A,1,2\nc,B,1,2\n",
+        "group,branch,outcome\na,A,0\na,B,0\nb,A,1\nc,A,1\nc,B,1\n",
     )
     path = tmp_path / "nested" / "splits.csv"
     assert main(["split", str(config), "--out", str(path)]) == 0
     rows = read_csv(path)
-    assert list(rows[0]) == ["group", "graded", "repeat", "fold", "time"]
-    assert len(rows) == 25
-    assert {(float(r["time"]), r["group"]) for r in rows if r["graded"] == "1"} == {
-        (1.0, "a"),
-        (1.0, "b"),
-        (2.0, "a"),
-        (2.0, "c"),
-    }
+    assert list(rows[0]) == ["group", "graded", "repeat", "fold"]
+    assert len(rows) == 15
+    assert {r["group"] for r in rows if r["graded"] == "1"} == {"a", "c"}
 
 
 @pytest.mark.parametrize(("seed", "valid"), [(5, False), (2, True), (1, False)])
@@ -203,35 +197,6 @@ def test_check_empty_training_fold(
             assert main(["run", str(config), "--no-learning-curve", "--out", str(tmp_path)]) == 0
 
 
-@pytest.mark.parametrize("start", [".1", "0.12345678901234567"])
-def test_time_round_trip(start: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """分组表写出的时刻应能原样交回，不能往返的时刻在检查和导出时就要拒绝。"""
-    config = tmp_path / "bench.toml"
-    config.write_text((HAND / "bench.toml").read_text() + "\nrepeats=1\n", encoding="utf-8")
-    (tmp_path / "outcomes.csv").write_text(
-        "group,branch,outcome,time\n"
-        + "".join(f"{g},{b},{g},{t}\n" for t in (start, "+0.20") for g in "ab" for b in "12"),
-        encoding="utf-8",
-    )
-    split = tmp_path / "split.csv"
-    checked = main(["check", str(config)])
-    exported = main(["split", str(config), "--out", str(split)])
-    if start != ".1":
-        assert checked == exported == 2 and not split.exists()
-        assert capsys.readouterr().err.count("相对时间") == 2
-        return
-    assert checked == exported == 0
-    answer = tmp_path / "answer.csv"
-    answer.write_text(
-        "group,time,a,b\n" + "".join(f"{r['group']},{r['time']},.5,.5\n" for r in read_csv(split)),
-        encoding="utf-8",
-    )
-    assert (
-        main(["run", str(config), "--predictions", f"trial={answer}", "--out", str(tmp_path)]) == 0
-    )
-    assert not capsys.readouterr().err
-
-
 @pytest.mark.parametrize(
     ("column", "code", "word"),
     [("value", "dominant_group", "四分之一"), ("outcome", "numeric_classes", "改为 value")],
@@ -247,7 +212,7 @@ def test_check_and_run_warnings(
     (tmp_path / "outcomes.csv").write_text(f"group,branch,{column}\n" + rows)
     assert main(["check", str(config)]) == 0
     assert word in capsys.readouterr().out
-    point = run(load_bench(config)).timepoints[0]
+    point = run(load_bench(config))
     assert code in point.warnings
     assert bool(point.classes) == (column == "outcome")
 

@@ -5,7 +5,7 @@ from dataclasses import replace
 from unicodedata import category, east_asian_width
 
 from splitfate.types import Result
-from tests.data.samples import multi_result
+from tests.data.samples import single_result
 
 # 只认可基本色、粗体和重置。其他转义序列即使在彩色模式下也必须被发现。
 STYLE_PATTERN = re.compile(r"\x1b\[(?:0|1|2|3[0-7])m")
@@ -27,22 +27,6 @@ def score_bars(text: str) -> list[str]:
 
 
 def eleven_entries() -> Result:
-    """按十一时刻、四份答卷构造两段相同结论，中间有一个不同的时刻，避免跨段误并。"""
-    result = multi_result()
-    times = []
-    for i in range(11):
-        p = result.timepoints[int(i == 5)]
-        entries = {
-            key: replace(e, learning_curve=None)
-            for key, e in {**p.entries, "观察者": p.entries["forest"]}.items()
-        }
-        times.append(
-            replace(
-                p,
-                time=i * 1.5,
-                entries=entries,
-                undecided_parts=None,
-                warnings=("few_replicates", "branch_order_suspect"),
-            )
-        )
-    return replace(result, timepoints=tuple(times))
+    """扩充答卷，检查窄屏能否列全每份成绩。"""
+    result = single_result()
+    return replace(result, entries={f"模型{i}": result.entries["forest"] for i in range(11)})

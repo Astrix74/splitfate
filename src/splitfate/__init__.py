@@ -27,7 +27,6 @@ from .types import (
     Study,
     StudyResult,
     Table,
-    TimeResult,
 )
 
 __all__ = [
@@ -45,7 +44,6 @@ __all__ = [
     "Study",
     "StudyResult",
     "Table",
-    "TimeResult",
     "cells_from_anndata",
     "load_bench",
     "load_study",

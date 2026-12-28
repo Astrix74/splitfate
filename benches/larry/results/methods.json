@@ -129,7 +129,6 @@
       "key": "fate",
       "name": "成熟类型，第 4 和第 6 天",
       "result": {
-        "time": null,
         "classes": [
           "Baso",
           "Ccr7_DC",
@@ -1479,7 +1478,7 @@
       "conditions": []
     }
   ],
-  "schema_version": 2,
+  "schema_version": 3,
   "versus_raw_walk": {
     "cellrank": {
       "estimate": 0.11784895790241134,

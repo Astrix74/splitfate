@@ -116,7 +116,6 @@
       "key": "day9",
       "name": "成熟类型，第 9 天",
       "result": {
-        "time": null,
         "classes": [
           "B",
           "Baso",
@@ -305,5 +304,5 @@
       "conditions": []
     }
   ],
-  "schema_version": 2
+  "schema_version": 3
 }

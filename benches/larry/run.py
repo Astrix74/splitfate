@@ -24,13 +24,13 @@ import numpy as np
 from sklearn.metrics import roc_auc_score  # type: ignore[import-untyped]
 
 from benches.method_comparison import compare, point, progress, summary, write_report
-from splitfate import Study, StudyResult, TimeResult, load_study, run_study
+from splitfate import Result, Study, StudyResult, load_study, run_study
 
 _FOLDER = Path(__file__).parent
 _STUDIES = ("culture", "transplant", "cytokines")
 
 
-def sensitivity(study: Study, fate: TimeResult, path: Path) -> dict[str, object]:
+def sensitivity(study: Study, fate: Result, path: Path) -> dict[str, object]:
     """只换坐标再判主问题。把正式坐标下的留出预测一起交卷，得到两份逻辑回归得分差的配对区间。"""
     with path.open("rb") as stream:
         digest = file_digest(stream, "sha256").hexdigest()
@@ -66,7 +66,7 @@ def sensitivity(study: Study, fate: TimeResult, path: Path) -> dict[str, object]
     }
 
 
-def fatescore(study: Study, point: TimeResult) -> dict[str, int | float]:
+def fatescore(study: Study, point: Result) -> dict[str, int | float]:
     """按 fatescore 的标签定义筛选 myeloid 的评估克隆，用原始随机游走的克隆平均概率算 AUROC。"""
     cells = study.cells
     question = next(q for q in study.questions if q.key == "myeloid")

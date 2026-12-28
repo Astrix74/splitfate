@@ -12,7 +12,7 @@ import pytest
 from splitfate.report.html import render
 from splitfate.scoring.rules import RULES
 from splitfate.types import InputFile, Language
-from tests.data.samples import multi_result, single_result, study_result
+from tests.data.samples import negative_result, single_result, study_result
 
 
 class _OfflinePage(HTMLParser):
@@ -32,7 +32,7 @@ class _OfflinePage(HTMLParser):
 
 def test_all_input_surfaces_are_plain_text() -> None:
     """把标签放入试题、答卷、组、分支、类别、文件和复现设置，确保没有请求入口。"""
-    result = multi_result()
+    result = negative_result()
     payload = '<img src=x onerror="1"> & \''
     bench = replace(
         result.bench,
@@ -43,32 +43,28 @@ def test_all_input_surfaces_are_plain_text() -> None:
         source="source" + payload,
         license="license" + payload,
     )
-    times = []
     name = "answer" + payload
-    for p in result.timepoints:
-        g = replace(
-            p.groups[0],
-            group="group" + payload,
-            branches={"branch" + payload: (0.75, 0.25)},
-            forecasts={name: (0.5, 0.5)},
-            clues={name: 1.0},
-        )
-        times.append(
-            replace(
-                p,
-                groups=(g,),
-                classes=("class" + payload, "red"),
-                entries={name: p.entries["logistic"]},
-                counts=replace(p.counts, ignored_predictions={"ignored" + payload: 3}),
-            )
-        )
+    p = result
+    g = replace(
+        p.groups[0],
+        group="group" + payload,
+        branches={"branch" + payload: (0.75, 0.25)},
+        forecasts={name: (0.5, 0.5)},
+        clues={name: 1.0},
+    )
+    result = replace(
+        p,
+        groups=(g,),
+        classes=("class" + payload, "red"),
+        entries={name: p.entries["logistic"]},
+        counts=replace(p.counts, ignored_predictions={"ignored" + payload: 3}),
+    )
     result = replace(
         result,
         bench=bench,
         inputs=(InputFile("file" + payload, "hash" + payload, 1),),
         settings={"setting" + payload: "value" + payload},
         software={"version" + payload: payload},
-        timepoints=tuple(times),
     )
     page = render(RULES, result, "zh")
     _OfflinePage().feed(page)
@@ -154,11 +150,12 @@ def test_study_inputs_escaped() -> None:
     check = replace(study.checks[2], status="warn", names=("library" + payload,))
     study = replace(study, checks=(check,), accepted={"libraries": "reason" + payload})
     layer = replace(question.strata[-1], column="col" + payload, value="value" + payload)
-    point = question.result.timepoints[0]
+    point = question.result
     item = replace(point.by_class[0], name="type" + payload)
     result = replace(
         question.result,
-        timepoints=(replace(point, by_class=(item,), rare_classes=("rare" + payload,)),),
+        by_class=(item,),
+        rare_classes=("rare" + payload,),
     )
     page = render(
         RULES, replace(study, questions=(replace(question, result=result, strata=(layer,)),)), "zh"

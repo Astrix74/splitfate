@@ -2,7 +2,7 @@
 
 ## 负责什么
 
-按题、按时刻选择参与者，调用[模型](models.md)和[计分](scoring.md)，给出比较、结论和复查线索。
+按题选择参与者，调用[模型](models.md)和[计分](scoring.md)，给出比较、结论和复查线索。
 
 ## 输入和输出
 
@@ -12,7 +12,7 @@
 
 - **GRA-01** 有至少两个分支的组都是成对组，另报它们的上限。有观测表时只评估其中有观测者，否则评估全部成对组。 `test_counts_and_alignment`、`test_no_observations`
 - **GRA-02** 有观测且有结局的组都可训练，单分支组只训练。只有观测的组忽略，分别计数。 `test_training_and_prediction_rows`、`test_counts_and_alignment`
-- **GRA-03** 每个时刻独立选组和训练。多交答卷不会改变上限、评估组及已有成绩。 `test_independent_times`、`test_default_files_and_additional_entry`
+- **GRA-03** 多交答卷不会改变上限、评估组及已有成绩。 `test_default_files_and_additional_entry`
 - **GRA-04** 少于 50 个评估组时提醒。检查时分别列出缺观测的成对组和缺结局的观测组中按编号排序的前五个。 `test_few_groups_threshold`、`test_check_shows_unmatched_group_ids`
 - **GRA-05** 按评估组总体比例找最常见类，计算含其他结局的组数，并列取最小计数。少于 20 或少于 50 且不到五分之一时提醒区间可能过窄。 `test_rare_outcomes`、`test_rare_outcomes_use_only_scored_groups`、`test_tied_majorities_renaming`
 - **GRA-06** 类别基准为逻辑回归，数值基准为岭回归，无观测时取第一份预测表。另与校准游走比较，缺该答卷时 `versus_walk` 为空。 `test_no_observations`、`test_sources_and_paired_walk_comparison`、`test_numeric_model_table_and_curve`
@@ -28,7 +28,7 @@
 
 ## 关键参数和来源
 
-判词比较零时绝对值不超过 1e-9 算零。三个标准误用于减少多份答卷、多时刻下的误报。少见结局门槛见[模拟依据](../method.md#怎样给出误差范围)。
+判词比较零时绝对值不超过 1e-9 算零。三个标准误用于减少多份答卷下的误报。少见结局门槛见[模拟依据](../method.md#怎样给出误差范围)。
 
 ## 已知局限
 

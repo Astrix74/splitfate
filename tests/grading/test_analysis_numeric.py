@@ -12,7 +12,7 @@ from sklearn.linear_model import Ridge
 
 from splitfate import Array, InputError, Interval, load_bench, run, save
 from splitfate.models.baselines import fold_numbers
-from splitfate.types import TimeResult
+from splitfate.types import Result
 from tests.data.paths import HAND
 from tests.grading.examples import two_groups
 
@@ -27,7 +27,7 @@ def test_numeric_files_and_group_identities(tmp_path: Path) -> None:
     result = run(bench, predictions={**fixed, "另一份": other})
     save(result, tmp_path)
     data = json.loads((tmp_path / "result.json").read_text())
-    point = data["timepoints"][0]
+    point = data
     assert before.ceiling == result.ceiling and before.entries["固定"] == result.entries["固定"]
     assert point["classes"] == [] and data["bench"]["unit"] == "秒"
     assert point["warnings"] == ["few_groups"]  # 每组恰好占四分之一，未超过门槛。
@@ -61,11 +61,11 @@ def test_same_binary_question() -> None:
     values = rng.binomial(1, np.repeat(p[ids], counts))
     common = {"group": np.repeat(ids, counts), "branch": np.repeat(np.arange(len(ids)), counts)}
     bench = replace(two_groups(), observations=None, outcomes={**common, "outcome": values})
-    classes = run(bench, predictions={"答卷": {"group": groups, "0": 1 - p, "1": p}}).timepoints[0]
+    classes = run(bench, predictions={"答卷": {"group": groups, "0": 1 - p, "1": p}})
     numbers = run(
         replace(bench, outcomes={**common, "value": values}),
         predictions={"答卷": {"group": groups, "value": p}},
-    ).timepoints[0]
+    )
     for a, b in (
         (numbers.ceiling, classes.ceiling),
         (numbers.undecided, classes.undecided),
@@ -85,7 +85,7 @@ def test_numeric_scale_and_shift() -> None:
     start = x + rng.normal(size=len(ids))
     y = start[:, None] + rng.normal(size=(len(ids), 4))
 
-    def evaluate(offset: float, multiplier: float) -> TimeResult:
+    def evaluate(offset: float, multiplier: float) -> Result:
         """各分支有两条记录，缺少观测的末十组只参与全部成对组的分析。"""
         bench = replace(
             two_groups(),
@@ -100,7 +100,7 @@ def test_numeric_scale_and_shift() -> None:
             observations={"group": ids[:-10], "x": x[:-10]},
         )
         table = {"group": ids, "value": (x + offset) * multiplier}
-        return run(bench, predictions={"预测": table}, learning_curve=False).timepoints[0]
+        return run(bench, predictions={"预测": table}, learning_curve=False)
 
     a, b = evaluate(0, 1), evaluate(1e6, 1000)
     assert list(a.entries) == ["ridge", "forest", "预测"]
@@ -186,14 +186,14 @@ def test_numeric_scale_boundaries(low: float, high: float, advice: str, tmp_path
         result = run(trial, predictions=answer)
         entry = result.entries["极端"]
         assert np.isfinite(astuple(entry.score)).all() and entry.score.se > 0
-        assert np.isfinite(astuple(result.timepoints[0].typical_errors)).all()
+        assert np.isfinite(astuple(result.typical_errors)).all()
         assert entry.typical_error == pytest.approx(
             np.sqrt(np.mean([(v - f) ** 2 for v in (start, end) for f in (limit, 0)])),
             rel=1e-14,
             abs=0,
         )
         save(result, tmp_path)
-        assert json.loads((tmp_path / "result.json").read_bytes())["timepoints"]
+        assert json.loads((tmp_path / "result.json").read_bytes())["ceiling"]
 
 
 def test_smallest_resampled_variation(tmp_path: Path) -> None:
@@ -235,7 +235,7 @@ def test_numeric_row_order_and_branch_names(tmp_path: Path) -> None:
     answer = {"group": groups, "value": rng.normal(size=len(groups))}
     bench = replace(two_groups(), observations=None, outcomes=data)
     first = run(bench, predictions={"预测": answer})
-    assert first.timepoints[0].warnings == ("weighted", "branch_order_suspect")
+    assert first.warnings == ("weighted", "branch_order_suspect")
     order = rng.permutation(len(data["group"]))
     shuffled = replace(bench, outcomes={k: v[order] for k, v in data.items()})
     second = run(shuffled, predictions={"预测": {k: v[::-1] for k, v in answer.items()}})
@@ -246,7 +246,7 @@ def test_numeric_row_order_and_branch_names(tmp_path: Path) -> None:
     swapped = replace(bench, outcomes={**data, "branch": data["branch"][::-1]})
     other = run(swapped, predictions={"预测": answer})
     assert first.ceiling == other.ceiling and first.entries == other.entries
-    assert first.timepoints[0].warnings == other.timepoints[0].warnings
+    assert first.warnings == other.warnings
 
 
 def test_numeric_model_output_before_averaging(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -294,7 +294,7 @@ def test_numeric_split_rechecks_subset(base: float, step: float) -> None:
         "branch": list("AABB" * 50 + "AB" * 10),
         "value": [base, base + step, base, base] * 50 + [base + 1] * 20,
     }
-    point = run(replace(two_groups(), outcomes=data, observations=None)).timepoints[0]
+    point = run(replace(two_groups(), outcomes=data, observations=None))
     if step == 1:
         assert point.undecided_parts is not None
         assert point.undecided_parts.within.estimate == pytest.approx(4 / 3)
@@ -313,7 +313,7 @@ def test_numeric_branch_resolution(step: float) -> None:
         "branch": list("AB" * 60),
         "value": [0, step] * 48 + [1, 1] * 12,
     }
-    point = run(replace(two_groups(), outcomes=data, observations=None)).timepoints[0]
+    point = run(replace(two_groups(), outcomes=data, observations=None))
     assert ("branch_order_suspect" in point.warnings) == (step > 4e-10)
 
 
@@ -326,7 +326,7 @@ def test_numeric_error_resolution(step: float) -> None:
     entry = run(bench, predictions={"已知偏差": table}).entries["已知偏差"]
     assert entry.typical_error == pytest.approx(0 if step < 5e6 else step / np.sqrt(2))
     data["value"][1] = step
-    point = run(bench).timepoints[0]
+    point = run(bench)
     assert point.typical_errors.full_start == pytest.approx(0 if step < 5e6 else step / 2)
 
 
@@ -337,7 +337,7 @@ def test_numeric_controls_without_class_results() -> None:
         "branch": list("AB" * 20),
         "value": np.arange(20).repeat(2),
     }
-    point = run(replace(two_groups(), outcomes=data, observations=None)).timepoints[0]
+    point = run(replace(two_groups(), outcomes=data, observations=None))
     assert point.by_class == point.all_pairs_by_class == point.rare_classes == ()
     assert point.adjusted is None
     assert point.shuffled is not None and point.shuffled.p == 1 / 201
@@ -350,7 +350,7 @@ def test_numeric_split_reuses_validated_boundary() -> None:
         "branch": list("AAAABBBB" * 50),
         "value": [1e9 - 2, 1e9 - 2, 1e9, 1e9] * 100,
     }
-    point = run(replace(two_groups(), outcomes=data, observations=None)).timepoints[0]
+    point = run(replace(two_groups(), outcomes=data, observations=None))
     assert point.undecided_parts is not None
     assert point.undecided_parts.within.estimate == pytest.approx(4 / 3)
     assert "split_unstable" not in point.warnings

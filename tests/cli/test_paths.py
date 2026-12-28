@@ -37,7 +37,7 @@ def test_output_options(
     assert "result.json" in output.out and "groups.csv" in output.out
     _, result, lang, width, actual_color = render.call_args.args
     assert render.call_count == 1 and (lang, width, actual_color) == ("en", 90, color)
-    assert result.timepoints[0].warnings.count("few_groups") == 1
+    assert result.warnings.count("few_groups") == 1
     page = tmp_path / "report.html"
     assert page.exists() == tty and ("report.html" in output.out) == tty
     if tty:
@@ -93,25 +93,6 @@ def test_terminal_error_width(
     lines = capsys.readouterr().err.splitlines()
     assert max(map(len, lines)) < width
     assert " ".join(lines) == plain.strip()
-
-
-def test_distinct_time_labels(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """相邻的大整数应在检查、成绩单和时间轴上保持可区分。"""
-    config = tmp_path / "bench.toml"
-    config.write_bytes((HAND / "bench.toml").read_bytes())
-    labels = ["1000000", "1000001"]
-    (tmp_path / "outcomes.csv").write_text(
-        "group,branch,outcome,time\n"
-        + "".join(f"{g},{b},{g},{t}\n" for t in labels for g in "ab" for b in "12"),
-        encoding="utf-8",
-    )
-    assert main(["check", str(config)]) == 0
-    checked = capsys.readouterr().out
-    assert main(["run", str(config), "--view", "both", "--out", str(tmp_path)]) == 0
-    terminal = capsys.readouterr().out
-    webpage = (tmp_path / "report.html").read_text(encoding="utf-8")
-    for text in (checked, terminal, webpage):
-        assert "1e+06" not in text and all(t in text for t in labels)
 
 
 def test_report_paths(

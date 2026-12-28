@@ -23,7 +23,7 @@ FM06 的 VCAM1 没有变异，通用检查可指定 `--question fate`。`run.py`
 
 ### 耗时和指纹
 
-macOS 上用 Python 3.12.13 分实验运行，从已下载的文件开始，含启动、指纹核对和读写。[实测记录](results/reproduction.tsv)中时间为墙钟秒数，内存为 `/usr/bin/time -l` 测得的单进程峰值常驻内存（MiB）。两次制表和两次汇总分别逐字节一致。
+macOS 上用 Python 3.12.13 分实验运行，从已下载的文件开始，含启动、指纹核对和读写。[实测记录](results/reproduction.tsv)中时间为墙钟秒数，内存为 `/usr/bin/time -l` 测得的单进程峰值常驻内存（MiB）。原实验两次制表和两次汇总分别逐字节一致。耗时沿用原实验记录，指纹对应格式转换后的汇总。
 
 | 实验 | 制表秒数 | 制表峰值 | 计算秒数 | 计算峰值 |
 |---|---:|---:|---:|---:|
@@ -35,7 +35,7 @@ macOS 上用 Python 3.12.13 分实验运行，从已下载的文件开始，含�
 
 ```text
 ef31f331ad31dba3f8f79f40223a0efe05084ea402386c7716f569cc88a63f9b  results/screening.json
-ddc0897736ffd12134980ceca83fa0951c333858b72327042abf1af43c1b8bc4  results/untreated.json
-19884fbafde60e8e059404d382fbb57ab8fda74bdd7821d175789f2736d40f49  results/wm983b.json
-8a099aee56a4a98856d6566fbcd7a6c36498106d8fc862c8aede99a299d96723  results/wm989.json
+96c4a1537810f097ae05b4b0d97bf1cf32ab99a3a639bc63d231f38b3a6751ba  results/untreated.json
+3dec009ff4c759655dcb027a39f732579011e607de6bc7acb63a413bd4cc83cd  results/wm983b.json
+84d9fe8861628a08ac5f466e8389c4cecc5f06f412f75a173926f890d1d23214  results/wm989.json
 ```

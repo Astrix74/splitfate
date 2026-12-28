@@ -68,7 +68,7 @@ def test_summary(graded: tuple[Study, StudyResult], tmp_path: Path) -> None:
     """汇总与公开保存接口逐字段一致，只有计数和统计量，不得泄露克隆、细胞、预测和路径。"""
     study, result = graded
     first = result.questions[0].result
-    assert first and first.timepoints[0].groups
+    assert first and first.groups
     assert result.questions[-1].conditions
     save(result, tmp_path)
     assert not (tmp_path / "groups-conditions.csv").exists()
@@ -102,7 +102,7 @@ def test_fatescore(graded: tuple[Study, StudyResult]) -> None:
     study, result = graded
     answer = result.questions[0].result
     assert answer is not None
-    point = answer.timepoints[0]
+    point = answer
     # 随机游走把两个阳性都排在单核之前，校准版却全是平局。取错类别列也会改变结果。
     probabilities = (0.9, 0.1, 0.6, 0.2, 0.0)
     groups = tuple(
@@ -126,7 +126,7 @@ def test_sensitivity(
     study, result = graded
     answer = result.questions[1].result
     assert answer is not None
-    point = answer.timepoints[0]
+    point = answer
     file = tmp_path / "culture/data/features_day2.npz"
     file.parent.mkdir(parents=True)
     monkeypatch.setattr(run, "_FOLDER", tmp_path)
@@ -212,12 +212,12 @@ def test_select_methods(
         # 三份测试答卷都照抄原始游走，因此相对于它的配对分差和区间都必须为零。
         question = result.questions[1]
         assert question.result
-        point = question.result.timepoints[0]
+        point = question.result
         groups = tuple(
             replace(g, forecasts={**g.forecasts, **dict.fromkeys(names, g.forecasts["walk"])})
             for g in point.groups
         )
-        answer = replace(question.result, timepoints=(replace(point, groups=groups),))
+        answer = replace(point, groups=groups)
         return replace(result, questions=(replace(question, result=answer),))
 
     monkeypatch.setattr(method_comparison, "load_study", load)

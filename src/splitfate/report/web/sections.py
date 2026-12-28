@@ -2,14 +2,14 @@
 
 from html import escape
 
-from ...types import QuestionResult, Result, ScoreRules, TimeResult
+from ...types import QuestionResult, Result, ScoreRules
 from .. import wording
 from ..figures import line_chart
 from ..wording import points
 from .layout import estimate, table
 
 
-def _breakdown(rules: ScoreRules, point: TimeResult, zh: bool) -> str:
+def _breakdown(rules: ScoreRules, point: Result, zh: bool) -> str:
     """只在拆分有效时展示两种差异，明确这里重新选过组。"""
     parts = point.undecided_parts
     if parts is None:
@@ -45,7 +45,7 @@ def _breakdown(rules: ScoreRules, point: TimeResult, zh: bool) -> str:
     return f"<h2>{title}</h2><p>{intro}</p>{table(headers, rows)}"
 
 
-def _comparison(point: TimeResult, zh: bool) -> str:
+def _comparison(point: Result, zh: bool) -> str:
     """用判卷时配对算出的得分差比较每份答卷，命中率仅供直观参考。"""
     baseline = next(iter(point.entries))
     reference = wording.text(wording.REFERENCE, zh)
@@ -89,7 +89,7 @@ def _comparison(point: TimeResult, zh: bool) -> str:
     return f"<h2>{title}</h2><p>{intro}</p>{table(headers, rows)}"
 
 
-def _learning(point: TimeResult, result: Result, zh: bool, slides: bool) -> str:
+def _learning(point: Result, zh: bool) -> str:
     """将同一批组上的学习曲线叠在一起，按最后两档的配对误差范围解释涨幅。"""
     curves = [(k, e.learning_curve) for k, e in point.entries.items() if e.learning_curve]
     if not curves:
@@ -102,14 +102,14 @@ def _learning(point: TimeResult, result: Result, zh: bool, slides: bool) -> str:
     )
     fractions = [p.fraction for p in curves[0][1].points]
     series = [(name, [p.score.estimate for p in curve.points]) for name, curve in curves]
-    slide = ' data-slide="learning"' if slides else ""
+    slide = ' data-slide="learning"'
     text = [
         f"<section{slide}><h2>{title}</h2>",
-        line_chart(title, fractions, series, percent=True),
+        line_chart(title, fractions, series),
         "</section>",
     ]
-    main = result.settings.get("repeats")
-    rounds = result.settings.get("learning_repeats")
+    main = point.settings.get("repeats")
+    rounds = point.settings.get("learning_repeats")
     if isinstance(main, int) and isinstance(rounds, int):
         explanation = (
             f"100% 指每折可用的全部训练组，主表用 {main} 轮，曲线每档用 {rounds} 轮，"
@@ -132,7 +132,7 @@ def _learning(point: TimeResult, result: Result, zh: bool, slides: bool) -> str:
     return "".join(text)
 
 
-def _clues(point: TimeResult, zh: bool) -> str:
+def _clues(point: Result, zh: bool) -> str:
     """每份答卷独立挑选线索最强的十组，保留分支分布和模型预测以便查错。"""
     if not point.groups:
         return ""
@@ -192,7 +192,7 @@ def _clues(point: TimeResult, zh: bool) -> str:
     return "".join(text)
 
 
-def _classes(rules: ScoreRules, point: TimeResult, zh: bool) -> str:
+def _classes(rules: ScoreRules, point: Result, zh: bool) -> str:
     """用变异份额给类型排序，只在有答卷时列出最高分及其提交者。"""
     if not point.by_class and not point.rare_classes:
         return ""
@@ -278,7 +278,7 @@ def _variants(question: QuestionResult, zh: bool) -> str:
     return f"<h2>{title}</h2>{table(headers, rows)}"
 
 
-def _controls(point: TimeResult, result: Result, zh: bool, study: bool) -> str:
+def _controls(point: Result, zh: bool, study: bool) -> str:
     """将环境调整与打乱对照放在一起，说明二者仅供核对主上限。"""
     if not point.adjusted and not point.shuffled:
         return ""
@@ -296,8 +296,8 @@ def _controls(point: TimeResult, result: Result, zh: bool, study: bool) -> str:
         label = "打乱克隆" if study else "打乱组号"
         if not zh:
             label = "Shuffle clones" if study else "Shuffle groups"
-        if "shuffles" in result.settings:
-            n = escape(str(result.settings["shuffles"]))
+        if "shuffles" in point.settings:
+            n = escape(str(point.settings["shuffles"]))
             label += f" {n} 次" if zh else f" {n} times"
         body.append(f"<p>{label} · {wording.control(control.mean, control.sd, control.p, zh)}</p>")
     return "".join(body)
@@ -305,22 +305,19 @@ def _controls(point: TimeResult, result: Result, zh: bool, study: bool) -> str:
 
 def analysis(
     rules: ScoreRules,
-    point: TimeResult,
-    result: Result,
+    point: Result,
     zh: bool,
     question: QuestionResult | None,
-    *,
-    slides: bool,
 ) -> str:
-    """先解释差距和类型，再给出各项比较与明细。多时刻只把总曲线带入演示。"""
+    """先解释差距和类型，再给出各项比较与明细。"""
 
     def section(kind: str, content: str) -> str:
         """没有内容时连标题和演示页一起省略。"""
         if not content:
             return ""
-        return f'<section data-slide="{kind}">{content}</section>' if slides else content
+        return f'<section data-slide="{kind}">{content}</section>'
 
-    body = _learning(point, result, zh, slides)
+    body = _learning(point, zh)
     if question:
         early = _strata(question, zh, early=True)
         if any(e.missed.estimate > rules.zero_tolerance for e in point.entries.values()):
@@ -333,7 +330,7 @@ def analysis(
         body += _comparison(point, zh)
     if question:
         body += _variants(question, zh)
-    body += _controls(point, result, zh, question is not None) + _breakdown(rules, point, zh)
+    body += _controls(point, zh, question is not None) + _breakdown(rules, point, zh)
     if question:
         body += _strata(question, zh, early=False)
     if point.entries:

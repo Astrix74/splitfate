@@ -122,7 +122,7 @@ $$
 - **SCO-05** 分支内按不同记录对估计混合，两项之和等于拆分子集的起点决定不了，分支间差异可为负。 `test_within_and_between_simulations`、`test_numeric_repeated_records`
 - **SCO-06** 0/1 数值题与两类题的分数、区间和拆分一致。每支一条记录且各组分支数相等时，上限等于 ICC(1)。 `test_same_binary_question`、`test_numeric_icc_and_unpaired_outcomes`
 - **SCO-07** 平移和换单位不改变分数，典型误差随单位等比变化。 `test_numeric_scale_and_shift`、`test_numeric_hand_calculation`
-- **SCO-08** 每个时刻用评估组求 √M，低于 1e-46 时拒绝。训练和评估结局、逐行模型输出及提交预测的绝对值超过 10⁹√M 时拒绝。 `test_numeric_scale_boundaries`、`test_numeric_scale_uses_graded_records_at_each_time`、`test_training_limit_checks_each_raw_record`、`test_prediction_limit_by_time_and_row`、`test_numeric_model_output_before_averaging`
+- **SCO-08** 用评估组求 √M，低于 1e-46 时拒绝。训练和评估结局、逐行模型输出及提交预测的绝对值超过 10⁹√M 时拒绝。 `test_numeric_scale_boundaries`、`test_numeric_scale_uses_graded_records`、`test_training_limit_checks_each_raw_record`、`test_prediction_limit_by_row`、`test_numeric_model_output_before_averaging`
 - **SCO-09** 在拆分子集上重新核对数值范围。失稳时仅取消拆分并提示 `split_unstable`。 `test_numeric_split_rechecks_subset`、`test_numeric_split_reuses_validated_boundary`
 - **SCO-10** 典型误差和分支检查把小于 10⁻⁹√M 的差异视为零。 `test_numeric_branch_resolution`、`test_numeric_error_resolution`
 - **SCO-11** 单组占总变异的比例 `[(ȳ_g − mean_g ȳ_g)² + D_g] / (n M)` 超过四分之一时提醒。 `test_check_and_run_warnings`

@@ -12,7 +12,7 @@ import pytest
 
 from benches import method_comparison
 from benches.celltag import run
-from splitfate import Cells, Question, Study, TimeResult, run_study
+from splitfate import Cells, Question, Result, Study, run_study
 
 ROOT = Path(__file__).resolve().parents[1]
 FOLDER = ROOT / "benches/celltag"
@@ -58,7 +58,7 @@ def study() -> Study:
 
 
 @pytest.fixture(scope="module")
-def original(study: Study) -> TimeResult:
+def original(study: Study) -> Result:
     """同一份主问题留出预测供各对照共用。"""
     return method_comparison.point(run_study(study, learning_curve=False))
 
@@ -100,7 +100,7 @@ def test_neighbor_fractions() -> None:
     assert list(tied.values()) == pytest.approx([160 / 319] * 2)
 
 
-def test_early_models(study: Study, original: TimeResult, tmp_path: Path) -> None:
+def test_early_models(study: Study, original: Result, tmp_path: Path) -> None:
     """同一套坐标换行序，两种模型的配对差及区间都应为零。重复编号必须拒绝。"""
     path = tmp_path / "early.npz"
     cells = study.cells
@@ -123,7 +123,7 @@ def test_early_models(study: Study, original: TimeResult, tmp_path: Path) -> Non
         run.early_models(study, original, path)
 
 
-def test_walk_diagnostic(study: Study, original: TimeResult) -> None:
+def test_walk_diagnostic(study: Study, original: Result) -> None:
     """逐组取两份培养的均值。原始和校准游走的分差分别与相应的正式成绩比较。"""
     extra = run.walk_diagnostic(study, original)
     assert extra["mono_observed"] == pytest.approx(0.5)
@@ -140,7 +140,7 @@ def test_walk_diagnostic(study: Study, original: TimeResult) -> None:
         )
 
 
-def test_paired(study: Study, original: TimeResult) -> None:
+def test_paired(study: Study, original: Result) -> None:
     """成对比较按克隆编号对齐，与行序无关。调换两份答卷应同时反转符号和区间端点。"""
     reversed_groups = tuple(
         replace(row, forecasts={"forest": row.forecasts["logistic"]})

@@ -109,7 +109,6 @@
       "key": "fate",
       "name": "第 5 天的成熟类型",
       "result": {
-        "time": null,
         "classes": [
           "Baso/Eos/Mast",
           "Ccr7_DC",
@@ -867,7 +866,6 @@
       "key": "including_immature",
       "name": "第 5 天的成熟与未成熟类型",
       "result": {
-        "time": null,
         "classes": [
           "Baso/Eos/Mast",
           "Ccr7_DC",
@@ -1625,7 +1623,7 @@
       "conditions": []
     }
   ],
-  "schema_version": 2,
+  "schema_version": 3,
   "sensitivity": {
     "early_only": {
       "input": {

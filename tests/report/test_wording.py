@@ -1,4 +1,4 @@
-"""从同一份结果核对两端的提醒归属、时刻范围和投影时的分页。"""
+"""从同一份结果核对两端的提醒归属和投影时的分页。"""
 
 import json
 import shutil
@@ -33,19 +33,17 @@ def test_warning_targets() -> None:
 @pytest.mark.parametrize("scored", [True, False])
 def test_warning_positions(lang: Language, scored: bool) -> None:
     """得分提醒跟随横条，上限提醒跟随上限。没有答卷时两类都要紧跟上限。"""
-    result = single_result()
-    p = result.timepoints[0]
-    p = replace(
+    p = single_result()
+    result = replace(
         p,
         entries=p.entries if scored else {},
         warnings=("branch_order_suspect", "coordinate_leakage", "walk_unavailable"),
     )
-    result = replace(result, timepoints=(p,))
     zh = lang == "zh"
     html = report.render(RULES, result, lang)
     plain = terminal.render(RULES, result, lang, 140, False)
     ceiling = _section(html, "ceiling")
-    branch, coordinates, walk = (wording.warning(c, zh) for c in p.warnings)
+    branch, coordinates, walk = (wording.warning(c, zh) for c in result.warnings)
     assert branch in ceiling
     block = _section(html, "scores") if scored else ceiling
     assert coordinates in block and walk in block
@@ -62,33 +60,25 @@ def test_warning_positions(lang: Language, scored: bool) -> None:
 
 
 @pytest.mark.parametrize("lang", ["zh", "en"])
-def test_time_and_overview_notices(lang: Language) -> None:
-    """中间时刻缺少的提醒不能合并成连续范围，总览也要标出仅在后期出现提醒的题。"""
+def test_overview_notices(lang: Language) -> None:
+    """总览标出有提醒的题，并说明原因。"""
     study = study_result()
     q, other = study.questions
     assert q.result
-    p = q.result.timepoints[0]
-    moments = tuple(
-        replace(p, time=i, warnings=("few_groups",) if i in (1, 3) else ()) for i in range(4)
-    )
+    p = q.result
     study = replace(
-        study, questions=(replace(q, result=replace(q.result, timepoints=moments)), other)
+        study, questions=(replace(q, result=replace(p, warnings=("few_groups",))), other)
     )
     zh = lang == "zh"
     html = report.render(RULES, study, lang)
     nav = _section(html, "overview").split("<nav>")[1]
-    trend = _section(html, "trend")
     message = wording.warning("few_groups", zh)
     assert nav.count("! 提醒" if zh else "! Note") == 1 and message in nav
-    assert trend.count(message) == 1
     plain = overview.render(RULES, study, lang, 140, False)
-    scope = "时刻 1, 3" if zh else "Time 1, 3"
-    assert scope in trend and scope in plain
     assert ("[提醒] 成熟类型" if zh else "[Note] 成熟类型") in plain
 
 
-@pytest.mark.parametrize("multiple", [False, True])
-def test_presenter_paginates_notices(tmp_path: Path, multiple: bool) -> None:
+def test_presenter_paginates_notices(tmp_path: Path) -> None:
     """用本机 Chrome 在窄屏逐屏翻到底，核对提醒原文、图表和页脚不重叠。"""
     chrome = (
         shutil.which("google-chrome")
@@ -98,11 +88,8 @@ def test_presenter_paginates_notices(tmp_path: Path, multiple: bool) -> None:
     if not Path(chrome).is_file():
         pytest.skip("本机没有 Chrome 或 Chromium")
     result = single_result()
-    point = replace(result.timepoints[0], warnings=get_args(WarningCode.__value__))
-    times = (
-        (replace(point, time=0, warnings=()), replace(point, time=1.5)) if multiple else (point,)
-    )
-    html = report.render(RULES, replace(result, timepoints=times), "en")
+    point = replace(result, warnings=get_args(WarningCode.__value__))
+    html = report.render(RULES, point, "en")
     # 外层页面仅负责点按真实控件和读取几何位置，不改变内层报告的脚本与内容安全策略。
     harness = tmp_path / "slides.html"
     harness.write_text(
@@ -150,15 +137,13 @@ window.onload = () => {
     ).stdout
     pages = json.loads(unescape(dom.split("<body>")[1].split("</body>")[0]))
     assert pages[-1][0] == "limits"
-    target = "trend" if multiple else "ceiling"
+    target = "ceiling"
     assert sum(kind == target for kind, *_ in pages) > 1
     for kind, messages, fits, zoom in pages:
         if kind == target or kind == "scores":
             assert fits and zoom >= 0.98 and messages
         if kind == "scores":
             assert wording.warning("coordinate_leakage", False) in messages
-    if multiple:
-        assert all(m.startswith("Time 1.5  ") for _, messages, *_ in pages for m in messages)
-    assert {m.removeprefix("Time 1.5  ") for _, messages, *_ in pages for m in messages} == {
+    assert {m for _, messages, *_ in pages for m in messages} == {
         wording.warning(c, False) for c in point.warnings
     }

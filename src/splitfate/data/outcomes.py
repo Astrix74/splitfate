@@ -1,4 +1,4 @@
-"""按时间、组和分支整理结局，计算数值题的量纲和分支统计量。"""
+"""按组和分支整理结局，计算数值题的量纲和分支统计量。"""
 
 import math
 from dataclasses import dataclass, field
@@ -12,7 +12,7 @@ type _Branch = dict[str | float, list[float]]
 
 @dataclass
 class Outcomes:
-    """保存结局表名和一个时间点的各组分支，等全表读完后再计算分支统计量。"""
+    """保存结局表名和各组分支，等全表读完后再计算分支统计量。"""
 
     where: Location
     groups: dict[str, dict[str, _Branch]] = field(default_factory=dict)
@@ -20,8 +20,8 @@ class Outcomes:
     peaks: dict[str, tuple[float, Location]] = field(default_factory=dict)
 
 
-def read_outcomes(table: Sheet) -> tuple[dict[float | None, Outcomes], tuple[str, ...], bool]:
-    """按时间、组和分支归集结局。是否能拆分由整张表的权重决定。"""
+def read_outcomes(table: Sheet) -> tuple[Outcomes, tuple[str, ...], bool]:
+    """按组和分支归集结局。是否能拆分由整张表的权重决定。"""
     numeric = "value" in table.columns
     if numeric == ("outcome" in table.columns):
         check_spelling(table.header, table.columns, ("outcome", "value"))
@@ -31,11 +31,11 @@ def read_outcomes(table: Sheet) -> tuple[dict[float | None, Outcomes], tuple[str
             f"Use exactly one outcome column in {table.header.en}, outcome for classes or value for numbers.",
         )
     check_spelling(table.header, table.columns, ("weight", "time"))
-    times: dict[float | None, Outcomes] = {}
+    outcomes = Outcomes(table.name)
     classes: set[str] = set()
     weighted = False
     # 同一分支的记录可以交错出现。逐行维护极值，报错时可以指出刚刚越界的行。
-    bounds: dict[tuple[float | None, str, str], tuple[float, float]] = {}
+    bounds: dict[tuple[str, str], tuple[float, float]] = {}
     for row in table.rows:
         group = row.label("group")
         name = row.label("branch")
@@ -52,9 +52,8 @@ def read_outcomes(table: Sheet) -> tuple[dict[float | None, Outcomes], tuple[str
                 f"Enter a positive weight from 1e-100 to 1e100 in {row.where.en}.",
             )
         weighted |= weight != 1.0
-        time = row.time() if "time" in row.values else None
         if "weight" in row.values:
-            key = time, group, name
+            key = group, name
             low, high = bounds.get(key, (weight, weight))
             low, high = min(low, weight), max(high, weight)
             if high / low > 1e12 * (1 + 1e-9):
@@ -63,15 +62,13 @@ def read_outcomes(table: Sheet) -> tuple[dict[float | None, Outcomes], tuple[str
                     f"Check weight in {row.where.en} because the ratio of largest to smallest weight exceeds 1e12 in group {group}, branch {name}.",
                 )
             bounds[key] = low, high
-        if time not in times:
-            times[time] = Outcomes(table.name)
         if isinstance(outcome, float):
-            peaks = times[time].peaks
+            peaks = outcomes.peaks
             if group not in peaks or abs(outcome) > peaks[group][0]:
                 peaks[group] = abs(outcome), row.where
-        branches = times[time].groups.setdefault(group, {})
+        branches = outcomes.groups.setdefault(group, {})
         branches.setdefault(name, {}).setdefault(outcome, []).append(weight)
-    return times, tuple(sorted(classes)), weighted
+    return outcomes, tuple(sorted(classes)), weighted
 
 
 def class_proportions(branch: _Branch, classes: tuple[str, ...]) -> list[float]:
@@ -82,20 +79,18 @@ def class_proportions(branch: _Branch, classes: tuple[str, ...]) -> list[float]:
     return [v / total for v in totals]
 
 
-def check_magnitude(value: float, limit: float, where: Location, when: Location) -> None:
+def check_magnitude(value: float, limit: float, where: Location) -> None:
     """结局和预测共用评估组的尺度，指出越界记录在原表中的位置。"""
     if abs(value) > limit:
         raise InputError(
-            f"{where.zh}，{when.zh}的 value 列绝对值超过评估组变化幅度的 10 亿倍，差别太小，算不准。"
+            f"{where.zh}，value 列绝对值超过评估组变化幅度的 10 亿倍，差别太小，算不准。"
             "请先从所有结局和预测中减去同一个数。",
-            f"In {where.en} at {when.en}, the magnitude in value exceeds a billion times the "
+            f"In {where.en}, the magnitude in value exceeds a billion times the "
             "variation of the scored groups. Please subtract the same number from all outcomes and predictions.",
         )
 
 
-def numeric_limit(
-    outcomes: Outcomes, eligible: set[str], when: Location, low: float, high: float
-) -> float:
+def numeric_limit(outcomes: Outcomes, eligible: set[str], low: float, high: float) -> float:
     """在汇总分支之前按原始记录算出 docs/specs/scoring.md 的 √M，返回结局和预测共用的绝对值上限。"""
     # 全部相同的结局已单独报错。先把结局缩放到 [0, 1]，避免极小的差别平方后变成零。
     scale = high - low
@@ -115,9 +110,9 @@ def numeric_limit(
     # 有效重抽样的总变异可能只有原来的 1e-12 倍。这个下限让最大预测损失除以它后仍是有限数。
     if deviation < 1e-46:
         raise InputError(
-            f"{outcomes.where.zh}，value 列在{when.zh}的变化幅度太小，算不准。"
+            f"{outcomes.where.zh}，value 列的变化幅度太小，算不准。"
             "请给结局和预测换个单位，让数值的差别变大。",
-            f"In {outcomes.where.en} at {when.en}, the variation in value is too small to score "
+            f"In {outcomes.where.en}, the variation in value is too small to score "
             "reliably. Use a smaller unit for both outcomes and predictions.",
         )
     return 1e9 * deviation

@@ -1,10 +1,9 @@
 """把已判好的成绩排成终端可直接打印的文本，分数、结论和提醒与网页共用。"""
 
-from ..types import Language, Result, ScoreRules, StudyResult, TimeResult
+from ..types import Language, Result, ScoreRules, StudyResult
 from . import wording
 from .details import (
     controls,
-    point_label,
     show_breakdown,
     show_classes,
     show_comparison,
@@ -30,7 +29,7 @@ def _axis(size: int) -> str:
     return "0" + " " * (size - 4) + "100"
 
 
-def _score_rows(page: Page, point: TimeResult, names: dict[str, str], study: bool, ci: str) -> None:
+def _score_rows(page: Page, point: Result, names: dict[str, str], study: bool, ci: str) -> None:
     """按可用列宽把得分和横条排在同一行，放不下时把数值另起一行。"""
     zh = page.zh
     ceiling = point.ceiling
@@ -77,7 +76,7 @@ def _score_rows(page: Page, point: TimeResult, names: dict[str, str], study: boo
 
 
 def _single(
-    rules: ScoreRules, page: Page, point: TimeResult, names: dict[str, str], study: bool
+    rules: ScoreRules, page: Page, point: Result, names: dict[str, str], study: bool
 ) -> None:
     """在同一行对照得分、得分区间和距上限的差，末段对全部答卷相同，只标一次。"""
     zh = page.zh
@@ -121,90 +120,11 @@ def _single(
     _notes(page, notes["scores"])
 
 
-def _column_widths(
-    page: Page, headings: list[str], rows: list[list[str]], names: dict[str, str]
-) -> tuple[list[int], list[str], list[str]]:
-    """逐列比较表头和数值的宽度，剩余空间不足时才改用答卷编号。"""
-    cols = list(zip(*rows, strict=True))
-    widths = [max(map(len, col)) for col in cols]
-    for i, label in enumerate(headings):
-        widths[i] = max(widths[i], display_width(label))
-    codes = [f"[{i}]" for i in range(1, len(names) + 1)]
-    titles = list(names.values())
-    full = [max(w, display_width(s)) for w, s in zip(widths[3:], titles, strict=True)]
-    if sum(widths[:3]) + sum(full) + len(widths) + 11 <= page.width:
-        widths[3:] = full
-    else:
-        titles = codes
-        widths[3:] = [max(w, len(s)) for w, s in zip(widths[3:], codes, strict=True)]
-    return widths, codes, titles
-
-
-def _timeline(page: Page, times: tuple[TimeResult, ...], names: dict[str, str]) -> None:
-    """每个时刻一行，只画上限。优先写全答卷名，窄屏改用带对照表的序号。"""
-    zh = page.zh
-    if not names:
-        page.add("没有提交答卷，无法比较得分。" if zh else "No predictions were submitted.")
-    page.add()
-    headings = ["时刻", "上限", "95% 误差范围"] if zh else ["Time", "Ceiling", "95% interval"]
-    rows = [
-        [
-            point_label(p),
-            wording.points(p.ceiling.estimate),
-            span(p.ceiling.low, p.ceiling.high),
-            *(wording.points(p.entries[k].score.estimate) for k in names),
-        ]
-        for p in times
-    ]
-    widths, codes, titles = _column_widths(page, headings, rows, names)
-    # 极多答卷时横向分批，每批都保留时刻、上限和误差范围。
-    start = 3
-    while True:
-        stop = start
-        base = sum(widths[:3]) + 3
-        while stop < len(widths) and base + widths[stop] + 1 + 5 <= page.width:
-            base += widths[stop] + 1
-            stop += 1
-        if start == stop and start < len(widths):
-            stop += 1
-        indices = [0, 1, 2, *range(start, stop)]
-        free = page.width - sum(widths[i] for i in indices)
-        gap = 2 if free >= len(indices) * 2 + 12 else 1
-        size = free - gap * len(indices)
-        if size < 5:
-            # 极端数值使固定列放不下时，仍为每个时刻完整保留原始分数。
-            for t, row in zip(times, rows, strict=True):
-                page.add(f"{headings[0]} {row[0]}  {headings[1]} {row[1]}  {row[2]}")
-                page.lines.append("  " + page.bar(page.width, t.ceiling))
-                for key, entry in t.entries.items():
-                    page.add(f"{names[key]}  {wording.points(entry.score.estimate)}", indent=2)
-            return
-        for j, row in enumerate([headings + titles, *rows]):
-            cells = [pad(row[i], widths[i], right=True) for i in indices]
-            if j == 0:
-                bar = _axis(size)
-            else:
-                bar = page.bar(size, times[j - 1].ceiling)
-                cells[1] = page.paint(cells[1], "1")
-            cells.insert(3, bar)
-            page.lines.append("  " + (" " * gap).join(cells))
-        if stop == len(widths):
-            break
-        page.add()
-        start = stop
-    if codes and titles == codes:
-        page.add()
-        page.items(
-            "", (f"{code} {name}" for code, name in zip(codes, names.values(), strict=True)), "  "
-        )
-
-
 def _reading_notes(
-    rules: ScoreRules, page: Page, times: tuple[TimeResult, ...], names: dict[str, str], study: bool
+    rules: ScoreRules, page: Page, result: Result, names: dict[str, str], study: bool
 ) -> None:
     """说明图例、答卷来源和显示范围，整项研究只解释一次的内容留给总表。"""
-    first = times[0]
-    if not page.ascii and (names or len(times) > 1):
+    if not page.ascii and names:
         page.add(
             "├ ┤ 标出 95% 误差范围，重合时画成 │。"
             if page.zh
@@ -212,16 +132,16 @@ def _reading_notes(
             style="2",
         )
     if not study:
-        page.add(wording.scale(not first.classes, page.zh))
+        page.add(wording.scale(not result.classes, page.zh))
         page.add(wording.text(wording.INTERVAL, page.zh), style="2")
-    if "walk_fit" in first.entries and first.entries["walk_fit"].source == "walk":
+    if "walk_fit" in result.entries and result.entries["walk_fit"].source == "walk":
         page.add(wording.text(wording.WALK, page.zh))
-    if any(e.source in ("walk", "fates") for e in first.entries.values()):
+    if any(e.source in ("walk", "fates") for e in result.entries.values()):
         page.add(wording.text(wording.LATE_CELLS, page.zh))
-    fates = [names[k] for k, e in first.entries.items() if e.source == "fates"]
+    fates = [names[k] for k, e in result.entries.items() if e.source == "fates"]
     if fates:
         page.add(", ".join(fates) + "  " + wording.text(wording.FATES, page.zh))
-    external = [names[k] for k, entry in first.entries.items() if entry.source == "predictions"]
+    external = [names[k] for k, entry in result.entries.items() if entry.source == "predictions"]
     if external:
         label = "预测表（训练过程未核验）  " if page.zh else "From tables (training unverified)  "
         listed = ("、" if page.zh else ", ").join(external)
@@ -233,10 +153,9 @@ def _reading_notes(
                 listed = f"最后 {len(external)} 份" if page.zh else f"last {len(external)} entries"
         page.add(label + listed)
     tol = rules.zero_tolerance
-    if any(
-        not -tol <= p.ceiling.estimate <= 1 + tol
-        or any(not -tol <= e.score.estimate <= p.ceiling.estimate + tol for e in p.entries.values())
-        for p in times
+    if not -tol <= result.ceiling.estimate <= 1 + tol or any(
+        not -tol <= e.score.estimate <= result.ceiling.estimate + tol
+        for e in result.entries.values()
     ):
         page.add(
             "图形只画 0 到 100 分，完整数值见结果文件。"
@@ -245,42 +164,30 @@ def _reading_notes(
         )
     if names and not study:
         page.add(wording.text(wording.MISSED, page.zh))
-    if len(times) == 1 and not study:
+    if not study:
         page.add(wording.text(wording.UNCERTAIN, page.zh))
 
 
 def _header(page: Page, result: Result, study: bool) -> None:
     """先交代问题和重复次数。按实际评估组数分支，不把同一分支的多条记录当作重复。"""
     zh = page.zh
-    first = result.timepoints[0]
     title = page.clean(result.bench.question)
     if page.ascii and not result.bench.question.isascii():
         title = "How much can we predict from the start?"
     page.add(title, bold=True)
-    counts = [p.counts.graded for p in result.timepoints]
-    branches = [[len(g.branches) for g in p.groups] for p in result.timepoints]
-
-    def extent(values: list[int]) -> str:
-        """各时刻使用不同样本时，写出实际范围，不把第一个时刻当作全部。"""
-        low, high = min(values), max(values)
-        return str(low) if low == high else f"{low}-{high}"
-
-    prefix = ""
-    if len(counts) > 1:
-        prefix = "每个时刻  " if zh else "At each time  "
-    elif first.time is not None:
-        prefix = ("时刻 " if zh else "Time ") + point_label(first) + "  "
-    starts = extent(counts)
+    branches = [len(g.branches) for g in result.groups]
+    starts = result.counts.graded
     summary = f"{starts} 个起点" if zh else f"{starts} starting points"
-    if all(branches):
-        total = extent([sum(row) for row in branches])
-        per = extent([n for row in branches for n in row])
+    if branches:
+        total = sum(branches)
+        low, high = min(branches), max(branches)
+        per = str(low) if low == high else f"{low}-{high}"
         summary += (
             f"，每个起点 {per} 份结局，共 {total} 份"
             if zh
             else f", {per} outcomes per start, {total} in total"
         )
-    page.add(prefix + summary)
+    page.add(summary)
     # 类别名称与份额放在同一张表中，避免在成绩条前再列一遍长名单。
     if result.bench.unit:
         unit = page.clean(result.bench.unit)
@@ -296,44 +203,35 @@ def _header(page: Page, result: Result, study: bool) -> None:
 
 def question(rules: ScoreRules, page: Page, result: Result, *, study: bool) -> dict[str, str]:
     """先画上限和成绩条，再解释差距与训练量。后续分层与对照沿用同一份答卷简称。"""
-    times = result.timepoints
-    first = times[0]
-    names = page.names(first.entries, max(9, min(20, page.width // 5)))
+    names = page.names(result.entries, max(9, min(20, page.width // 5)))
     _header(page, result, study)
-    if len(times) == 1:
-        _single(rules, page, first, names, study)
-        if errors := first.typical_errors:
-            unit = result.bench.unit
-            items = wording.errors(
-                errors.mean_guess,
-                ((names[k], e.typical_error) for k, e in first.entries.items()),
-                errors.full_start,
-                page.zh,
-            )
-            shown = page.clean(unit) if unit and (not page.ascii or unit.isascii()) else None
-            label = wording.error_label(shown, page.zh)
-            page.add()
-            page.items(label + "  ", items, "，" if page.zh else ", ")
-            page.add(wording.text(wording.ERROR_GUIDE, page.zh), indent=2)
-    else:
-        _timeline(page, times, names)
-        page.add("横条表示起点上限。" if page.zh else "Each bar shows the ceiling.")
-        moments = ((p.time, p.warnings, p.ceiling.estimate) for p in times)
-        _notes(page, wording.timed_warnings(rules, moments, page.zh))
+    _single(rules, page, result, names, study)
+    if errors := result.typical_errors:
+        unit = result.bench.unit
+        items = wording.errors(
+            errors.mean_guess,
+            ((names[k], e.typical_error) for k, e in result.entries.items()),
+            errors.full_start,
+            page.zh,
+        )
+        shown = page.clean(unit) if unit and (not page.ascii or unit.isascii()) else None
+        label = wording.error_label(shown, page.zh)
         page.add()
-    _reading_notes(rules, page, times, names, study)
+        page.items(label + "  ", items, "，" if page.zh else ", ")
+        page.add(wording.text(wording.ERROR_GUIDE, page.zh), indent=2)
+    _reading_notes(rules, page, result, names, study)
     if names:
-        show_conclusions(page, times, names)
-    if len(times) == 1:
-        show_comparison(page, first, names)
-    show_breakdown(rules, page, times)
-    show_classes(rules, page, times, names)
+        show_conclusions(page, result, names)
+        show_comparison(page, result, names)
+    show_breakdown(rules, page, result)
+    show_classes(rules, page, result, names)
     if study and any(
-        e.missed.estimate > rules.zero_tolerance or e.learning_curve for e in first.entries.values()
+        e.missed.estimate > rules.zero_tolerance or e.learning_curve
+        for e in result.entries.values()
     ):
         page.add()
         page.add("差距从哪里来" if page.zh else "What explains the gap?", bold=True)
-    show_gains(page, times, names)
+    show_gains(page, result, names)
     return names
 
 

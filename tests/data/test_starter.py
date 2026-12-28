@@ -135,8 +135,8 @@ def test_warning_by_question(
     report = run_study(load_study(config), walk=False, learning_curve=False)
     scored, ceiling = report.questions
     code = "coordinate_leakage"
-    assert scored.result.timepoints[0].warnings.count(code) == expected
-    assert code not in ceiling.result.timepoints[0].warnings
+    assert scored.result.warnings.count(code) == expected
+    assert code not in ceiling.result.warnings
     for lang in ("zh", "en"):
         assert main(["check", str(config), "--lang", lang]) == 0
         prefix = warning(code, lang == "zh")[:12]

@@ -3,9 +3,9 @@
 from html import escape
 
 from ..types import (
+    Result,
     ScoreRules,
     Source,
-    TimeResult,
 )
 from . import wording
 from .web.layout import estimate
@@ -67,8 +67,8 @@ def limitations(zh: bool) -> str:
     )
 
 
-def _common_conclusion(point: TimeResult, zh: bool) -> str:
-    """在同一时刻统一解释结论相同的答卷，不把最高分的结论套给其他答卷。"""
+def _common_conclusion(point: Result, zh: bool) -> str:
+    """统一解释结论相同的答卷，不把最高分的结论套给其他答卷。"""
     codes = {e.conclusion for e in point.entries.values()}
     if len(codes) != 1:
         return ""
@@ -76,7 +76,7 @@ def _common_conclusion(point: TimeResult, zh: bool) -> str:
     return label + wording.conclusion(codes.pop(), zh)
 
 
-def score_notes(rules: ScoreRules, point: TimeResult, zh: bool) -> str:
+def score_notes(rules: ScoreRules, point: Result, zh: bool) -> str:
     """在主图和重复结局之后，按答卷原顺序列明来源、区间和判词。"""
     if not point.entries:
         label = "起点决定不了" if zh else "Uncertain"

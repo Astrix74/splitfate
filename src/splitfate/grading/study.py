@@ -6,7 +6,7 @@ from dataclasses import replace
 import numpy as np
 
 from ..data.bench import make_bench, read_fates, start_cells
-from ..data.tables import read_exams
+from ..data.tables import read_exam
 from ..errors import InputError
 from ..models.baselines import CLASSIFIERS, cross_fit
 from ..models.walk import fate_probabilities
@@ -130,7 +130,7 @@ def _score(
     learning_curve: bool,
 ) -> QuestionResult:
     """把游走和逐细胞命运转成普通预测表，连同其他答卷交给同一道题判分。"""
-    (exam,), _ = read_exams(bench, {})
+    exam, _ = read_exam(bench, {})
     inputs = list(study.inputs)
     answers, sources, unavailable = _fate_answers(
         study, question, exam, bench, fates, walk, learning_curve, inputs
@@ -143,19 +143,19 @@ def _score(
         sources=sources,
         walk="walk_fit" if "walk_fit" in answers else None,
     )
-    point = result.timepoints[0]
+    warnings = list(result.warnings)
     if warn_coordinates(study, question):
-        point = replace(point, warnings=(*point.warnings, "coordinate_leakage"))
+        warnings.append("coordinate_leakage")
     if unavailable:
-        point = replace(point, warnings=(*point.warnings, "walk_unavailable"))
+        warnings.append("walk_unavailable")
     result = replace(
-        result, inputs=tuple(dict.fromkeys((*inputs, *result.inputs))), timepoints=(point,)
+        result, inputs=tuple(dict.fromkeys((*inputs, *result.inputs))), warnings=tuple(warnings)
     )
     return QuestionResult(
         question.key,
         question.name,
         result,
-        strata=score_strata(study, question, exam, point),
+        strata=score_strata(study, question, exam, result),
         variants=score_variants(bench, exam),
         branch=question.branch,
     )

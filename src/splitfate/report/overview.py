@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 
-from ..types import Check, Language, QuestionResult, ScoreRules, StudyResult, time_label
+from ..types import Check, Language, QuestionResult, ScoreRules, StudyResult, day_label
 from . import checks as labels
 from . import terminal, wording
 from .details import controls
@@ -25,7 +25,7 @@ def _checks(
             state = "已放行" if zh else "Accepted"
         scope = page.clean(names.get(check.question, check.question) if check.question else "")
         if check.day is not None:
-            day = time_label(check.day)
+            day = day_label(check.day)
             scope = f"第 {day} 天" if zh else f"Day {day}"
         detail = labels.check_detail(check.code, check.status, check.values, check.names, zh)
         prefix = pad(label, 14 if zh else 20) + "  " + pad(state, 6 if zh else 8)
@@ -92,12 +92,9 @@ def _overview(rules: ScoreRules, page: Page, study: StudyResult) -> None:
             link = "见条件对照" if zh else "See condition comparison"
             rows.append([title, "", link, "-", "-"])
             continue
-        if any(
-            p.warnings or p.ceiling.estimate < -rules.zero_tolerance
-            for p in question.result.timepoints
-        ):
+        point = question.result
+        if point.warnings or point.ceiling.estimate < -rules.zero_tolerance:
             title = ("[提醒] " if zh else "[Note] ") + title
-        point = question.result.timepoints[0]
         numeric.add(not point.classes)
         best = max(point.entries, key=lambda name: point.entries[name].score.estimate, default=None)
         row = [
@@ -210,11 +207,7 @@ def _details(rules: ScoreRules, page: Page, question: QuestionResult) -> None:
     zh = page.zh
     names = terminal.question(rules, page, result, study=True)
     _strata(page, question, names, early=True)
-    if names and any(
-        e.missed.estimate > rules.zero_tolerance
-        for point in result.timepoints
-        for e in point.entries.values()
-    ):
+    if names and any(e.missed.estimate > rules.zero_tolerance for e in result.entries.values()):
         page.add(text(wording.UNEXPLAINED, zh))
     if question.variants:
         page.add()
@@ -247,7 +240,7 @@ def render(rules: ScoreRules, result: StudyResult, lang: Language, width: int, c
         "Lineage study" if page.ascii and not study.name.isascii() else page.clean(study.name),
         bold=True,
     )
-    days = ("、" if zh else ", ").join(map(time_label, study.days))
+    days = ("、" if zh else ", ").join(map(day_label, study.days))
     page.add(
         f"{study.cells:,} 个细胞，{study.clones:,} 个克隆，第 {days} 天"
         if zh

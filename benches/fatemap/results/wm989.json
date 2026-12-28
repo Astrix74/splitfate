@@ -125,7 +125,6 @@
       "key": "fate",
       "name": "六类表达状态 / Six expression states",
       "result": {
-        "time": null,
         "classes": [
           "1 · PMEL",
           "2 · IGFBP7",
@@ -302,7 +301,6 @@
       "key": "ngfr",
       "name": "NGFR 表达量 / NGFR expression",
       "result": {
-        "time": null,
         "classes": [],
         "counts": {
           "graded": 77,
@@ -369,7 +367,6 @@
       "key": "acta2",
       "name": "ACTA2 表达量 / ACTA2 expression",
       "result": {
-        "time": null,
         "classes": [],
         "counts": {
           "graded": 77,
@@ -436,7 +433,6 @@
       "key": "axl",
       "name": "AXL 表达量 / AXL expression",
       "result": {
-        "time": null,
         "classes": [],
         "counts": {
           "graded": 77,
@@ -503,7 +499,6 @@
       "key": "vcam1",
       "name": "VCAM1 表达量 / VCAM1 expression",
       "result": {
-        "time": null,
         "classes": [],
         "counts": {
           "graded": 77,
@@ -571,7 +566,6 @@
       "key": "mlana",
       "name": "MLANA 表达量 / MLANA expression",
       "result": {
-        "time": null,
         "classes": [],
         "counts": {
           "graded": 77,
@@ -636,7 +630,7 @@
       "conditions": []
     }
   ],
-  "schema_version": 2,
+  "schema_version": 3,
   "sensitivity_settings": {
     "kmeans_seeds": [
       0,

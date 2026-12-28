@@ -124,9 +124,9 @@ def test_long_check_name_and_missing_ceilings() -> None:
         name="成熟血细胞的类型" * 8,
         variants=(Variant("min2", 19, None), Variant("split_batch", 20, None)),
     )
-    point = fate.result.timepoints[0]
+    point = fate.result
     point = replace(point, by_class=point.by_class[:1], rare_classes=point.classes[1:])
-    fate = replace(fate, result=replace(fate.result, timepoints=(point,)))
+    fate = replace(fate, result=point)
     page = render(
         RULES, replace(study, questions=(fate,), checks=study.checks[:-1]), "zh", 80, False
     )
@@ -193,11 +193,11 @@ def test_only_ceiling_and_rare_classes() -> None:
     study = study_result()
     fate = study.questions[0]
     result = fate.result
-    point = result.timepoints[0]
+    point = result
     point = replace(
         point, entries={}, by_class=(), rare_classes=point.classes, adjusted=None, shuffled=None
     )
-    fate = replace(fate, result=replace(result, timepoints=(point,)), strata=(), variants=())
+    fate = replace(fate, result=point, strata=(), variants=())
     page = render(RULES, replace(study, questions=(fate,)), "zh", 80, False)
     assert "起点上限" in page and "不足 20 组的类型" in page and page.count("粒细胞") == 1
     for absent in (

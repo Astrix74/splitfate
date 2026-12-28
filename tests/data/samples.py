@@ -29,7 +29,6 @@ from splitfate.types import (
     Stratum,
     StudyInfo,
     StudyResult,
-    TimeResult,
     UndecidedParts,
     Variant,
 )
@@ -46,9 +45,9 @@ def _forecast(confidence: float) -> Array:
     return np.column_stack((1 - red, red))
 
 
-def example_exam(time: float | None = None) -> Exam:
-    """构造两轮同色、两轮各半、两轮相反的三类袋子。末个时刻刻意增加相反的组。"""
-    same = 12 if time == 1.5 else 36
+def example_exam(*, negative: bool = False) -> Exam:
+    """两个孔的命运分布可以相同、各半或相反。增加相反的克隆可检验负上限。"""
+    same = 12 if negative else 36
     red = np.zeros((len(_GROUPS), 2), dtype=int)
     red[:same] = 2 * _SIGNAL[:same, None]
     red[same : same + 12] = 1
@@ -56,7 +55,6 @@ def example_exam(time: float | None = None) -> Exam:
     red[same + 12 :, 1] = 2 - red[same + 12 :, 0]
     counts = np.stack((2 - red, red), axis=2)
     return Exam(
-        time=time,
         classes=("blue", "red"),
         groups=_GROUPS,
         branches=tuple(counts / 2),
@@ -78,7 +76,7 @@ def _interval(values: Array) -> Interval:
     return Interval(float(values[0]), float(low), float(high), float(values[1:].std(ddof=1)))
 
 
-def _point(exam: Exam, *, study: bool = False) -> TimeResult:
+def _point(exam: Exam, *, study: bool = False) -> Result:
     """用两类结局的简式生成可逐组复核的样例，不需要导入判卷或训练模块。"""
     n = len(exam.groups)
     draws = np.random.default_rng(0).integers(n, size=(_DRAWS, n))
@@ -128,9 +126,8 @@ def _point(exam: Exam, *, study: bool = False) -> TimeResult:
             )
             curve = LearningCurve(points, _interval(scores[-1] - scores[-2]))
 
-        # 这批固定样本的结论由下面的区间决定，末个时间点用于展示异常提示。
         conclusion: Conclusion = "room_to_improve" if name == "logistic" else "near_ceiling"
-        if exam.time == 1.5:
+        if ceiling[0] < 0:
             conclusion = "above_ceiling"
         entries[name] = Entry(
             source=source,
@@ -179,30 +176,6 @@ def _point(exam: Exam, *, study: bool = False) -> TimeResult:
         float(permuted.std(ddof=1)),
         (1 + int((permuted >= ceiling[0]).sum())) / 201,
     )
-    return TimeResult(
-        time=exam.time,
-        classes=exam.classes,
-        counts=Counts(n, n, n, 0, 0, 0, exam.ignored_predictions),
-        ceiling=_interval(ceiling),
-        undecided=_interval(undecided),
-        undecided_parts=UndecidedParts(n, _interval(within), _interval(undecided - within)),
-        all_pairs_ceiling=_interval(ceiling),
-        by_class=classes,
-        all_pairs_by_class=tuple(
-            ClassShare(c.name, c.groups, c.share, c.ceiling, {}) for c in classes
-        ),
-        rare_classes=(),
-        adjusted=_interval(covariance / reference),
-        shuffled=control,
-        typical_errors=None,
-        entries=entries,
-        warnings=(),
-        groups=groups,
-    )
-
-
-def _result(times: tuple[float | None, ...]) -> Result:
-    """为同一批模拟观测组装复现信息。结局和答卷直接用内存数组，只有观测表按 CSV 计算指纹。"""
     observations = "group,saw_red\n" + "".join(
         f"{group},{red}\n" for group, red in zip(_GROUPS, _SIGNAL, strict=True)
     )
@@ -237,23 +210,38 @@ def _result(times: tuple[float | None, ...]) -> Result:
         inputs=(
             InputFile("observations.csv", sha256(observations.encode()).hexdigest(), len(_GROUPS)),
         ),
-        timepoints=tuple(_point(example_exam(t)) for t in times),
+        classes=exam.classes,
+        counts=Counts(n, n, n, 0, 0, 0, exam.ignored_predictions),
+        ceiling=_interval(ceiling),
+        undecided=_interval(undecided),
+        undecided_parts=UndecidedParts(n, _interval(within), _interval(undecided - within)),
+        all_pairs_ceiling=_interval(ceiling),
+        by_class=classes,
+        all_pairs_by_class=tuple(
+            ClassShare(c.name, c.groups, c.share, c.ceiling, {}) for c in classes
+        ),
+        rare_classes=(),
+        adjusted=_interval(covariance / reference),
+        shuffled=control,
+        typical_errors=None,
+        entries=entries,
+        warnings=(),
+        groups=groups,
     )
 
 
 def single_result() -> Result:
-    """单时间点样例含三份答卷、两条学习曲线和完整的分支拆分。"""
-    return _result((None,))
+    """含三份答卷、两条学习曲线和完整的分支拆分。"""
+    return _point(example_exam())
 
 
-def multi_result() -> Result:
-    """第二个时刻的上限和部分得分为负，起点决定不了的部分大于 1。"""
-    return _result((0.0, 1.5))
+def negative_result() -> Result:
+    """上限和部分得分为负，起点决定不了的部分大于 1。"""
+    return _point(example_exam(negative=True))
 
 
 def study_result() -> StudyResult:
     """手写一项两道题的模拟研究。用红蓝两类的抽样结果模拟两种血细胞，另一题比较两种培养条件。"""
-    base = single_result()
     exam = replace(
         example_exam(),
         classes=("粒细胞", "红细胞"),
@@ -272,7 +260,7 @@ def study_result() -> StudyResult:
         (2, 6),
     )
     result = replace(
-        base,
+        point,
         bench=BenchInfo(
             "模拟血细胞 · 成熟类型",
             "只看第 2 天的细胞，能预测第 6 天的成熟类型吗？",
@@ -282,7 +270,6 @@ def study_result() -> StudyResult:
             study.license,
             None,
         ),
-        timepoints=(point,),
     )
     # 只给达到组数门槛的层和条件对设置成绩，便于查出把缺测显示成零的错误。
     scores = {key: entry.score for key, entry in point.entries.items()}
@@ -322,7 +309,7 @@ def study_result() -> StudyResult:
         Check("collisions", "pass", question="conditions", values={"phi": 0.03}),
     )
     return StudyResult(
-        study, base.software, base.settings, base.inputs, checks, {}, (fate, compare)
+        study, result.software, result.settings, result.inputs, checks, {}, (fate, compare)
     )
 
 
@@ -331,7 +318,7 @@ def large_study_result() -> StudyResult:
     study = study_result()
     fate = study.questions[0]
     result = fate.result
-    point = result.timepoints[0]
+    point = result
     entries = dict(point.entries)
     for key in ("预测方法", "预测方法_fit"):
         entries[key] = replace(entries["walk"], source="fates")
@@ -377,13 +364,12 @@ def large_study_result() -> StudyResult:
             key=f"fate_{i}",
             name=f"成熟类型，第 {i} 天",
             result=replace(
-                result,
+                point,
                 bench=replace(
                     result.bench,
                     name=f"{study.study.name} · 成熟类型，第 {i} 天",
                     question=f"只看第 2 天的细胞，能预测第 {i} 天的成熟类型吗？",
                 ),
-                timepoints=(point,),
             ),
             strata=layers,
         )

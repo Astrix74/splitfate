@@ -10,7 +10,7 @@ import pytest
 
 from splitfate import save, show
 from splitfate.scoring.rules import RULES
-from tests.data.samples import large_study_result, multi_result, single_result, study_result
+from tests.data.samples import large_study_result, negative_result, single_result, study_result
 
 
 def test_show(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
@@ -24,12 +24,12 @@ def test_show(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str
     assert capsys.readouterr().out == "试抽成绩\n"
 
 
-@pytest.mark.parametrize("multiple", [False, True])
-def test_save(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, multiple: bool) -> None:
+@pytest.mark.parametrize("negative", [False, True])
+def test_save(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, negative: bool) -> None:
     """隔离网页渲染，核对三份文件的内容、顺序、语言选择和重复写入的一致性。"""
     render = Mock(return_value="<html>成绩单</html>")
     monkeypatch.setattr("splitfate.report.output.render_html", render)
-    result = multi_result() if multiple else single_result()
+    result = negative_result() if negative else single_result()
     folder = tmp_path / "reports" / "result"
     save(result, folder)
     render.assert_not_called()
@@ -44,46 +44,39 @@ def test_save(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, multiple: bool) -
     assert summary == (folder / "result.json").read_bytes()
     assert details == (folder / "groups.csv").read_bytes()
     data = json.loads(summary)
-    assert set(data) == {"schema_version", "software", "bench", "settings", "inputs", "timepoints"}
-    assert data["schema_version"] == 2
+    assert data["schema_version"] == 3
     with (folder / "groups.csv").open(encoding="utf-8", newline="") as stream:
         rows = list(csv.DictReader(stream))
-    assert len(rows) == sum(t.counts.graded for t in result.timepoints)
-    offset = 0
-    for point, saved in zip(result.timepoints, data["timepoints"], strict=True):
-        assert "groups" not in saved
-        assert saved["undecided_parts"]["groups"] == point.counts.graded
-        assert saved["ceiling"]["estimate"] == point.ceiling.estimate
-        assert list(saved["entries"]) == list(point.entries)
-        for name, entry in saved["entries"].items():
-            assert set(entry) == {
-                "score",
-                "missed",
-                "accuracy",
-                "typical_error",
-                "versus_baseline",
-                "versus_walk",
-                "source",
-                "conclusion",
-                "learning_curve",
-            }
-            assert entry["conclusion"] == point.entries[name].conclusion
-            assert set(entry["score"]) == {"estimate", "low", "high", "se"}
-        for group in point.groups:
-            row = rows[offset]
-            offset += 1
-            assert ("time" in row) == multiple
-            if multiple:
-                assert float(row["time"]) == point.time
-            assert row["group"] == group.group
-            assert float(row["agreement"]) == group.agreement
-            assert json.loads(row["branches"]) == {k: list(v) for k, v in group.branches.items()}
-            assert json.loads(row["forecasts"]) == {k: list(v) for k, v in group.forecasts.items()}
-            assert json.loads(row["clues"]) == group.clues
+    assert len(rows) == result.counts.graded
+    assert "groups" not in data
+    assert data["undecided_parts"]["groups"] == result.counts.graded
+    assert data["ceiling"]["estimate"] == result.ceiling.estimate
+    assert list(data["entries"]) == list(result.entries)
+    for name, entry in data["entries"].items():
+        assert set(entry) == {
+            "score",
+            "missed",
+            "accuracy",
+            "typical_error",
+            "versus_baseline",
+            "versus_walk",
+            "source",
+            "conclusion",
+            "learning_curve",
+        }
+        assert entry["conclusion"] == result.entries[name].conclusion
+        assert set(entry["score"]) == {"estimate", "low", "high", "se"}
+    for row, group in zip(rows, result.groups, strict=True):
+        assert "time" not in row
+        assert row["group"] == group.group
+        assert float(row["agreement"]) == group.agreement
+        assert json.loads(row["branches"]) == {k: list(v) for k, v in group.branches.items()}
+        assert json.loads(row["forecasts"]) == {k: list(v) for k, v in group.forecasts.items()}
+        assert json.loads(row["clues"]) == group.clues
 
 
 def test_study_files(tmp_path: Path) -> None:
-    """按文件重读整份研究。每题只留时间点的汇总，条件对照只展示方阵，不生成逐组数据。"""
+    """按文件重读整份研究。每题只留计分汇总，条件对照只展示方阵，不生成逐组数据。"""
     study = study_result()
     save(study, tmp_path)
     assert {p.name for p in tmp_path.iterdir()} == {
@@ -101,15 +94,13 @@ def test_study_files(tmp_path: Path) -> None:
         "accepted",
         "questions",
     }
-    assert data["schema_version"] == 2
+    assert data["schema_version"] == 3
     assert data["checks"][1]["values"]["pairs"] == 120
     fate, compare = data["questions"]
     assert set(fate) == {"name", "key", "result", "strata", "variants", "conditions"}
     assert fate["strata"][1]["groups"] == 12 and fate["variants"][1]["ceiling"] is None
     point = fate["result"]
-    assert not {"groups", "timepoints", "bench", "inputs", "settings", "software"}.intersection(
-        point
-    )
+    assert not {"groups", "time", "bench", "inputs", "settings", "software"}.intersection(point)
     assert point["entries"]["walk_fit"]["versus_walk"]["estimate"] == 0
     assert point["by_class"][0]["name"] == "粒细胞" and point["shuffled"]["p"] == 1 / 201
     assert compare["result"] is None and compare["conditions"][-1]["groups"] == 11

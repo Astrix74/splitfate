@@ -17,7 +17,6 @@ def _exam(features: Array, branches: Array, rows: Array | None = None) -> Exam:
     """把模拟的特征和两份结局装成试题。默认每组恰好一条观测。"""
     n = len(branches)
     return Exam(
-        time=None,
         classes=tuple(str(i) for i in range(branches.shape[2])) if branches.ndim == 3 else (),
         groups=tuple(f"g{i:04d}" for i in range(n)),
         branches=tuple(branches),

@@ -174,7 +174,6 @@
       "key": "fate",
       "name": "成熟类型，第 4 和第 6 天",
       "result": {
-        "time": null,
         "classes": [
           "Baso",
           "Ccr7_DC",
@@ -975,7 +974,6 @@
       "key": "fate_day6",
       "name": "成熟类型，第 6 天",
       "result": {
-        "time": null,
         "classes": [
           "Baso",
           "Ccr7_DC",
@@ -1518,7 +1516,6 @@
       "key": "myeloid",
       "name": "中性粒细胞与单核细胞，第 4 和第 6 天",
       "result": {
-        "time": null,
         "classes": [
           "Monocyte",
           "Neutrophil"
@@ -1948,7 +1945,6 @@
       "key": "myeloid_day6",
       "name": "中性粒细胞与单核细胞，第 6 天",
       "result": {
-        "time": null,
         "classes": [
           "Monocyte",
           "Neutrophil"
@@ -2378,7 +2374,6 @@
       "key": "maturity_day4",
       "name": "成熟进度，第 4 天",
       "result": {
-        "time": null,
         "classes": [],
         "counts": {
           "graded": 146,
@@ -2628,7 +2623,6 @@
       "key": "maturity_day6",
       "name": "成熟进度，第 6 天",
       "result": {
-        "time": null,
         "classes": [],
         "counts": {
           "graded": 93,
@@ -2875,7 +2869,7 @@
       "conditions": []
     }
   ],
-  "schema_version": 2,
+  "schema_version": 3,
   "fatescore": {
     "eligible": 567,
     "eligible_neutrophil": 293,

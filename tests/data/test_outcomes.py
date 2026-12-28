@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from splitfate.data.config import load_bench
-from splitfate.data.tables import read_exams
+from splitfate.data.tables import read_exam
 from splitfate.errors import InputError
 from tests.data.table_samples import (
     BENCH_CONFIG,
@@ -30,7 +30,7 @@ def test_weighted_proportions() -> None:
         "outcome": list("aababa"),
         "weight": [1, 2, 6, 1, 1, 1],
     }
-    (exam,), _ = read_exams(sample_bench(data), {})
+    exam, _ = read_exam(sample_bench(data), {})
     assert exam.records is None
     np.testing.assert_allclose(exam.branches[0], [[1 / 3, 2 / 3], [1.0, 0.0]])
 
@@ -56,7 +56,6 @@ def test_weighted_proportions() -> None:
         ("group,branch,outcome,weight\n1,A,a,-2\n", 2, "weight", "正数"),
         ("group,branch,outcome,weight\n1,A,a,NaN\n", 2, "weight", "有限"),
         ("group,branch,outcome,weight\n1,A,a,inf\n", 2, "weight", "有限"),
-        ("group,branch,outcome,time\n1,A,a,-inf\n", 2, "time", "有限"),
         (
             OUTCOME_HEADER + "1,A,a\n1,A,b\n2,A,a\n2,B,b\n",
             None,
@@ -70,20 +69,19 @@ def test_outcome_errors(
 ) -> None:
     """损坏的结局表、无效数值和成对组不足都要能从报错找到原文件和位置。"""
     with pytest.raises(InputError) as error:
-        read_exams(sample_bench(write_table(tmp_path, text)), {})
+        read_exam(sample_bench(write_table(tmp_path, text)), {})
     check_error(error, "data.csv", column, reason)
     check_line(str(error.value), line)
 
 
 def test_variation_only_in_graded_groups(tmp_path: Path) -> None:
-    """其他时间、单分支和没有观测的成对组都有 b，也不能给时间 2 的评估组带来变异。"""
-    text = "group,branch,outcome,time\n1,A,a,1\n1,B,a,1\n2,A,b,1\n2,B,b,1\n"
-    text += "1,A,a,2\n1,B,a,2\n2,A,a,2\n2,B,a,2\n3,A,b,2\n4,A,b,2\n4,B,b,2\n"
+    """单分支和没有观测的成对组都有 b，也不能给评估组带来变异。"""
+    text = "group,branch,outcome\n1,A,a\n1,B,a\n2,A,a\n2,B,a\n3,A,b\n4,A,b\n4,B,b\n"
     with pytest.raises(InputError) as error:
-        read_exams(
+        read_exam(
             sample_bench(write_table(tmp_path, text), {"group": [1, 2, 3], "x": [1, 1, 1]}), {}
         )
-    check_error(error, "data.csv", "outcome", "时间点 2", "没有变异可以计分")
+    check_error(error, "data.csv", "outcome", "没有变异可以计分")
     assert "第 6 行" not in str(error.value)
 
 
@@ -95,8 +93,8 @@ def test_stable_weight_sum() -> None:
         "outcome": list("aaababb"),
         "weight": [1e12, 1, 1, 1e12, 1, 1, 1],
     }
-    (original,), _ = read_exams(sample_bench(data), {})
-    (reversed_exam,), _ = read_exams(sample_bench({k: v[::-1] for k, v in data.items()}), {})
+    original, _ = read_exam(sample_bench(data), {})
+    reversed_exam, _ = read_exam(sample_bench({k: v[::-1] for k, v in data.items()}), {})
     compare_exams(original, reversed_exam)
     assert original.branches[0][0, 0] > original.branches[0][0, 1]
 
@@ -108,7 +106,7 @@ def test_weight_magnitude(tmp_path: Path, weight: str) -> None:
         f"{row},{weight}\n" for row in PAIRED_ROWS.splitlines()
     )
     with pytest.raises(InputError) as error:
-        read_exams(sample_bench(write_table(tmp_path, data)), {})
+        read_exam(sample_bench(write_table(tmp_path, data)), {})
     check_error(error, "data.csv", "第 2 行", "weight", "1e-100", "1e100")
 
 
@@ -117,7 +115,7 @@ def test_extreme_weights(tmp_path: Path, a: float, b: float) -> None:
     """同一分支跨类别比较极值，指出首次超出比值上限的行。"""
     data = f"group,branch,outcome,weight\n1,A,a,{a}\n1,B,a,1\n2,A,b,1\n2,B,b,1\n1,A,b,{b}\n"
     with pytest.raises(InputError) as error:
-        read_exams(sample_bench(write_table(tmp_path, data)), {})
+        read_exam(sample_bench(write_table(tmp_path, data)), {})
     check_error(error, "data.csv", "第 6 行", "weight", "1e12")
 
 
@@ -130,7 +128,7 @@ def test_weight_limit_applies_only_within_a_branch(small: float, large: float) -
         "outcome": list("ababb"),
         "weight": [small, large, 1e-100, 1e100, 1],
     }
-    (exam,), _ = read_exams(sample_bench(data), {})
+    exam, _ = read_exam(sample_bench(data), {})
     assert exam.branches[0][0, 0] == pytest.approx(small / (large + small), rel=1e-14, abs=0)
 
 
@@ -144,7 +142,7 @@ def test_numeric_weights_and_alignment() -> None:
         "outcom": [0] * 7,
     }
     table = {"group": list("bca"), "value": [-1e8, 1e100, 1e8]}
-    (exam,), _ = read_exams(sample_bench(outcomes), {"预测": table})
+    exam, _ = read_exam(sample_bench(outcomes), {"预测": table})
     assert not exam.classes and exam.records is None
     np.testing.assert_array_equal(exam.branches[0], [13, 0])
     np.testing.assert_array_equal(exam.spreads[0], [3, 0])
@@ -152,7 +150,7 @@ def test_numeric_weights_and_alignment() -> None:
     np.testing.assert_array_equal(exam.predictions["预测"], [1e8, -1e8, np.nan])
     assert exam.ignored_predictions == {"预测": 1}
     outcomes.pop("weight")
-    (plain,), _ = read_exams(sample_bench(outcomes), {})
+    plain, _ = read_exam(sample_bench(outcomes), {})
     np.testing.assert_array_equal(plain.records[1], [1, 2])
     np.testing.assert_array_equal(plain.spreads[0], [4, 0])
 
@@ -169,7 +167,7 @@ def test_invalid_values(tmp_path: Path, bad: str, forecast: bool) -> None:
         bench = sample_bench(write_table(tmp_path, f"group,branch,value\na,A,1\na,B,{bad}\n"))
         answers = {}
     with pytest.raises(InputError) as error:
-        read_exams(bench, answers)
+        read_exam(bench, answers)
     check_error(error, "data.csv", "第 3 行", "value", "1e100" if "100" in bad else "有限")
 
 
@@ -178,46 +176,45 @@ def test_numeric_headers_and_units(tmp_path: Path) -> None:
     values = {"group": list("aabb"), "branch": list("ABAB"), "value": [1, 2, 3, 4]}
     categorical = {"group": list("aabb"), "branch": list("ABAB"), "outcome": list("0011")}
     with pytest.raises(InputError) as error:
-        read_exams(sample_bench({**values, **categorical}), {})
+        read_exam(sample_bench({**values, **categorical}), {})
     check_error(error, "outcome", "value", "同时")
     with pytest.raises(InputError, match="vlaue.*value"):
-        read_exams(sample_bench(write_table(tmp_path, "group,branch,vlaue\na,A,3\n")), {})
-    read_exams(
+        read_exam(sample_bench(write_table(tmp_path, "group,branch,vlaue\na,A,3\n")), {})
+    read_exam(
         sample_bench({**categorical, "vlaue": [0] * 4}, {"group": list("ab"), "value": [0, 1]}), {}
     )
     with pytest.raises(InputError, match="unit"):
-        read_exams(replace(sample_bench(categorical), unit="米"), {})
+        read_exam(replace(sample_bench(categorical), unit="米"), {})
     with pytest.raises(InputError, match="unit"):
         load_bench(write_table(tmp_path, BENCH_CONFIG + '\nunit = ""\n', "bench.toml"))
     for column in ["value", "Va lue"]:
         with pytest.raises(InputError, match=column):
-            read_exams(sample_bench(values, {"group": list("ab"), column: [0, 1]}), {})
+            read_exam(sample_bench(values, {"group": list("ab"), column: [0, 1]}), {})
     for columns in ["other", "value,x", "vlaue"]:
         fields = ",".join("1" for _ in columns.split(","))
         path = write_table(tmp_path, f"group,{columns}\na,{fields}\n")
         with pytest.raises(InputError) as error:
-            read_exams(sample_bench(values), {"预测": path})
+            read_exam(sample_bench(values), {"预测": path})
         check_error(error, "data.csv", "第 1 行", "value", columns.split(",")[-1])
 
 
-def test_numeric_constant_at_one_time() -> None:
-    """只看评估组的记录。缺观测组有变化也不能救活这个时刻，分支内有变化却足以判卷。"""
+def test_numeric_constant() -> None:
+    """只看评估组的记录。缺观测组有变化也不能救活这道题，分支内有变化却足以判卷。"""
     data = {
-        "group": list("aabbcc") * 2,
-        "branch": list("AB" * 6),
-        "value": [1, 2, 3, 4, 5, 6, 1, 1, 1, 1, 1, 2],
-        "time": [0] * 6 + [2] * 6,
+        "group": list("aabbcc"),
+        "branch": list("AB" * 3),
+        "value": [1, 1, 1, 1, 1, 2],
     }
     obs = {"group": ["a", "b"], "x": [1, 2]}
     with pytest.raises(InputError) as error:
-        read_exams(sample_bench(data, obs), {})
-    check_error(error, "value", "时间点 2", "没有变异")
+        read_exam(sample_bench(data, obs), {})
+    check_error(error, "value", "没有变异")
     data = {
         "group": list("aaaabbbb"),
         "branch": list("AABBAABB"),
         "value": [0, 2] * 4,
     }
-    (exam,), _ = read_exams(sample_bench(data), {})
+    exam, _ = read_exam(sample_bench(data), {})
     np.testing.assert_array_equal(exam.branches, np.ones((2, 2)))
     np.testing.assert_array_equal(exam.spreads, np.ones((2, 2)))
 
@@ -227,7 +224,7 @@ def test_tiny_training_values() -> None:
     x = np.arange(30)
     table = {"group": x.repeat(2), "branch": list("AB" * 30), "value": x.repeat(2) * 1e-200}
     with pytest.raises(InputError) as error:
-        read_exams(sample_bench(table, {"group": x, "x": x}), {})
+        read_exam(sample_bench(table, {"group": x, "x": x}), {})
     check_error(error, "value", "单位", "unit")
 
 
@@ -243,7 +240,7 @@ def test_numeric_branch_precision(offset: float, step: float, advice: str) -> No
         "value": [offset + step * x for x in (0, 1, 0, 2, 3, 2)],
     }
     with pytest.raises(InputError) as error:
-        read_exams(
+        read_exam(
             sample_bench(table),
             {"预测": {"group": ["a", "b"], "value": [offset, offset + 2 * step]}},
         )
@@ -258,21 +255,20 @@ def test_tiny_branch_difference() -> None:
         "value": [0, 1e-200] * 60,
     }
     with pytest.raises(InputError, match="单位"):
-        read_exams(sample_bench(table), {})
+        read_exam(sample_bench(table), {})
 
 
-def test_numeric_scale_uses_graded_records_at_each_time() -> None:
-    """第二个时刻只有低权重记录不同。缺观测组和其他时刻的变异不能掩盖这一点。"""
+def test_numeric_scale_uses_graded_records() -> None:
+    """评估组只有低权重记录不同。缺观测组的变异不能掩盖这一点。"""
     table = {
-        "group": list("aaabbcc") * 2,
-        "branch": list("AABABAB") * 2,
-        "value": [0, 1, 0, 1, 1, 0, 1, 0, 1e-44, 0, 0, 0, 0, 1],
-        "time": [1] * 7 + [2] * 7,
-        "weight": [1e12, 1, 1, 1, 1, 1, 1] * 2,
+        "group": list("aaabbcc"),
+        "branch": list("AABABAB"),
+        "value": [0, 1e-44, 0, 0, 0, 0, 1],
+        "weight": [1e12, 1, 1, 1, 1, 1, 1],
     }
     with pytest.raises(InputError) as error:
-        read_exams(sample_bench(table, {"group": ["a", "b"], "x": [0, 1]}), {})
-    check_error(error, "value", "时间点 2", "单位", "time 2")
+        read_exam(sample_bench(table, {"group": ["a", "b"], "x": [0, 1]}), {})
+    check_error(error, "value", "单位")
 
 
 def test_numeric_mean_with_cancellation() -> None:
@@ -282,23 +278,20 @@ def test_numeric_mean_with_cancellation() -> None:
         "branch": list("AAABAB"),
         "value": [-1e100, 1, 1e100, 0, 1, 2],
     }
-    (exam,), _ = read_exams(sample_bench(table), {})
+    exam, _ = read_exam(sample_bench(table), {})
     assert exam.branches[0][0] == 1 / 3
     assert exam.spreads[0][0] == pytest.approx(2e200 / 3)
 
 
-def test_prediction_limit_by_time_and_row(tmp_path: Path) -> None:
-    """第一时刻的预测恰好踩线。第二时刻的变化幅度减半，同样的预测超界，要指明原表行号。"""
-    data = {
-        "group": list("aabb" * 2),
-        "branch": list("ABAB" * 2),
-        "time": [1] * 4 + [2] * 4,
-        "value": [0, 0, 2, 2, 0, 0, 1, 1],
-    }
-    path = write_table(tmp_path, "group,time,value\na,1,1e9\nb,1,0\na,2,1e9\nb,2,0\n", "pred.csv")
+def test_prediction_limit_by_row(tmp_path: Path) -> None:
+    """预测恰好踩线时通过，变化幅度减半后，同样的预测超界，要指明原表行号。"""
+    data = {"group": list("aabb"), "branch": list("ABAB"), "value": [0, 0, 2, 2]}
+    path = write_table(tmp_path, "group,value\nb,0\na,1e9\n", "pred.csv")
+    read_exam(sample_bench(data), {"试算": path})
+    data["value"] = [0, 0, 1, 1]
     with pytest.raises(InputError) as error:
-        read_exams(sample_bench(data), {"试算": path})
-    check_error(error, "pred.csv", "第 4 行", "时间点 2", "value", "减去", "subtract")
+        read_exam(sample_bench(data), {"试算": path})
+    check_error(error, "pred.csv", "第 3 行", "value", "减去", "subtract")
 
 
 def test_training_limit_checks_each_raw_record(tmp_path: Path) -> None:
@@ -307,6 +300,6 @@ def test_training_limit_checks_each_raw_record(tmp_path: Path) -> None:
         tmp_path, "group,branch,value\na,A,0\na,B,0\nb,A,2\nb,B,2\nc,A,1e16\nc,A,-1e16\n"
     )
     with pytest.raises(InputError) as error:
-        read_exams(sample_bench(path, {"group": list("abc"), "x": [0] * 3}), {})
+        read_exam(sample_bench(path, {"group": list("abc"), "x": [0] * 3}), {})
     check_error(error, "data.csv", "第 6 行", "value", "减去")
-    read_exams(sample_bench(path, {"group": list("ab"), "x": [0] * 2}), {})
+    read_exam(sample_bench(path, {"group": list("ab"), "x": [0] * 2}), {})

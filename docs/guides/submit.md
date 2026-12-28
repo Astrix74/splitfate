@@ -29,6 +29,6 @@ show(result)
 
 自己的模型需实现 `fit(X, Y, weight)` 和 `predict(X)`。每行对应一个早期细胞，权重让每个克隆贡献相同。`Y` 和预测都按类别顺序给出比例，数值题则每行给一个数。
 
-多道题要用 `--question fate` 选一题，替换为自己的题目短名。多时刻通用表还要按 `time` 区分同名组。`graded` 标出要预测的组。`--view web --out out/trial` 只看网页，`--view both` 两种都看。
+多道题要用 `--question fate` 选一题，替换为自己的题目短名。每天分别预测时，每天各出一道题。`graded` 标出要预测的组。`--view web --out out/trial` 只看网页，`--view both` 两种都看。
 
 [输入与报错](../specs/bench.md) · [训练与校准](../specs/models.md) · [怎样读结果](../overview.md#怎样读成绩单)

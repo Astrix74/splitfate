@@ -5,7 +5,7 @@ from collections.abc import Callable
 from html import escape
 from math import floor, log10
 
-from ..types import GroupResult, Interval, TimeResult, time_label
+from ..types import GroupResult, Interval, Result
 from . import wording
 from .wording import points, span
 
@@ -31,7 +31,7 @@ def _ticks(low: float, high: float) -> list[float]:
 
 
 def _score_strips(
-    point: TimeResult,
+    point: Result,
     zh: bool,
     study: bool,
     labels: tuple[str, ...],
@@ -75,7 +75,7 @@ def _score_strips(
     return rows
 
 
-def ruler(point: TimeResult, zh: bool, study: bool) -> str:
+def ruler(point: Result, zh: bool, study: bool) -> str:
     """所有答卷共享同一横轴。越界时扩展整幅图，零分、满分、上限和误差线都保持原位。"""
     limit = point.ceiling
     scores = [limit, *(entry.score for entry in point.entries.values())]
@@ -159,9 +159,9 @@ def _dots(group: GroupResult, low: float, high: float) -> tuple[str, str]:
 
 
 def _branch_labels(
-    groups: list[GroupResult], branch: str | None, total: int, time: float | None, zh: bool
+    groups: list[GroupResult], branch: str | None, total: int, zh: bool
 ) -> tuple[tuple[str, ...], str, str]:
-    """按各组实际的分支名选择列标题，注明取样时刻和省略的组数。"""
+    """按各组实际的分支名选择列标题，注明省略的组数。"""
     n = len(groups)
     branch_names = max((tuple(g.branches) for g in groups), key=len)
     constant = all(tuple(g.branches) == branch_names for g in groups)
@@ -186,18 +186,15 @@ def _branch_labels(
         if zh
         else f"Each row is one start. The closest matches are at the top. {total:,} groups in all."
     )
-    if time is not None:
-        caption = f"{'时刻' if zh else 'Time'} {time_label(time)} · {caption}"
     if total > n:
         caption += f"图中等距选取了 {n} 组。" if zh else f" Showing {n} evenly spaced groups."
     return branches, heading, caption
 
 
 def outcomes(
-    point: TimeResult,
+    point: Result,
     zh: bool,
     *,
-    slide: bool = True,
     unit: str | None = None,
     branch: str | None = None,
 ) -> str:
@@ -209,7 +206,7 @@ def outcomes(
     if total > _SAMPLE:
         groups = [groups[round(i * (total - 1) / (_SAMPLE - 1))] for i in range(_SAMPLE)]
     n = len(groups)
-    branches, heading, caption = _branch_labels(groups, branch, total, point.time, zh)
+    branches, heading, caption = _branch_labels(groups, branch, total, zh)
     cols = len(branches)
     if point.classes:
         axis = "".join(f"<span>{escape(s)}</span>" for s in branches)
@@ -238,7 +235,7 @@ def outcomes(
             f'role="img" aria-label="{tip}" data-tip="{tip}"><title>{tip}</title>'
             f'<rect width="100%" height="100%" fill="transparent"/>{shapes}</svg>'
         )
-    tag = ' data-slide="pairs"' if slide else ""
+    tag = ' data-slide="pairs"'
     scale = "branches" if point.classes else "numeric"
     density = " separated" if n < 140 and point.classes else ""
     return (
@@ -273,10 +270,8 @@ def _axes(
     return grid, axis
 
 
-def line_chart(
-    title: str, times: list[float], series: list[tuple[str, list[float]]], *, percent: bool = False
-) -> str:
-    """时间和训练量共用折线图，横坐标按实际间距排列。读屏说明逐点列出每条线的值。"""
+def line_chart(title: str, fractions: list[float], series: list[tuple[str, list[float]]]) -> str:
+    """学习曲线按训练量画折线，横坐标按实际间距排列。读屏说明逐点列出每条线的值。"""
     values = [v * 100 for _, row in series for v in row]
     ticks = _ticks(min(values), max(values))
     scale = ticks[-1] - ticks[0]
@@ -285,20 +280,17 @@ def line_chart(
         """把百分制分数换算成离图顶的距离，网格线和曲线共用同一个坐标系。"""
         return 100 * (ticks[-1] - value) / scale
 
-    distance = times[-1] - times[0]
-    xs = [100 * (t - times[0]) / distance for t in times]
-    labels = [f"{t * 100:g}%" if percent else time_label(t) for t in times]
+    distance = fractions[-1] - fractions[0]
+    xs = [100 * (t - fractions[0]) / distance for t in fractions]
+    labels = [f"{t * 100:g}%" for t in fractions]
     grid, axis = _axes(ticks, height, xs, labels)
     curves, legend, description, markers, dots = [], [], [], [], []
-    # 时间图首列是上限，学习曲线的每列都是答卷。
-    entries = len(series) if percent else len(series) - 1
-    for i, (name, row) in enumerate(series):
-        number = i + 1 if percent else i
-        color, dash = _STYLES[(number - 1) % len(_STYLES)] if number else ("ink", "none")
-        width = 2 if number else 4
-        style = f'stroke="var(--{color})" stroke-dasharray="{dash}" stroke-width="{width}"'
+    entries = len(series)
+    for number, (name, row) in enumerate(series, 1):
+        color, dash = _STYLES[(number - 1) % len(_STYLES)]
+        style = f'stroke="var(--{color})" stroke-dasharray="{dash}" stroke-width="2"'
         marker = ""
-        if number and entries > len(_STYLES):
+        if entries > len(_STYLES):
             # 按横坐标错开编号，在线段上插值定位，重合的曲线也能分别标出。
             x = 100 * number / (entries + 1)
             j = bisect_left(xs, x)
@@ -309,7 +301,7 @@ def line_chart(
                 f'<span class="marker" aria-hidden="true" style="left:{x}%;top:{y}%">{number}</span>'
             )
         coords = " ".join(f"{x},{height(y * 100)}" for x, y in zip(xs, row, strict=True))
-        link = f' data-entry="{escape(name)}"' if number else ""
+        link = f' data-entry="{escape(name)}"'
         for x, label, value in zip(xs, labels, row, strict=True):
             tip = f"{escape(name)} · {label} · {points(value)}"
             dots.append(

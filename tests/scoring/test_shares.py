@@ -83,7 +83,7 @@ def test_uneven_branches_and_relabeling() -> None:
 def test_paired_intervals_and_extra_forecast() -> None:
     """公共样例直接按红球方差重算所有抽样。多交答卷不得改变已有结果的任何一位。"""
     exam = example_exam()
-    reference = single_result().timepoints[0]
+    reference = single_result()
     forecasts = {
         name: np.array([group.forecasts[name] for group in reference.groups])
         for name in reference.entries

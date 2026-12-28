@@ -8,7 +8,7 @@ from typing import cast
 
 import numpy as np
 
-from ..data.tables import read_exams
+from ..data.tables import read_exam
 from ..scoring.controls import agreement
 from ..scoring.shares import grade
 from ..types import (
@@ -18,9 +18,9 @@ from ..types import (
     Exam,
     Grade,
     Question,
+    Result,
     Stratum,
     Study,
-    TimeResult,
     Variant,
     VariantRule,
 )
@@ -59,7 +59,7 @@ def _subset(
 
 
 def score_strata(
-    study: Study, question: Question, exam: Exam, point: TimeResult
+    study: Study, question: Question, exam: Exam, point: Result
 ) -> tuple[Stratum, ...]:
     """从主成绩取回各份答卷的留出预测，按每层自己的上限和总变异计分。"""
     result = []
@@ -113,7 +113,7 @@ def _by_batch(bench: Bench, outcomes: dict[str, Array]) -> Variant:
         "branch": outcomes["branch"][used],
         key: values,
     }
-    (exam,), _ = read_exams(replace(bench, observations=None, outcomes=data), {})
+    exam, _ = read_exam(replace(bench, observations=None, outcomes=data), {})
     scores = grade(exam.branches, {}, DRAWS, bench.seed, exam.spreads)
     return Variant("split_batch", n, scores.ceiling)
 

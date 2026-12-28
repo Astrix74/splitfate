@@ -19,7 +19,7 @@ from ..report.layout import Page, Progress
 from ..report.output import save, show
 from ..scoring.rules import RULES
 from ..types import Bench, Result, Study, StudyResult, Table
-from .check import check_task, checked_exams, named_checks, show_alerts, write_splits
+from .check import check_task, checked_exam, named_checks, show_alerts, write_splits
 from .demo import clone_comparison, prepare_demo
 from .initialize import initialize
 from .parser import build_parser, output_language
@@ -85,12 +85,6 @@ def _grade(
     """按命令准备题目和答卷，研究先体检，单题直接判卷，保留原始答卷供演示对照。"""
     demo = args.command == "demo"
 
-    def progress(index: int, total: int) -> None:
-        """把计算层传来的时间点序号翻译成读者选择的语言。"""
-        status.update(
-            2, f"正在判卷，时间点 {index}/{total}" if zh else f"Scoring time point {index}/{total}"
-        )
-
     def question(index: int, total: int, name: str) -> None:
         """按所选题目重新编号，避免把题名里的换行和控制字符写入终端。"""
         title = Page(args.lang, shutil.get_terminal_size().columns, False).clean(name)
@@ -127,7 +121,8 @@ def _grade(
         if not result.questions:
             result = replace(result, checks=named_checks(task, result.checks))
     else:
-        result = run(task, predictions=answers, learning_curve=curve, progress=progress)
+        status.update(2, "正在判卷" if zh else "Scoring")
+        result = run(task, predictions=answers, learning_curve=curve)
     return result, answers
 
 
@@ -196,7 +191,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "check":
             return check_task(task, args.lang, zh)
         bench = make_bench(task, task.questions[0]) if isinstance(task, Study) else task
-        write_splits(bench, checked_exams(bench), args.out, zh)
+        write_splits(bench, checked_exam(bench), args.out, zh)
         return 0
     except KeyboardInterrupt:
         notice = (

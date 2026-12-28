@@ -70,9 +70,8 @@ class Bench:
 
 @dataclass(frozen=True)
 class Exam:
-    """一个时间点上检查完毕、可以直接判卷的数据。所有类别列和组行分别对齐 classes 和 groups。"""
+    """检查完毕、可以直接判卷的数据。所有类别列和组行分别对齐 classes 和 groups。"""
 
-    time: float | None
     classes: tuple[str, ...]  # 数值题为空，分支、记录和预测数组都没有类别这一维
     groups: tuple[str, ...]  # 有结局的全部组，按编号排序
     branches: tuple[Array, ...]  # 每组一个 [分支数, 类别数] 的比例数组，或一维的分支平均
@@ -185,7 +184,7 @@ class Entry(Scores):
 
 @dataclass(frozen=True)
 class Counts:
-    """记录该时间点的各类组数，包括读表时忽略的组。"""
+    """记录本题的各类组数，包括读表时忽略的组。"""
 
     graded: int
     training: int
@@ -205,28 +204,6 @@ class GroupResult:
     agreement: float
     forecasts: Mapping[str, tuple[float, ...]]  # 答卷名到预测
     clues: Mapping[str, float]  # 答卷名到线索得分
-
-
-@dataclass(frozen=True)
-class TimeResult:
-    """一个时间点的完整成绩。汇总文件只写统计量，逐组明细另存。"""
-
-    time: float | None
-    classes: tuple[str, ...]
-    counts: Counts
-    ceiling: Interval
-    undecided: Interval
-    undecided_parts: UndecidedParts | None
-    all_pairs_ceiling: Interval
-    by_class: tuple["ClassShare", ...]  # 评估组上的逐类上限和成绩
-    all_pairs_by_class: tuple["ClassShare", ...]  # 全部成对组上的逐类上限
-    rare_classes: tuple[str, ...]  # 出现在不足 20 个评估组中的类别
-    adjusted: Interval | None  # 扣除环境差异后的参考上限，不参与计分
-    shuffled: "Shuffled | None"  # 在每个分支名内打乱组号的对照
-    typical_errors: TypicalErrors | None
-    entries: Mapping[str, Entry]
-    warnings: tuple[WarningCode, ...]
-    groups: tuple[GroupResult, ...]
 
 
 @dataclass(frozen=True)
@@ -270,30 +247,28 @@ class InputFile:
 
 @dataclass(frozen=True)
 class Result:
-    """一次判卷的全部成绩和复现信息。时间点按时间升序排列。"""
+    """一次判卷的全部成绩和复现信息。逐组明细另存。"""
 
     software: Mapping[str, str]
     bench: BenchInfo
     settings: Mapping[str, int | float | bool | str | tuple[float, ...] | None]
     inputs: tuple[InputFile, ...]
-    timepoints: tuple[TimeResult, ...]
-    schema_version: Literal[2] = 2
-
-    def _only_timepoint(self) -> TimeResult:
-        """只在时间点唯一时允许省略选择步骤。"""
-        if len(self.timepoints) != 1:
-            raise ValueError("只有一个时间点时才能使用简写，请从 result.timepoints 选择时间点。")
-        return self.timepoints[0]
-
-    @property
-    def ceiling(self) -> Interval:
-        """取单个时间点在评估组上的起点上限。"""
-        return self._only_timepoint().ceiling
-
-    @property
-    def entries(self) -> Mapping[str, Entry]:
-        """取单个时间点按提交顺序排列的全部答卷。"""
-        return self._only_timepoint().entries
+    classes: tuple[str, ...]
+    counts: Counts
+    ceiling: Interval
+    undecided: Interval
+    undecided_parts: UndecidedParts | None
+    all_pairs_ceiling: Interval
+    by_class: tuple["ClassShare", ...]  # 评估组上的逐类上限和成绩
+    all_pairs_by_class: tuple["ClassShare", ...]  # 全部成对组上的逐类上限
+    rare_classes: tuple[str, ...]  # 出现在不足 20 个评估组中的类别
+    adjusted: Interval | None  # 扣除环境差异后的参考上限，不参与计分
+    shuffled: "Shuffled | None"  # 在每个分支名内打乱组号的对照
+    typical_errors: TypicalErrors | None
+    entries: Mapping[str, Entry]
+    warnings: tuple[WarningCode, ...]
+    groups: tuple[GroupResult, ...]
+    schema_version: Literal[3] = 3
 
 
 @dataclass(frozen=True)
@@ -446,11 +421,11 @@ class StudyResult:
     checks: tuple[Check, ...]
     accepted: Mapping[str, str]
     questions: tuple[QuestionResult, ...]
-    schema_version: Literal[2] = 2
+    schema_version: Literal[3] = 3
 
 
-def time_label(value: float) -> str:
-    """保留能区分不同时刻的精度，只去掉整数后多余的小数点和零。"""
+def day_label(value: float) -> str:
+    """保留采样日精度，只去掉整数后多余的小数点和零。"""
     return str(value).removesuffix(".0")
 
 

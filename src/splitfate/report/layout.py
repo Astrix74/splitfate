@@ -241,14 +241,14 @@ class Page:
         for note in notes:
             self.add(note)
 
-    def bar(self, size: int, value: Interval, ceiling: float | None = None) -> str:
-        """在百分制上用八分之一格显示得分，区间端点就近落格。时序图只画上限。"""
+    def bar(self, size: int, value: Interval, ceiling: float) -> str:
+        """在百分制上用八分之一格显示得分，区间端点就近落格。"""
         solid, shade, dot = self.ink
         units = 1 if self.ascii else 8
         score = max(0, min(size * units, round(value.estimate * size * units)))
         whole, fraction = divmod(score, units)
         boundary = whole + bool(fraction)
-        end = boundary if ceiling is None else max(boundary, min(size, round(ceiling * size)))
+        end = max(boundary, min(size, round(ceiling * size)))
         left = list(solid * whole)
         if fraction:
             left.append("▏▎▍▌▋▊▉"[fraction - 1])
@@ -263,7 +263,7 @@ class Page:
             for pos, char in marks.items():
                 cells[pos] = char
         return (
-            self.paint("".join(cells[:boundary]), "32" if ceiling is not None else "1")
+            self.paint("".join(cells[:boundary]), "32")
             + self.paint("".join(cells[boundary:end]), "33")
             + self.paint("".join(cells[end:]), "2")
         )
