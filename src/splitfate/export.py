@@ -6,8 +6,7 @@ import json
 from contextlib import ExitStack
 from io import TextIOWrapper
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, BinaryIO
 
 import numpy as np
 
@@ -39,8 +38,8 @@ def _configuration(config: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _write_cells(path: Path, cells: Cells) -> None:
-    """按细胞原序逐行压缩，只保留读表时取出的列。固定压缩头，避免时间和临时路径进入文件。"""
+def _write_cells(raw: BinaryIO, cells: Cells) -> None:
+    """按细胞原序逐行压缩，只保留读表时取出的列。固定压缩头，避免时间和目标路径进入文件。"""
     columns = {"cell": cells.cell, "clone": cells.clone, "day": cells.day, "type": cells.type}
     for name, values in cells.columns.items():
         # 例如按 type 分层时只写一次。若映射前后的同名列含义不同，不能悄悄改变分层或分支。
@@ -58,7 +57,6 @@ def _write_cells(path: Path, cells: Cells) -> None:
                 )
         columns[name] = values
     with (
-        path.open("wb") as raw,
         gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as compressed,
         TextIOWrapper(compressed, encoding="utf-8", newline="") as stream,
     ):
@@ -76,7 +74,7 @@ def _conflict(path: Path) -> InputError:
 
 
 def export_study(path: Path, folder: Path) -> Path:
-    """先在同一文件系统内写完整套数据，再逐个独占创建目标文件，最后提交配置。失败只撤回本次创建的文件。"""
+    """独占创建每个文件，数据写完才创建配置。失败只撤回本次创建的文件。"""
     study, config = load_study_with_config(path)
     cells = study.cells
     targets = [folder / "cells.csv.gz"]
@@ -87,18 +85,23 @@ def export_study(path: Path, folder: Path) -> Path:
         if target.exists() or target.is_symlink():
             raise _conflict(target)
     folder.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=folder) as work, ExitStack() as rollback:
-        staging = Path(work)
-        _write_cells(staging / "cells.csv.gz", cells)
-        if cells.features is not None:
-            np.savez_compressed(staging / "features.npz", cell=cells.cell, values=cells.features)
-        (staging / "study.toml").write_text(_configuration(config), encoding="utf-8", newline="\n")
-        # 硬链接不会覆盖预检后出现的同名文件，也无需再复制一次大矩阵。
-        for target in targets:
+    with ExitStack() as rollback:
+
+        def create(target: Path) -> BinaryIO:
+            """预检后若有人抢先创建同名文件，保留对方的文件。写入前就登记回滚，涵盖写到一半的失败。"""
             try:
-                target.hardlink_to(staging / target.name)
+                stream = target.open("xb")
             except FileExistsError:
                 raise _conflict(target) from None
             rollback.callback(target.unlink, missing_ok=True)
+            return stream
+
+        with create(folder / "cells.csv.gz") as raw:
+            _write_cells(raw, cells)
+        if cells.features is not None:
+            with create(folder / "features.npz") as raw:
+                np.savez_compressed(raw, cell=cells.cell, values=cells.features)
+        with create(folder / "study.toml") as raw:
+            raw.write(_configuration(config).encode("utf-8"))
         rollback.pop_all()
     return folder / "study.toml"

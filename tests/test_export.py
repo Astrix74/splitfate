@@ -6,6 +6,7 @@ import json
 import tomllib
 from pathlib import Path
 from shutil import copyfile
+from typing import BinaryIO
 from zipfile import ZipFile
 
 import h5py
@@ -212,22 +213,23 @@ def test_no_overwrite(tmp_path: Path, name: str, capsys: pytest.CaptureFixture[s
 @pytest.mark.parametrize("publish", [False, True])
 def test_failed_export(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, publish: bool) -> None:
     """模拟特征写了一半磁盘满，以及提交最后一份文件时遇到其他进程抢先写入。"""
-    original = Path.hardlink_to
+    original = Path.open
 
-    def link(target: Path, source: Path) -> None:
+    def create(target: Path, mode: str = "r", *args: object, **kwargs: object):
         """在数据已经就位后，让新配置恰好与另一个进程的输出重名。"""
-        if target.name == "study.toml":
+        if target.name == "study.toml" and mode == "xb":
             assert (tmp_path / "cells.csv.gz").exists()
+            assert (tmp_path / "features.npz").exists()
             target.write_bytes(b"other")
-        original(target, source)
+        return original(target, mode, *args, **kwargs)
 
-    def fail(path: Path, **kwargs: object) -> None:
+    def fail(stream: BinaryIO, **kwargs: object) -> None:
         """写入不完整的压缩文件，迫使导出撤回之前的输出。"""
-        path.write_bytes(b"partial")
+        stream.write(b"partial")
         raise OSError("disk full")
 
     if publish:
-        monkeypatch.setattr(Path, "hardlink_to", link)
+        monkeypatch.setattr(Path, "open", create)
     else:
         monkeypatch.setattr(np, "savez_compressed", fail)
     assert main(["export", str(_QUICK / "study.toml"), "--out", str(tmp_path)]) == 2
