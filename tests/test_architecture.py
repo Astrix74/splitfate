@@ -33,6 +33,7 @@ _LAYERS = {
     "splitfate.analysis": 3,
     "splitfate.study": 4,
     "splitfate.starter": 4,
+    "splitfate.export": 4,
     "splitfate.output": 4,
     "splitfate.cli": 5,
     "splitfate": 5,

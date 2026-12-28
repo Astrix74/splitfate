@@ -36,23 +36,29 @@ def test_warning_positions(lang: Language, scored: bool) -> None:
     p = replace(
         p,
         entries=p.entries if scored else {},
-        warnings=("branch_order_suspect", "coordinate_leakage", "walk_unavailable"),
+        warnings=("branch_order_suspect", "coordinate_leakage", "walk_unavailable", "poor_mixing"),
     )
     result = replace(result, timepoints=(p,))
     zh = lang == "zh"
     html = report.render(result, lang)
     plain = terminal.render(result, lang, 140, False)
     ceiling = _section(html, "ceiling")
-    branch, coordinates, walk = (wording.warning(c, zh) for c in p.warnings)
+    branch, coordinates, walk, mixing = (wording.warning(c, zh) for c in p.warnings)
     assert branch in ceiling
     block = _section(html, "scores") if scored else ceiling
-    assert coordinates in block and walk in block
+    assert coordinates in block and walk in block and mixing in block
     assert html.count(coordinates) == plain.count(coordinates[:20]) == 1
     if scored:
         assert branch not in block and coordinates not in ceiling
         assert block.index('class="entry"') < block.index(coordinates)
         assert plain.index(branch[:15]) < plain.index("forest") < plain.index(coordinates[:15])
         assert plain.index(walk[:15]) < plain.index("├ ┤" if zh else "├ and ┤")
+        assert (
+            plain.index("forest")
+            < plain.index(mixing[:15])
+            < plain.index("├ ┤" if zh else "├ and ┤")
+        )
+        assert mixing not in ceiling
     else:
         assert plain.index(coordinates[:15]) < plain.index(
             "没有提交答卷" if zh else "No predictions"
@@ -155,6 +161,7 @@ window.onload = () => {
             assert fits and zoom >= 0.98 and messages
         if kind == "scores":
             assert wording.warning("coordinate_leakage", False) in messages
+            assert wording.warning("poor_mixing", False) in messages
     if multiple:
         assert all(m.startswith("Time 1.5  ") for _, messages, *_ in pages for m in messages)
     assert {m.removeprefix("Time 1.5  ") for _, messages, *_ in pages for m in messages} == {

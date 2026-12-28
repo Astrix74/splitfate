@@ -2,7 +2,16 @@
 
 在仓库根目录选择一份有早期特征的类型题。先运行数据体检，通过后再生成答卷。uv 会按各脚本开头固定的版本建立独立的 Python 3.12 环境，首次运行需要下载依赖。
 
-方法脚本目前只读包含 `cell`、`clone`、`day`、`type` 列的 CSV（可用 gzip 压缩）和 `.npz` 特征，使用 h5ad 或配置了 `columns`、`days`、`missing` 时，请先把数据整理成这种格式并移除这些映射。
+方法脚本只读包含 `cell`、`clone`、`day`、`type` 列的 CSV（可用 gzip 压缩）和 `.npz` 特征。如果使用 h5ad 或配置了 `columns`、`days`、`missing`，先导出标准格式。以题目 `fate` 和最优传输为例。
+
+```sh
+uv run splitfate export data/study.toml --out data/standard
+uv run splitfate check data/standard/study.toml
+uv run methods/transport.py data/standard/study.toml --question fate --out out/transport.csv
+uv run splitfate run data/study.toml --question fate --fates transport=out/transport.csv --out out/results
+```
+
+导出时已经换算了列名、日期和缺失值，原配置和新配置都可用来判卷。导出的文件含逐细胞数据，请留在本机。目标文件夹里已有同名文件时，用 `--out` 换一个文件夹。
 
 例如，先生成 120 个模拟克隆，再用三个脚本预测同一道题。换成自己的数据时，省去第一行并替换研究路径和题目短名。
 

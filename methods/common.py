@@ -4,6 +4,7 @@ import argparse
 import csv
 import gzip
 import math
+import shlex
 import sys
 import tomllib
 from collections.abc import Callable
@@ -50,7 +51,7 @@ def _path(folder: Path, name: str) -> Path:
     return path
 
 
-def _question(config: dict[str, Any], key: str) -> dict[str, Any]:
+def _question(config: dict[str, Any], key: str, path: Path) -> dict[str, Any]:
     """只接受能提交命运表的类型题，尤其不能把结局日误作观测日。"""
     questions = config.get("questions")
     if not isinstance(questions, list) or not all(
@@ -66,8 +67,11 @@ def _question(config: dict[str, Any], key: str) -> dict[str, Any]:
     if {"columns", "days", "missing"} & config.keys() or (
         isinstance(cells, str) and not cells.lower().endswith((".csv", ".csv.gz"))
     ):
+        target = path.parent / "standard"
+        command = shlex.join(["uv", "run", "splitfate", "export", str(path), "--out", str(target)])
         raise ValueError(
-            "方法脚本目前只读列名为 cell、clone、day、type 的 CSV 和 .npz 特征，请先把数据整理成这种格式。"
+            "方法脚本只读含 cell、clone、day、type 的 CSV 和 .npz 特征。"
+            f"请先运行下方命令，再用 {target / 'study.toml'} 运行方法。\n{command}"
         )
     for section, required, optional in (
         (
@@ -225,11 +229,11 @@ def read_study(
     path: Path, key: str, max_cells: int | None = None
 ) -> tuple[States, list[str], list[str], list[int]]:
     """在隔离后的细胞中抽样。只传递 States，早期编号、表头和实际预测列的位置都留给写表端。"""
-    path = path.resolve()
-    with path.open("rb") as file:
+    resolved = path.resolve()
+    with resolved.open("rb") as file:
         config = tomllib.load(file)
-    q = _question(config, key)
-    rows, ids, classes = _read_cells(_path(path.parent, config["cells"]), q)
+    q = _question(config, key, path)
+    rows, ids, classes = _read_cells(_path(resolved.parent, config["cells"]), q)
     if max_cells is not None:
         pool = [(r.day, r.cell) for r in rows if not r.required]
         selected = sample_unbarcoded(pool, len(rows) - len(pool), max_cells, config.get("seed", 0))
@@ -246,7 +250,7 @@ def read_study(
     if not n_start:
         raise ValueError("抽样后没有早期细胞，请增大 --max-cells。")
     outcome = np.array([columns.get(r.label, -1) for r in rows])
-    features = _features(_path(path.parent, config["features"]), ids, cells)
+    features = _features(_path(resolved.parent, config["features"]), ids, cells)
     return (
         States(features, day, n_start, outcome),
         cells[:n_start],

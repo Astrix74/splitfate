@@ -2,6 +2,7 @@
 
 import csv
 import gzip
+import shlex
 import sys
 from pathlib import Path
 
@@ -199,7 +200,9 @@ def test_coordinates_do_not_change_inputs(tmp_path: Path, source: str) -> None:
 )
 def test_unsupported_input_format(tmp_path: Path, field: str) -> None:
     """核心能处理的新格式在独立脚本需先整理，不能忽略配置或误报未知字段。"""
-    path = _study(tmp_path)
+    folder = tmp_path / "my data"
+    folder.mkdir()
+    path = _study(folder)
     text = path.read_text()
     path.write_text(field + "\n" + text if "=" in field else text.replace("cells.csv.gz", field))
     with pytest.raises(ValueError) as error:
@@ -207,3 +210,12 @@ def test_unsupported_input_format(tmp_path: Path, field: str) -> None:
     assert "不认识" not in str(error.value)
     for name in ("cell", "clone", "day", "type", "CSV", ".npz"):
         assert name in str(error.value)
+    assert shlex.split(str(error.value).splitlines()[-1]) == [
+        "uv",
+        "run",
+        "splitfate",
+        "export",
+        str(path),
+        "--out",
+        str(folder / "standard"),
+    ]

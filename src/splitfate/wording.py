@@ -92,6 +92,15 @@ _WARNINGS: dict[str, tuple[WarningTarget, str, str]] = {
         "没有可以当作终点的无条码晚期细胞，随机游走没有参加。",
         "The random walk did not take part because no unbarcoded late cells could serve as end points.",
     ),
+    "poor_mixing": (
+        "scores",
+        "随机游走、最优传输等靠相似性连接早晚细胞的方法可能得分偏低，因为早期细胞附近很少有晚期细胞。只学早期细胞的方法和起点上限不受影响。",
+        (
+            "Random walks, optimal transport and similar methods may score poorly because early "
+            "cells have few late neighbors. Methods trained only on early cells and the ceiling "
+            "are unaffected."
+        ),
+    ),
     "branch_order_unchecked": (
         "ceiling",
         "使用相同分支名称的组太少，没有检查各分支的条件是否相同。",
@@ -274,6 +283,7 @@ CHECK_NAMES = {
     "similarity": ("姐妹细胞更相像", "Sister similarity"),
     "libraries": ("个别文库", "Individual libraries"),
     "collisions": ("条码撞车", "Barcode collisions"),
+    "mixing": ("早晚细胞相邻", "Early-late mixing"),
 }
 CHECK_STATES = {
     "pass": ("通过", "Pass"),
@@ -397,6 +407,24 @@ def check_detail(
             count = f"{values['checked']:,g}"
             return f"已查 {count} 个文库" if zh else f"Libraries checked  {count}"
         return ""
+    if code == "mixing":
+        if status == "skip":
+            early, late = values["early"], values["late"]
+            return (
+                f"无条码细胞早期 {early:,g} 个、晚期 {late:,g} 个，两边各需至少 100 个"
+                if zh
+                else f"Found {early:,g} early and {late:,g} late cells without barcodes. At least 100 of each are needed."
+            )
+        fraction = f"{values['late_fraction']:.2%}"
+        # 舍入到门槛时仍要看出实际占比为什么触发提醒。
+        if status == "warn" and fraction == "5.00%":
+            fraction = "<5%"
+        return (
+            f"早期细胞的 15 个近邻中，晚期细胞平均占 {fraction}，均匀混合时约为 50%"
+            if zh
+            else f"Late cells make up {fraction} of the 15 nearest neighbors of early cells "
+            "on average (about 50% if well mixed)."
+        )
     if "phi" in values:
         if values["phi"] > 1:
             return (

@@ -179,6 +179,17 @@ def test_fate_tables_and_inputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         )
 
 
+def test_no_mixing_notice_when_walk_cannot_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    """晚期细胞充足但全部没有注释时，体检仍看坐标。实际没有用晚期细胞的答卷就不提示得分受影响。"""
+    study = replace(load_study(_QUICK / "study.toml"), folds=2, repeats=1)
+    study.cells.type[study.cells.clone == ""] = ""
+    monkeypatch.setattr("splitfate.analysis.CLASSIFIERS", {"logistic": CLASSIFIERS["logistic"]})
+    report = run_study(study, learning_curve=False)
+    assert report.checks[-1].code == "mixing" and report.checks[-1].status == "warn"
+    point = report.questions[0].result.timepoints[0]
+    assert "walk_unavailable" in point.warnings and "poor_mixing" not in point.warnings
+
+
 def test_strata_keep_held_predictions(monkeypatch: pytest.MonkeyPatch) -> None:
     """每层二十个评估组。第一层的两孔完全相同，第二层全部相反，另有一组只报数量。"""
     rows = []

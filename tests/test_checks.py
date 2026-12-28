@@ -7,7 +7,7 @@ import pytest
 
 from splitfate.checks import inspect
 from splitfate.shares import split_shares
-from splitfate.types import Cells, Question, Study
+from splitfate.types import Cells, Check, Question, Study
 
 _FATE = Question("fate", "命运", "会变成什么？", "一起培养", (6,), "well")
 
@@ -233,3 +233,98 @@ def test_ties_and_odd_groups() -> None:
     check = inspect(Study("三细胞", "条码", cells, (_FATE,)))[0]
     assert check.status == "stop"
     assert check.values == {"pairs": 100, "probability": 0.5, "p": 1.0}
+
+
+def _unbarcoded(early: np.ndarray, late: np.ndarray) -> Study:
+    """构造两天的无条码细胞，编号和日期相关，不能按编号优先挑选等距邻居。"""
+    n = len(early) + len(late)
+    cells = Cells(
+        np.arange(n).astype(str),
+        np.full(n, ""),
+        np.repeat([2, 6], [len(early), len(late)]),
+        np.full(n, ""),
+        {"well": np.full(n, "")},
+        np.vstack((early, late)),
+    )
+    return Study("早晚相邻", "同一祖先", cells, (replace(_FATE, start_days=(2,)),), seed=11)
+
+
+@pytest.mark.parametrize(("clusters", "status"), [(4, "warn"), (5, "pass")])
+def test_mixing_threshold(clusters: int, status: str) -> None:
+    """每团 15 个早期细胞和 1 个晚期细胞，余下的早期细胞各自只挨着早期。正好 5% 时通过。"""
+    early = np.minimum(np.arange(100) // 15, clusters)
+    late = np.r_[np.arange(clusters), np.full(100 - clusters, clusters + 1)]
+    study = _unbarcoded(early[:, None] * 1e290, late[:, None] * 1e290)
+    assert inspect(study)[-1] == Check(
+        "mixing",
+        status,
+        "fate",
+        values={"early": 100, "late": 100, "sample": 100, "late_fraction": clusters / 100},
+    )
+
+
+def test_mixing_scope_and_ties() -> None:
+    """全部重合时除自身外每个邻居机会相同。只数无条码细胞，早晚任一侧不足 100 个都跳过。"""
+    study = _unbarcoded(np.zeros((100, 2)), np.zeros((120, 2)))
+    (q,) = study.questions
+    questions = (q, replace(_FATE, key="ceiling"), replace(q, key="numeric", outcome="size"))
+    checks = [c for c in inspect(replace(study, questions=questions)) if c.code == "mixing"]
+    assert checks == [
+        Check(
+            "mixing",
+            "pass",
+            "fate",
+            values={
+                "early": 100,
+                "late": 120,
+                "sample": 100,
+                "late_fraction": pytest.approx(100 / 199),
+            },
+        )
+    ]
+    for day, other in [(2, 120), (6, 100)]:
+        clone = study.cells.clone.copy()
+        clone[np.flatnonzero(study.cells.day == day)[99:]] = "t"
+        check = inspect(replace(study, cells=replace(study.cells, clone=clone)))[-1]
+        assert check.code == "mixing" and check.status == "skip"
+        assert sorted(check.values.values()) == [99, other]
+
+
+def test_mixing_sample_and_order() -> None:
+    """对照独立的逐行全排序。抽样不受行序、其他题目、条码细胞的坐标或类型筛选影响。"""
+    rng = np.random.default_rng(4)
+    study = _unbarcoded(rng.normal(size=(2003, 2)), rng.normal(size=(2050, 2)))
+    cells = study.cells
+    cells.clone[[3, 2050]] = "tag"
+    rng = np.random.default_rng(study.seed)
+    sample = []
+    for day in (2, 6):
+        rows = np.flatnonzero((cells.day == day) & (cells.clone == ""))
+        sample.extend(rng.choice(sorted(rows, key=cells.cell.__getitem__), 2000, replace=False))
+    points = cells.features[sample]
+    hits = 0
+    for i, row in enumerate(points[:2000]):
+        distances = np.linalg.norm(points - row, axis=1)
+        distances[i] = np.inf
+        hits += np.count_nonzero(distances.argsort()[:15] >= 2000)
+    check = inspect(study)[-1]
+    assert check.values == {
+        "early": 2002,
+        "late": 2049,
+        "sample": 2000,
+        "late_fraction": hits / 30000,
+    }
+    cells.features[cells.clone != ""] = 1e300
+    cells.type[:] = "x"
+    reverse = Cells(
+        cells.cell[::-1],
+        cells.clone[::-1],
+        cells.day[::-1],
+        cells.type[::-1],
+        {"well": cells.columns["well"][::-1]},
+        cells.features[::-1],
+    )
+    q = replace(study.questions[0], drop=("x",))
+    assert (
+        inspect(replace(study, cells=reverse, questions=(replace(q, key="first"), q)))[-1] == check
+    )

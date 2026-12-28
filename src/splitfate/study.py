@@ -238,6 +238,7 @@ def _score(
     fates: Mapping[str, Table],
     walk: bool,
     learning_curve: bool,
+    poor_mixing: bool,
 ) -> QuestionResult:
     """把游走和逐细胞命运转成普通预测表，连同其他答卷交给同一道题判分。"""
     (exam,), _ = read_exams(bench, {})
@@ -279,6 +280,9 @@ def _score(
         point = replace(point, warnings=(*point.warnings, "coordinate_leakage"))
     if unavailable:
         point = replace(point, warnings=(*point.warnings, "walk_unavailable"))
+    # answers 只含实际交卷的随机游走和逐细胞命运表，普通预测表不推断其信息来源。
+    if poor_mixing and answers:
+        point = replace(point, warnings=(*point.warnings, "poor_mixing"))
     result = replace(
         result, inputs=tuple(dict.fromkeys((*inputs, *result.inputs))), timepoints=(point,)
     )
@@ -334,6 +338,7 @@ def run_study(
     # 直接构造的 Study 也先核对列名、日期和放行理由，再把所选题目交给体检。
     benches = [make_bench(study, q) for q in selected]
     checks = inspect(replace(study, questions=selected))
+    poor_mixing = {c.question for c in checks if c.code == "mixing" and c.status == "warn"}
     cells = study.cells
     info = StudyInfo(
         study.name,
@@ -364,6 +369,7 @@ def run_study(
                     fates,
                     walk,
                     learning_curve,
+                    poor_mixing=q.key in poor_mixing,
                 )
                 assert answer.result is not None
                 inputs.extend(answer.result.inputs)

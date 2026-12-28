@@ -1,4 +1,4 @@
-"""提供离线演示、生成配置、检查试题、导出分组和判卷命令，按读者选择的语言展示结果。"""
+"""提供离线演示、生成配置、导出研究、检查试题、导出分组和判卷命令，按读者选择的语言展示结果。"""
 
 import argparse
 import codecs
@@ -15,6 +15,7 @@ from .analysis import count_groups, input_warnings, run, training_folds
 from .cells import load_study, make_bench
 from .checks import inspect
 from .demos import chaos, clones, world
+from .export import export_study
 from .models import fold_numbers
 from .output import save, show
 from .overview import render_checks
@@ -40,14 +41,16 @@ class _Parser(argparse.ArgumentParser):
             zh = (
                 f"请补上必填参数 {detail}。"
                 if detail != "command"
-                else "请选择 demo、init、check、split 或 run 命令。"
+                else "请选择 demo、init、export、check、split 或 run 命令。"
             )
         elif message.startswith("unrecognized arguments"):
             zh = f"无法识别参数 {detail}，请检查拼写。"
         elif message.startswith("argument --lang"):
             zh = "请在 --lang 后填写 zh 或 en。"
-        elif message.startswith(("argument {demo,init,check,split,run}", "argument command")):
-            zh = "命令无效，请使用 demo、init、check、split 或 run。"
+        elif message.startswith(
+            ("argument {demo,init,export,check,split,run}", "argument command")
+        ):
+            zh = "命令无效，请使用 demo、init、export、check、split 或 run。"
         elif message.startswith(("argument {clones,world,chaos}", "argument example")):
             zh = "演示名称无效，请使用 clones、world 或 chaos。"
         else:
@@ -116,7 +119,7 @@ def _parser(zh: bool) -> _Parser:
 
     common(parser)
     commands = parser.add_subparsers(
-        dest="command", required=True, metavar="{demo,init,check,split,run}"
+        dest="command", required=True, metavar="{demo,init,export,check,split,run}"
     )
     for name, purpose in (
         (
@@ -130,6 +133,12 @@ def _parser(zh: bool) -> _Parser:
             "从 CSV 或 h5ad 生成研究配置"
             if zh
             else "Create a study configuration from CSV or h5ad",
+        ),
+        (
+            "export",
+            "导出标准谱系表和特征，供外部方法使用"
+            if zh
+            else "Export a standard lineage table and features for external methods",
         ),
         (
             "check",
@@ -194,7 +203,14 @@ def _parser(zh: bool) -> _Parser:
                 else "Configuration filename next to the data (default: study.toml)",
             )
             continue
-        if name == "demo":
+        if name == "export":
+            sub.add_argument(
+                "config",
+                type=Path,
+                metavar="study.toml",
+                help="谱系研究配置文件" if zh else "Study configuration file",
+            )
+        elif name == "demo":
             sub.add_argument(
                 "example",
                 choices=("clones", "world", "chaos"),
@@ -218,7 +234,11 @@ def _parser(zh: bool) -> _Parser:
                 else "Select questions by key (repeatable). Select just one for submissions or splits",
             )
         if name != "check":
-            if name == "split":
+            if name == "export":
+                target = (
+                    "标准研究文件夹，同名文件不覆盖" if zh else "Output directory (no overwriting)"
+                )
+            elif name == "split":
                 target = "分组表 CSV 文件" if zh else "Output CSV for the splits"
             else:
                 target = "结果文件夹" if zh else "Output directory"
@@ -708,6 +728,15 @@ def main(argv: Sequence[str] | None = None) -> int:
                 emit=lambda text: print(_printable(text, sys.stdout)),
                 check=lambda study: _check(study, lang, zh, initializing=True),
             )
+        if args.command == "export":
+            config = export_study(args.config, args.out)
+            target = _printable(config, sys.stdout)
+            print(
+                f"已导出研究。外部方法请使用 {target}。"
+                if zh
+                else f"Study exported. Use {target} with external methods."
+            )
+            return 0
         if args.command in ("run", "demo"):
             return _score(args, zh)
         task = _load(args)

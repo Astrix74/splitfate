@@ -89,6 +89,8 @@ uv run splitfate run data/study.toml --out out/culture --lang en
 
 Set `coordinates` at the top of the configuration. Use `"unbarcoded"` for coordinates fitted on unbarcoded cells only, `"early"` for early cells only, `"all"` for all cells, or `"fixed"` for coordinates supplied by a pretrained model, external reference or simulation formula. With `"all"` or no setting, prediction questions warn that scores may be inflated. This does not affect the ceiling.
 
+To run [optimal transport, CellRank or CoSpar](methods/README.md), first run `uv run splitfate export data/study.toml --out data/standard --lang en`, then pass `data/standard/study.toml` to the method script.
+
 **Start with a small table.** Try estimating the ceiling for four clones. Create a folder named `out/example/` and save this **lineage table** there as `cells.csv`, with one row per cell. The first three clones have the same outcome in both wells. The fourth has different outcomes.
 
 ```csv

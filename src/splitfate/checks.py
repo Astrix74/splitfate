@@ -1,15 +1,20 @@
-"""在打分前核对姐妹细胞的相似程度、个别文库和跨批次条码，只报告发现，不替研究者作决定。"""
+"""在打分前核对姐妹相似度、个别文库、跨批次条码和早晚细胞的邻近程度，只报告发现。"""
 
+import math
 from collections import Counter, defaultdict
 from itertools import combinations
 
 import numpy as np
+from scipy.spatial.distance import cdist  # type: ignore[import-untyped]
 
 from .types import Array, Cells, Check, CheckStatus, Question, Study
 
 # 每个文库最多取这么多对姐妹，随机参照也抽同样的固定对数。
 _PAIRS = 2000
 _SHUFFLES = 200
+# 与随机游走的建图参数独立，见设计稿第 4.4 节。
+_MIXING_LIMIT = 2000
+_NEIGHBORS = 15
 
 
 def _sisters(clones: Array, rng: np.random.Generator) -> Array:
@@ -167,14 +172,59 @@ def _collisions(study: Study, question: Question) -> Check:
     return Check("collisions", status, question.key, values=values)
 
 
+def _late_fraction(points: Array) -> float:
+    """前半是早期、后半是晚期。逐块找第 15 个邻居，只保留每个早期细胞分到的晚期邻居数。"""
+    n = len(points) // 2
+    # 统一按 2 的整次幂换单位。直接算坐标差的平方和，避免大内积相减丢掉近邻间的差异。
+    points = np.ldexp(points, -np.frexp(np.abs(points).max())[1])
+    hits = np.empty(n)
+    for first in range(0, n, 128):
+        rows = slice(first, min(first + 128, n))
+        distances = cdist(points[rows], points, metric="sqeuclidean")
+        np.fill_diagonal(distances[:, first:], np.inf)
+        cutoff = np.partition(distances, _NEIGHBORS - 1, axis=1)[:, _NEIGHBORS - 1, None]
+        closer = distances < cutoff
+        tied = distances == cutoff
+        # 并列者平分剩余名额，等价于随机打破平局的平均结果，避免按行序偏向早期。
+        left = _NEIGHBORS - closer.sum(axis=1)
+        hits[rows] = closer[:, n:].sum(axis=1) + left * tied[:, n:].sum(axis=1) / tied.sum(axis=1)
+    return math.fsum(hits) / (_NEIGHBORS * n)
+
+
+def _mixing(study: Study, question: Question) -> Check:
+    """只按日期取无条码细胞，未注释或被类型筛选排除的细胞也参加。每道题独立从研究种子抽样。"""
+    cells = study.cells
+    assert cells.features is not None
+    unbarcoded = cells.clone == ""
+    early = np.flatnonzero(unbarcoded & np.isin(cells.day, question.start_days))
+    late = np.flatnonzero(unbarcoded & np.isin(cells.day, question.fate_days))
+    values: dict[str, float] = {"early": len(early), "late": len(late)}
+    n = min(len(early), len(late), _MIXING_LIMIT)
+    if n < 100:
+        return Check("mixing", "skip", question.key, values=values)
+    rng = np.random.default_rng(study.seed)
+    samples = []
+    for rows in (early, late):
+        ordered = rows[np.argsort(cells.cell[rows])]
+        samples.append(rng.choice(ordered, n, replace=False))
+    fraction = _late_fraction(cells.features[np.concatenate(samples)].astype(float, copy=False))
+    values.update(sample=n, late_fraction=fraction)
+    return Check("mixing", "warn" if fraction < 0.05 else "pass", question.key, values=values)
+
+
 def inspect(study: Study) -> tuple[Check, ...]:
-    """依次报告每天的相似度、异常文库和每道题的条码撞车情况，无法估计的数值不写。
+    """报告每天的相似度、异常文库和逐题检查，无法估计的数值不写。
 
     similarity 的 pairs 是姐妹对数，probability 是姐妹更近的概率，p 是置换检验的概率，
     只用类型时 same_type 是参照对的同类型比例。libraries 的 checked 是可检查的文库数，
     异常文库列在 names。collisions 的 rate 是跨批次同名率，overlap 是各分支对的同名数之和，
-    phi 是假姐妹占比。所有比例均以 1 表示百分之百。
+    phi 是假姐妹占比。mixing 的 early 和 late 是两边无条码细胞数，sample 是每边抽样数，
+    late_fraction 是早期细胞近邻中晚期细胞的平均占比。所有比例均以 1 表示百分之百。
     """
     checks = _by_day(study)
     checks.extend(_collisions(study, question) for question in study.questions)
+    if study.cells.features is not None:
+        checks.extend(
+            _mixing(study, q) for q in study.questions if q.start_days and q.outcome == "type"
+        )
     return tuple(checks)

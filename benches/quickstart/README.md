@@ -14,7 +14,14 @@ uv run splitfate split benches/quickstart/study.toml --out out/splits.csv
 uv run splitfate run benches/quickstart/study.toml --no-learning-curve --html --out out/clones
 ```
 
-打开 `out/clones/report-fate.html` 查看成绩。加上 `--no-walk` 可以跳过随机游走。已有逐细胞的命运概率时，在最后一条命令中加上 `--fates mine=fates.csv`。表头为 `cell,A,B,C`，每行填写一个早期细胞的编号和三类概率，评估组和训练组中的早期细胞都要覆盖。
+体检从早晚两天各抽 240 个无条码细胞。这份模拟数据没有批次偏移，但晚期细胞已向各自的成熟类型移动，也会触发提醒。
+
+```text
+早晚细胞相邻    提醒    第 6 天的成熟类型
+  早期细胞的 15 个近邻中，晚期细胞平均占 1.58%，均匀混合时约为 50%
+```
+
+打开 `out/clones/report.html` 查看成绩。加上 `--no-walk` 可以跳过随机游走。已有逐细胞的命运概率时，在最后一条命令中加上 `--fates mine=fates.csv`。表头为 `cell,A,B,C`，每行填写一个早期细胞的编号和三类概率，评估组和训练组中的早期细胞都要覆盖。
 
 ## 从两张通用表开始
 

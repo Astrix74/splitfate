@@ -21,14 +21,15 @@ type WarningCode = Literal[
     "few_replicates",
     "split_unstable",
     "walk_unavailable",
+    "poor_mixing",
     "coordinate_leakage",
     "branch_order_unchecked",
     "branch_order_suspect",
     "dominant_group",
     "numeric_classes",
 ]
-# 体检的三个项目依次核对克隆编号是否对错行、个别文库是否异常、条码是否撞车。
-type CheckCode = Literal["similarity", "libraries", "collisions"]
+# 依次核对克隆编号、个别文库、条码撞车和早晚细胞是否相邻。
+type CheckCode = Literal["similarity", "libraries", "collisions", "mixing"]
 # stop 时不打分，skip 表示数据不足以检查。
 type CheckStatus = Literal["pass", "warn", "stop", "skip"]
 # 前两种要求每个分支至少有 2 个或 5 个细胞，最后一种把不同批次的同名克隆拆开。

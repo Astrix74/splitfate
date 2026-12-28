@@ -89,6 +89,8 @@ uv run splitfate run data/study.toml --out out/culture
 
 请在配置顶层用 `coordinates` 写明坐标来源。只用无条码细胞填 `"unbarcoded"`，只用早期细胞填 `"early"`，由预训练模型、外部参照或模拟公式给出填 `"fixed"`。用全部细胞填 `"all"`。填 `"all"` 或留空时，预测题会提醒得分可能偏高，起点上限不受影响。
 
+要跑[最优传输、CellRank 或 CoSpar](methods/README.md)，先运行 `uv run splitfate export data/study.toml --out data/standard`，再把 `data/standard/study.toml` 交给方法脚本。
+
 **从一张小表开始。** 先用四个克隆试算起点上限。新建文件夹 `out/example/`，在里面新建 `cells.csv`，每行写一个细胞。前三个克隆在两孔中的结局相同，第四个不同。
 
 ```csv

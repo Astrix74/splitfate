@@ -481,7 +481,9 @@ def test_ascii_output_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     assert b"Traceback" not in buf.getvalue()
 
 
-@pytest.mark.parametrize("command", [[], ["demo"], ["split"], ["run"], ["check"]])
+@pytest.mark.parametrize(
+    "command", [[], ["demo"], ["init"], ["export"], ["split"], ["run"], ["check"]]
+)
 def test_help_language(command: list[str], capsys: pytest.CaptureFixture[str]) -> None:
     """顶层和每个命令都能用英文求助，即使语言参数放在帮助开关之后。"""
     for options in (["--help", "--lang", "en"], ["--lang=en", "-h"]):
@@ -700,11 +702,13 @@ def test_study_commands(
     assert main(["check", str(study_path)]) == 0
     checks = capsys.readouterr().out
     assert "数据体检" in checks and "训练的组 115" in checks and checks.count("评估组 89") == 2
+    assert checks.count("早晚细胞相邻") == 1 and "1.58%" in checks
     assert "3 / 3  比较两孔" in checks and "115 个克隆，2 个条件" in checks
     assert "比较两孔" in checks.split("1 / 3")[0] and "pair" not in checks.split("1 / 3")[0]
     assert main(["check", str(study_path), "--question", "limit", "--lang", "en"]) == 0
     checks = capsys.readouterr().out
     assert "Data checks" in checks and "Groups to score 89" in checks and "1 / 1" in checks
+    assert "Early-late mixing" not in checks
     assert "(fate)" not in checks and "(pair)" not in checks
 
     out = tmp_path / "results"
@@ -839,6 +843,9 @@ def test_study_submissions(
     report = json.loads((out / "study.json").read_bytes())
     assert not report["settings"]["walk"] and not report["settings"]["learning_curve"]
     (question,) = report["questions"]
+    assert "poor_mixing" in question["result"]["warnings"]
+    assert report["checks"][-1]["code"] == "mixing"
+    assert report["checks"][-1]["values"]["late_fraction"] == 57 / 3600
     entries = question["result"]["entries"]
     assert {name: e["source"] for name, e in entries.items()} == {
         "trial": "predictions",
@@ -907,6 +914,7 @@ def test_default_demo(
     assert not report["settings"]["learning_curve"] and report["settings"]["walk"]
     point = report["questions"][0]["result"]
     assert {"walk", "walk_fit"} <= set(point["entries"])
+    assert "poor_mixing" in point["warnings"]
     zh = lang == "zh"
     entries = point["entries"]
     rows = [

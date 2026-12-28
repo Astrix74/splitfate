@@ -374,12 +374,12 @@ o      = 不管批次，在 e、f 两边都出现的名字数
 
 对每道有特征和 `start_days` 的类型题检查一次，只用没有条码的细胞：
 
-1. 早期和晚期各取同样多的细胞，取两边较少的数量，每边最多 2,000 个，不放回，固定种子。
-2. 对每个早期细胞，在这批细胞里找欧氏距离最近的 15 个，不含自己，数出其中晚期细胞的比例，再对早期细胞取平均。
+1. 早期和晚期各取同样多的细胞，取两边较少的数量，每边最多 2,000 个。两边各按细胞编号排序，每道题从研究的 `seed` 重新开始，依次抽早期和晚期，不放回。
+2. 对每个早期细胞，在这批细胞里找欧氏距离最近的 15 个，不含自己，数出其中晚期细胞的比例，再对早期细胞取平均。与第 15 名等距的细胞平分剩余名额，相当于对所有打破平局的办法取平均，避免细胞编号透露日期。
 
 两天均匀混合时约为 50%。低于 5%，也就是均匀混合时的十分之一，就提醒。这个门槛表示数量级上的差别，不按任何方法的得分调整。任何一边不足 100 个时写“未检查”。
 
-这一项只提醒，不停止。两天分开可能是真实的发育变化，也可能是测序批次差异，这项检查分不清两者。提醒同时放在这道题的得分旁边，说明只学早期细胞的方法和起点上限不受影响。
+这一项只提醒，不停止。两天分开可能是真实的发育变化，也可能是测序批次差异，这项检查分不清两者。有随机游走或逐细胞命运表参加时，提醒同时放在这道题的得分旁边，说明只学早期细胞的方法和起点上限不受影响。
 
 ---
 
@@ -621,9 +621,9 @@ uv run splitfate init data/culture.h5ad --clone clone_id --day time --type cell_
 uv run splitfate export data/study.toml --out data/standard
 ```
 
-- 目标文件夹里得到 `study.toml`、`cells.csv.gz` 和 `features.npz`。`columns`、`days` 和 `missing` 已经换算完，新配置里不再出现，其余设置原样保留。题目没有用到的列不写出。
-- 从原配置和新配置算出的结果必须逐位相同。同一份输入重复导出，三个文件逐字节相同。
-- 目标里已有同名文件时不覆盖。导出的是逐细胞数据，不进仓库。
+- 目标文件夹里得到 `study.toml`、`cells.csv.gz` 和 `features.npz`。原研究没有特征时省去 `features.npz`。`columns`、`days` 和 `missing` 已经换算完，新配置里不再出现，其余设置原样保留。研究和题目没有用到的列不写出。
+- 从原配置和新配置算出的结果必须逐位相同。同一份输入重复导出，各文件逐字节相同。若要保留的附加列与标准列同名且取值不同，报错并请使用者改名，以免改变分支或分层。
+- 目标文件夹可以已存在，已有同名文件时不覆盖。先写临时文件，再用硬链接依次放入数据和配置，失败时撤回本次写入。导出的是逐细胞数据，不进仓库。
 - `methods/` 里的脚本只认标准格式。遇到 h5ad 或列名映射时，它们的报错直接给出这条命令。
 
 `check`、`split` 和 `run` 都能读两种配置，程序按配置里有没有 `cells` 字段区分。对谱系研究：
@@ -1050,6 +1050,7 @@ t=1.5 时，`forest` 有 72 分还没预测到。参考模型多拿到约 8 分�
 │   ├── study.py         第 4 层：体检，逐题调用 analysis，汇总一项研究
 │   ├── output.py        第 4 层：打印成绩单，写出结果文件
 │   ├── starter.py       第 4 层：看一遍数据文件，写出可以运行的 study.toml
+│   ├── export.py        第 4 层：将读好的研究写成标准配置、谱系表和可选的特征文件
 │   ├── cli.py           第 5 层：命令行
 │   ├── __init__.py      公开接口
 │   ├── __main__.py      python -m 入口
@@ -1164,7 +1165,7 @@ class Study:
 @dataclass(frozen=True)
 class Check:
     """一项体检的结果。"""
-    code: CheckCode                           # similarity、libraries、collisions
+    code: CheckCode                           # similarity、libraries、collisions、mixing
     status: CheckStatus                       # pass、warn、stop、skip
     question: str | None = None               # 只与某一道题有关时写它的 key
     day: float | None = None
@@ -1239,11 +1240,14 @@ class StudyResult:
 
 `TimeResult` 增加五个字段，两种输入都会填写：`by_class`（评估组上的 `ClassShare`）、`all_pairs_by_class`（全部成对组，只有上限）、`rare_classes`（组数不足的类型名）、`adjusted`（`Interval | None`）和 `shuffled`（`Shuffled | None`）。`Entry` 增加 `versus_walk`，`source` 增加 `walk` 和 `fates` 两种取值。`WarningCode` 增加 `split_unstable` 和 `walk_unavailable`，后者由 `study` 加入。预测题的坐标来自全部细胞或来源未声明时，`check` 和逐题成绩使用同一个 `coordinate_leakage` 提醒。`Settings` 增加 `shuffles`。`schema_version` 改为 2。
 
+`mixing` 的 `values` 记录两边可用的无条码细胞数 `early`、`late`，实际检查时另记每边抽取的数量 `sample` 和近邻中晚期细胞的平均占比 `late_fraction`。判卷时 `study` 按第 4.4 节给受影响的题加上得分提醒 `poor_mixing`。
+
 | 模块 | 对外提供 |
 |---|---|
 | `tables` | `load_bench(path) -> Bench`，`read_exams(bench, predictions: Mapping[str, Table]) -> tuple[tuple[Exam, ...], tuple[InputFile, ...]]` 返回按时间升序排列的试卷和输入文件的指纹，`InputError` |
 | `h5ad` | `open_h5ad(path)` 在文件打开期间提供行名所在的 `index`、可用的 `columns`、逐列读取的 `column(name)`、可用坐标 `embeddings()` 和 `features(name)`。只访问需要的注释和坐标，文件指纹按原始字节分块计算 |
 | `starter` | `initialize(path, ...)` 列出注释和可用坐标，按唯一匹配和显式选项写出配置，调用与 `check` 相同的检查。新配置读入成功后保留，体检停止时给出复查命令 |
+| `export` | `export_study(path, folder) -> Path` 通过 `cells.load_study_with_config(path)` 同时取得研究和原始配置，写出标准格式并返回新配置的路径 |
 | `cells` | `load_study(path) -> Study`，`cells_from_anndata(adata, *, clone, day, type, features=None, columns=()) -> Cells`，`make_bench(study, question) -> Bench`，`start_cells(study, question) -> Array` 返回观测表各行对应的细胞下标，`read_fates(table, study, question, inputs) -> Array` 返回 `[早期细胞数, 类别数]`，从文件读入时把指纹加进 `inputs` |
 | `checks` | `inspect(study) -> tuple[Check, ...]` |
 | `walk` | `fate_probabilities(features, start, terminal, outcome, classes) -> Array`，`start` 和 `terminal` 是细胞下标，`outcome` 是每个终点的类别序号，不在名单里的晚期细胞为 −1。返回 `[早期细胞数, 类别数]` |
