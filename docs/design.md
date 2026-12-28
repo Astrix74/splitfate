@@ -1362,7 +1362,7 @@ class StudyResult:
 | 在真实浏览器中打开各个 Bench 的网页成绩单 | 桌面和 390 像素宽度、浅色和深色模式都能正常阅读，控制台没有错误，没有外部请求 |
 | 检查仓库内容 | 没有原始数据、个人信息或本机路径 |
 
-CI 在 Ubuntu 和 macOS 上用 Python 3.12、3.13、3.14 运行第一行的命令、构建 wheel 并跑一次演示。LARRY 和 `methods/` 不进 CI。
+CI 在 Ubuntu 上用 Python 3.12、3.13、3.14，在 macOS 上用 3.14，运行第一行的命令、构建 wheel 并跑一次演示。另用声明的最低依赖版本在 Ubuntu 上跑一遍测试。LARRY 和 `methods/` 不进 CI。
 
 ### 11.5 谱系研究
 
