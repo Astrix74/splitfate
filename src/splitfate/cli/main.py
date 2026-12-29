@@ -171,6 +171,31 @@ def _score(args: argparse.Namespace, zh: bool) -> int:
     return 0
 
 
+def _figure(args: argparse.Namespace, zh: bool) -> int:
+    """只在导出论文插图时加载绘图库，逐题指出缺少的原始明细。"""
+    try:
+        from ..report.print_figures import export_figures
+    except ModuleNotFoundError as exc:
+        if exc.name != "matplotlib":
+            raise
+        install = 'uv add "splitfate[figures] @ git+https://github.com/Astrix74/splitfate.git"'
+        raise InputError(
+            f"绘图需要 matplotlib。请在源码目录运行 uv sync --extra figures，或运行 {install}",
+            f"Figures require matplotlib. Run uv sync --extra figures in the source tree or run {install}",
+        ) from exc
+    for path in export_figures(args.result, args.out, args.question, args.lang):
+        missing = printable(display_folder(path), sys.stderr)
+        print(
+            f"缺少 {missing}，该题只导出成绩图。"
+            if zh
+            else f"Missing {missing}. Only the score figure was exported for this question.",
+            file=sys.stderr,
+        )
+    folder = printable(display_folder(args.out), sys.stdout)
+    print(f"插图已保存到 {folder}" if zh else f"Figures saved to {folder}")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """分发命令，统一把输入和文件错误转成简短说明与退出码 2。"""
     arguments = sys.argv[1:] if argv is None else argv
@@ -178,6 +203,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     zh = lang == "zh" and codecs.lookup(sys.stdout.encoding or "utf-8").name == "utf-8"
     try:
         args = build_parser(zh).parse_args(arguments, namespace=argparse.Namespace(lang=lang))
+        if args.command == "figure":
+            return _figure(args, zh)
         if args.command == "init":
             return initialize(args, zh)
         if args.command == "export":

@@ -44,6 +44,8 @@ uv run splitfate run benches/quickstart/study.toml --lang en --no-learning-curve
 
 The [120 simulated clones](benches/quickstart/README.md) ship with the source. No experiment downloads are needed. Choose `--view terminal|web|both`. The default is `terminal`. The last two require `--out` and save `report.html` there. With interactive standard output the page opens in your browser. Otherwise the command prints its path. Press `P` to present.
 
+Run `uv run --extra figures splitfate figure out/clones-en/study.json --lang en --out out/figures` to export the saved results as PDF and 300 dpi PNG figures.
+
 To call it from your own Python project, run `uv add git+https://github.com/Astrix74/splitfate`, then [submit a model](docs/guides/submit.md).
 
 ## Which methods predict fate in two mouse blood cell experiments?

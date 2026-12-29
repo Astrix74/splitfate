@@ -64,6 +64,8 @@ def _dependency(source: str, target: str) -> str | None:
     root = target.partition(".")[0]
     if root in _SCRIPTS:
         return f"核心代码不能引用外部脚本 {root}"
+    if root == "matplotlib" and source == "splitfate.report.print_figures":
+        return None
     if root in sys.stdlib_module_names or root in {"numpy", "scipy", "sklearn", "h5py"}:
         return None
     if root == "splitfate" and any(part.startswith("_") for part in target.split(".")[1:]):

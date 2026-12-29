@@ -18,6 +18,7 @@
 | split | 一道题、`--out 文件`，可加 `--folds 目录` | `clone,graded,repeat,fold` 和可选的逐折数组 |
 | run | 配置，可加 `--question 键`、`--model NAME=FILE.py:OBJECT`、`--predictions 名=文件`、`--fates 名=文件`、`--no-walk`、`--no-learning-curve` | 成绩单，用 `--out 目录` 指定保存位置 |
 | demo | 无需指定数据 | [模拟数据](demos.md)和成绩单 |
+| figure | `RESULT.json --out 目录`，研究可加 `--question KEY` | 每道预测题的[论文插图](report.md)，各存 PDF 和 300 dpi PNG |
 
 `run`、`demo` 共用 `--view terminal|web|both`，默认 `terminal`。
 
@@ -88,6 +89,8 @@ result.clones[0].clone  # 第一条 CloneResult 的克隆编号
 
 每道预测题另写一份 `clones-<key>.csv`，格式与 `clones.csv` 相同。比较条件的题没有逐克隆预测，不写这个文件。
 
+`figure` 读取版本 3 的研究汇总或单题结果。研究输出 `scores-<key>` 和 `outcomes-<key>`，单题输出 `scores` 和 `outcomes`。每张图各用 `.pdf`、`.png` 两个扩展名。同目录缺少对应的逐克隆表时仍输出成绩图。
+
 ## 必须满足的规则
 
 - **API-01** 按配置里的 `cells` 识别研究，检查不训练，判卷先体检再按配置顺序算所选题。 `test_study_commands`、`test_study_split`
@@ -103,6 +106,8 @@ result.clones[0].clone  # 第一条 CloneResult 的克隆编号
 - **API-11** 条件题无逐克隆表，多道题保存为同一份网页。 `test_only_conditions`、`test_six_questions_one_report`
 - **API-20** 只从命令行加载可重复的 `--model`，同目录导入以文件目录为准。无参工厂按 `models=` 参加单题或多道预测题，重名和实例复用见 MOD-16、MOD-04。加载错误提示答卷名和改法，训练与预测异常保留回溯。 `test_model_routes`、`test_study_factories`、`test_model_input_errors`、`test_model_traceback`、`test_sibling_imports`
 - **API-21** `--folds` 只写空目录或新目录。按分组表从零编号，每次实际预测写 `repeat-R-fold-F/train.npz`（cell、clone、X、Y、weight，类别题另有 classes）和 `test.npz`（仅 cell、clone、X）。数组与模型实收逐位同序，固定题面类别和克隆后，改变留出结局不影响该折。研究用细胞编号，通用表用从 1 开始的观测数据行号。 `test_model_routes`、`test_fold_holdout`、`test_fold_destination`、`test_study_factories`
+- **API-22** `figure` 不重新判卷，默认画全部预测题，按键只能选预测题。忽略额外字段，版本不符、缺少绘图字段或明细损坏时指出文件并报错。缺表时提示文件名。 `test_figure_study`、`test_figure_files`、`test_bad_figure_input`
+- **API-23** 只有画图才需要 `figures` 附加项。缺少 matplotlib 时按所选语言说明从 GitHub 安装的命令。 `test_without_matplotlib`、`test_help_language`
 
 ## 关键参数和来源
 

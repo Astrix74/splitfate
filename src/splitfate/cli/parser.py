@@ -19,7 +19,7 @@ class _Parser(argparse.ArgumentParser):
             zh = (
                 f"请补上必填参数 {detail}。"
                 if detail != "command"
-                else "请选择 demo、init、export、check、split 或 run 命令。"
+                else "请选择 demo、init、export、check、split、run 或 figure 命令。"
             )
         elif message.startswith("unrecognized arguments"):
             zh = f"无法识别参数 {detail}，请检查拼写。"
@@ -28,9 +28,9 @@ class _Parser(argparse.ArgumentParser):
         elif message.startswith("argument --lang"):
             zh = "请在 --lang 后填写 zh 或 en。"
         elif message.startswith(
-            ("argument {demo,init,export,check,split,run}", "argument command")
+            ("argument {demo,init,export,check,split,run,figure}", "argument command")
         ):
-            zh = "命令无效，请使用 demo、init、export、check、split 或 run。"
+            zh = "命令无效，请使用 demo、init、export、check、split、run 或 figure。"
         else:
             option = message.partition(":")[0].removeprefix("argument ")
             zh = f"请检查参数 {option} 的值。"
@@ -97,6 +97,12 @@ def _commands(zh: bool) -> tuple[tuple[str, str], ...]:
             "run",
             "计算起点上限和每份答卷的得分" if zh else "Estimate the ceiling and score each entry",
         ),
+        (
+            "figure",
+            "从已保存的成绩导出 PDF 和 PNG 插图"
+            if zh
+            else "Export PDF and PNG figures from saved results",
+        ),
     )
 
 
@@ -147,7 +153,19 @@ def _init_options(sub: argparse.ArgumentParser, zh: bool) -> None:
 
 def _task_options(sub: argparse.ArgumentParser, name: str, zh: bool) -> None:
     """按输入来源和写出目标声明试题、选题与路径参数。"""
-    if name == "export":
+    if name == "figure":
+        sub.add_argument(
+            "result",
+            type=Path,
+            metavar="RESULT.json",
+            help="研究或单题的成绩文件" if zh else "Study or single-question results",
+        )
+        sub.add_argument(
+            "--question",
+            metavar="KEY",
+            help="只画研究中指定的预测题" if zh else "Plot one prediction question in a study",
+        )
+    elif name == "export":
         sub.add_argument(
             "config",
             type=Path,
@@ -274,7 +292,7 @@ def build_parser(zh: bool) -> _Parser:
 
     common(parser)
     commands = parser.add_subparsers(
-        dest="command", required=True, metavar="{demo,init,export,check,split,run}"
+        dest="command", required=True, metavar="{demo,init,export,check,split,run,figure}"
     )
     for name, purpose in _commands(zh):
         sub = commands.add_parser(

@@ -1,7 +1,7 @@
 """把判好的成绩排成内嵌 SVG。坐标在写文件时确定，浏览器只负责排版和联动。"""
 
 from bisect import bisect_left
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from html import escape
 from math import floor, log10
 
@@ -158,7 +158,7 @@ def _dots(clone: CloneResult, low: float, high: float) -> tuple[str, str]:
     return line + dots, labels
 
 
-def _branch_labels(
+def branch_labels(
     clones: list[CloneResult], branch: str | None, total: int, zh: bool
 ) -> tuple[tuple[str, ...], str, str]:
     """按各克隆实际的分支名选择列标题，注明省略的克隆数。"""
@@ -196,6 +196,11 @@ def _branch_labels(
     return branches, heading, caption
 
 
+def ordered_clones(clones: Iterable[CloneResult]) -> list[CloneResult]:
+    """网页和论文插图共用一致程度降序，同分时按分支结局和克隆编号确定顺序。"""
+    return sorted(clones, key=lambda g: (-g.agreement, tuple(g.branches.values()), g.clone))
+
+
 def outcomes(
     point: Result,
     zh: bool,
@@ -204,14 +209,14 @@ def outcomes(
     branch: str | None = None,
 ) -> str:
     """按一致程度从高到低排列评估克隆。大样本等距选取含首尾的 400 个克隆，只缩减图面。"""
-    clones = sorted(point.clones, key=lambda g: (-g.agreement, tuple(g.branches.values()), g.clone))
+    clones = ordered_clones(point.clones)
     total = len(clones)
     if not total:
         return ""
     if total > _SAMPLE:
         clones = [clones[round(i * (total - 1) / (_SAMPLE - 1))] for i in range(_SAMPLE)]
     n = len(clones)
-    branches, heading, caption = _branch_labels(clones, branch, total, zh)
+    branches, heading, caption = branch_labels(clones, branch, total, zh)
     cols = len(branches)
     if point.classes:
         axis = "".join(f"<span>{escape(s)}</span>" for s in branches)
