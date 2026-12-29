@@ -15,8 +15,8 @@
 | init | CSV 或 h5ad，列名和日期选项见[指南](../guides/data.md) | 研究配置 |
 | export | 研究配置、`--out 目录` | 标准格式 |
 | check | 两种配置之一 | 体检、克隆数和提醒 |
-| split | 一道题、`--out 文件` | `clone,graded,repeat,fold` |
-| run | 配置，可加 `--question 键`、`--predictions 名=文件`、`--fates 名=文件`、`--no-walk`、`--no-learning-curve` | 成绩单，用 `--out 目录` 指定保存位置 |
+| split | 一道题、`--out 文件`，可加 `--folds 目录` | `clone,graded,repeat,fold` 和可选的逐折数组 |
+| run | 配置，可加 `--question 键`、`--model NAME=FILE.py:OBJECT`、`--predictions 名=文件`、`--fates 名=文件`、`--no-walk`、`--no-learning-curve` | 成绩单，用 `--out 目录` 指定保存位置 |
 | demo | 无需指定数据 | [模拟数据](demos.md)和成绩单 |
 
 `run`、`demo` 共用 `--view terminal|web|both`，默认 `terminal`。
@@ -101,6 +101,8 @@ result.clones[0].clone  # 第一条 CloneResult 的克隆编号
 - **API-09** 命令行体检停止时不写成绩。Python 返回空题目序列，显式保存时只留研究汇总。 `test_stop_before_writing`、`test_stopped_study`
 - **API-10** 同种子、同输入、同环境重复保存结果一致。汇总不含逐克隆明细，逐克隆表按题输出。 `test_default_files_and_additional_entry`、`test_save`、`test_study_files`
 - **API-11** 条件题无逐克隆表，多道题保存为同一份网页。 `test_only_conditions`、`test_six_questions_one_report`
+- **API-20** 只从命令行加载可重复的 `--model`，同目录导入以文件目录为准。无参工厂按 `models=` 参加单题或多道预测题，重名和实例复用见 MOD-16、MOD-04。加载错误提示答卷名和改法，训练与预测异常保留回溯。 `test_model_routes`、`test_study_factories`、`test_model_input_errors`、`test_model_traceback`、`test_sibling_imports`
+- **API-21** `--folds` 只写空目录或新目录。按分组表从零编号，每次实际预测写 `repeat-R-fold-F/train.npz`（cell、clone、X、Y、weight，类别题另有 classes）和 `test.npz`（仅 cell、clone、X）。数组与模型实收逐位同序，固定题面类别和克隆后，改变留出结局不影响该折。研究用细胞编号，通用表用从 1 开始的观测数据行号。 `test_model_routes`、`test_fold_holdout`、`test_fold_destination`、`test_study_factories`
 
 ## 关键参数和来源
 

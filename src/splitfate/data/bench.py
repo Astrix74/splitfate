@@ -144,6 +144,15 @@ def start_cells(study: Study, question: Question) -> Array:
     return _start(study.cells, question)
 
 
+class StudyObservations(dict[str, Array]):
+    """保留研究的细胞编号，读观测时只把字典中的列当成原有表头。"""
+
+    def __init__(self, cells: Array, clones: Array) -> None:
+        """细胞编号和克隆编号来自同一批起点行。"""
+        super().__init__(clone=clones)
+        self.cells = cells
+
+
 def make_bench(study: Study, question: Question) -> Bench:
     """把一道题转成通用试卷，合并结局日期，每个入选的细胞各占一行。"""
     selected = _selected(study, question)
@@ -162,7 +171,7 @@ def make_bench(study: Study, question: Question) -> Bench:
     if question.start_days:
         indices = _start(cells, question)
         assert cells.features is not None
-        observations = {"clone": cells.clone[indices]}
+        observations = StudyObservations(cells.cell[indices], cells.clone[indices])
         for i, values in enumerate(cells.features[indices].T):
             observations[f"x{i + 1}"] = values
     return Bench(

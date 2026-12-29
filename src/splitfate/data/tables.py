@@ -8,6 +8,7 @@ import numpy as np
 
 from ..errors import InputError, Location
 from ..types import Array, Bench, Exam, InputFile, Table
+from .bench import StudyObservations
 from .config import check_bench
 from .outcomes import (
     Outcomes,
@@ -17,7 +18,11 @@ from .outcomes import (
     numeric_limit,
     read_outcomes,
 )
+from .predictions import cell_predictions
 from .sheets import Sheet, check_spelling, read_sheet
+
+# 只按特征排序。细胞编号跟随原行，同特征时保持观测表行序。
+type _Observation = tuple[tuple[float, ...], str | int]
 
 
 @dataclass
@@ -25,10 +30,10 @@ class _Observations:
     """保留观测表名，缺少成对克隆的观测时提示核对该表。"""
 
     name: Location
-    clones: dict[str, list[tuple[float, ...]]]
+    clones: dict[str, list[_Observation]]
 
 
-def _observations(table: Sheet, numeric: bool) -> _Observations:
+def _observations(table: Sheet, numeric: bool, cells: Array | None) -> _Observations:
     """按原列序读取数值特征，每个克隆内按特征值排序。"""
     forbidden = ("branch", "outcome", "weight") + (("value",) if numeric else ())
     check_spelling(table.header, table.columns, (*forbidden, "time"), features=True)
@@ -44,12 +49,13 @@ def _observations(table: Sheet, numeric: bool) -> _Observations:
             f"{table.header.zh}，只有 clone 列，请添加至少一列数值特征。",
             f"Add at least one numeric feature to {table.header.en}, which contains only clone.",
         )
-    observations: dict[str, list[tuple[float, ...]]] = {}
-    for row in table.rows:
+    observations: dict[str, list[_Observation]] = {}
+    for i, row in enumerate(table.rows):
         clone = row.label("clone")
-        observations.setdefault(clone, []).append(tuple(row.number(c) for c in features))
+        cell = i + 1 if cells is None else str(cells[i])
+        observations.setdefault(clone, []).append((tuple(row.number(c) for c in features), cell))
     for values in observations.values():
-        values.sort()
+        values.sort(key=lambda pair: pair[0])
     return _Observations(table.name, observations)
 
 
@@ -60,6 +66,7 @@ class _Predictions:
     name: Location
     answers: dict[str, list[float] | float] = field(default_factory=dict)
     locations: dict[str, Location] = field(default_factory=dict)
+    cells: Sheet | None = None  # 逐细胞表等评估范围确定后再对齐
 
 
 def _predictions(
@@ -68,6 +75,8 @@ def _predictions(
 ) -> _Predictions:
     """校验答卷的数值，类别题按结局表的类序重排概率。"""
     check_spelling(table.header, tuple(c for c in table.columns if c not in classes), ("time",))
+    if "clone" not in table.columns:
+        return _Predictions(table.name, cells=table)
     if "clone" in classes or "time" in classes:
         raise InputError(
             f"{table.header.zh}，类别与 clone 或 time 列重名，请在结局表和预测表中同时更改类别名。",
@@ -115,7 +124,7 @@ def _eligible(
     classes: tuple[str, ...],
     observations: _Observations | None,
     predictions: Mapping[str, _Predictions],
-) -> tuple[set[str], set[str]]:
+) -> tuple[set[str], set[str], float]:
     """先确定成对克隆和评估克隆，再检查评估范围的变异及数值量纲。"""
     pairs = {g for g in clones if len(outcomes.clones[g]) >= 2}
     if len(pairs) < 2:
@@ -146,6 +155,7 @@ def _eligible(
             "没有变异可以计分，请检查结局或补充其他类别的评估克隆。",
             f"Check the outcome column in {outcomes.where.en} or add scored clones with other classes because only one class is present.",
         )
+    limit = 0.0
     if not classes:
         limit = numeric_limit(outcomes, eligible, float(min(labels)), float(max(labels)))
         # 没有观测的成对克隆也用于全部成对克隆的上限。单分支克隆只在有观测时参加训练。
@@ -158,7 +168,7 @@ def _eligible(
                 if clone in eligible and isinstance(answer, float):
                     check_magnitude(answer, limit, forecast.locations[clone])
 
-    return pairs, eligible
+    return pairs, eligible, limit
 
 
 def _align(
@@ -195,17 +205,19 @@ def _exam(
     weighted: bool,
     observations: _Observations | None,
     predictions: Mapping[str, _Predictions],
+    repeats: int,
 ) -> Exam:
     """先用试题确定评估范围，再按相同的克隆顺序排列各份答卷，保留其余克隆供训练和计算全部成对克隆上限。"""
     clones = tuple(sorted(outcomes.clones))
     names = tuple(tuple(sorted(outcomes.clones[g])) for g in clones)
-    pairs, eligible = _eligible(outcomes, clones, classes, observations, predictions)
+    pairs, eligible, limit = _eligible(outcomes, clones, classes, observations, predictions)
     observed = observations.clones if observations else {}
     branches = []
     spreads = []
     records = []
     rows = []
     features = []
+    cells = []
     for i, clone in enumerate(clones):
         ordered = [outcomes.clones[clone][b] for b in names[i]]
         if classes:
@@ -218,10 +230,18 @@ def _exam(
             spreads.append(np.array(variances))
             if not weighted:
                 records.append(np.array(counts))
-        for values in observed.get(clone, ()):
+        for values, cell in observed.get(clone, ()):
+            cells.append(cell)
             rows.append(i)
             features.append(values)
 
+    for forecast in predictions.values():
+        if forecast.cells is not None:
+            scored = [clone for clone in clones if clone in eligible]
+            identifiers = [str(cell) for clone in scored for _, cell in observed.get(clone, ())]
+            sizes = np.array([len(observed.get(clone, ())) for clone in scored])
+            averages = cell_predictions(forecast.cells, classes, identifiers, sizes, repeats, limit)
+            forecast.answers = dict(zip(scored, averages.tolist(), strict=True))
     graded, aligned, ignored = _align(clones, eligible, predictions, branches[0].shape[1:])
     unmatched = observed.keys() - outcomes.clones.keys()
     return Exam(
@@ -232,6 +252,7 @@ def _exam(
         spreads=tuple(spreads) if spreads else None,
         branch_names=names,
         rows=np.array(rows, dtype=int),
+        cells=tuple(cells),
         features=np.array(features) if features else np.empty((0, 0)),
         predictions=aligned,
         graded=graded,
@@ -285,6 +306,9 @@ def read_exam(bench: Bench, predictions: Mapping[str, Table]) -> tuple[Exam, tup
                 inputs,
             ),
             numeric=not classes,
+            cells=bench.observations.cells
+            if isinstance(bench.observations, StudyObservations)
+            else None,
         )
     forecasts = {
         name: _predictions(
@@ -292,9 +316,10 @@ def read_exam(bench: Bench, predictions: Mapping[str, Table]) -> tuple[Exam, tup
                 source,
                 Location(f"内存预测表「{name}」", f"the in-memory prediction table for {name}"),
                 inputs,
+                identifier=None,
             ),
             classes,
         )
         for name, source in predictions.items()
     }
-    return _exam(outcomes, classes, weighted, observations, forecasts), tuple(inputs)
+    return _exam(outcomes, classes, weighted, observations, forecasts, bench.repeats), tuple(inputs)

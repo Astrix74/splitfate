@@ -202,6 +202,11 @@ def check_spelling(
 
 def _check_header(header: Location, columns: tuple[str, ...], required: tuple[str, ...]) -> None:
     """在按列名取值前拦下重复列和缺列，防止同名列互相覆盖。"""
+    # 预测表按表头决定编号列。逐克隆表的类别名也可能叫 cell 或 repeat。
+    if not required:
+        required = (
+            ("cell", "repeat") if "cell" in columns and "clone" not in columns else ("clone",)
+        )
     if not columns:
         raise InputError(
             f"{header.zh}为空，缺少 {required[0]} 列，请填写表头和数据。",
@@ -220,7 +225,7 @@ def _check_header(header: Location, columns: tuple[str, ...], required: tuple[st
                 f"Rename the duplicate column {name} in {header.en} so all column names are unique.",
             )
         seen.add(name)
-    if required[0] == "clone" and "time" in seen:
+    if (required[0] == "clone" or required == ("cell", "repeat")) and "time" in seen:
         raise InputError(
             f"{header.zh}，不支持 time 列。请每天各出一道题，并从每张表中去掉 time 列。",
             f"The time column in {header.en} is not supported. Make a separate question for each day and remove time from each table.",
@@ -274,6 +279,7 @@ def _memory_table(source: Columns, role: Location, required: tuple[str, ...]) ->
     try:
         columns = tuple(source.keys())
     except (AttributeError, TypeError) as exc:
+        required = required or ("clone",)
         raise InputError(
             f"{header.zh}无法读取，请提供含 {required[0]} 列的列名到数组的映射。",
             f"Supply a mapping from column names to arrays including {required[0]} to fix the unreadable header in {role.en}.",
@@ -307,14 +313,23 @@ def _memory_table(source: Columns, role: Location, required: tuple[str, ...]) ->
 
 
 def read_sheet(
-    source: Table, role: Location, inputs: list[InputFile], *extra: str, identifier: str = "clone"
+    source: Table,
+    role: Location,
+    inputs: list[InputFile],
+    *extra: str,
+    identifier: str | None = "clone",
 ) -> Sheet:
     """每张表都必须有指定的编号列和数据。内存表没有文件指纹，报错时以用途区分。"""
-    required = (identifier, *extra)
+    required = (identifier, *extra) if identifier else ()
     if isinstance(source, (str, Path)):
         table = _csv_table(Path(source), required, inputs)
     else:
         table = _memory_table(source, role, required)
+    if identifier is None:
+        if "clone" not in table.columns:
+            # 空的逐细胞表也要按轮次报告缺失总数。
+            return table
+        identifier = "clone"
     if not table.rows:
         raise InputError(
             f"{table.name.zh}，{identifier} 列没有数据，请至少填写一行。",
