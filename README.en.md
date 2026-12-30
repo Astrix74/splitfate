@@ -85,7 +85,7 @@ Compare scores only within a column because each experiment has its own zero poi
 - **One more early cell.** The gain was 2.2 to 3.6 points on three blood datasets, and it was reproduced on [lung cancer data](docs/research/watermelon.md) whose outcomes we had not seen. [Method, in Chinese](docs/research/dose.md)
 - **An earlier network.** In [STRACK](docs/research/strack.md), the estimated ceiling was 37.6 points. Logistic regression scored 13.3 and the fixed neural network scored 13.3, a paired difference of 0.02 [-0.65, 0.79] points (95% interval). This [network](docs/research/network.md) showed no clear advantage on CellTag-multi either.
 
-The [paper draft](docs/research/manuscript.md) comes in Chinese and English, and both versions are generated from the result files in this repository.
+Download the draft paper by Chen Haibin in [English](https://github.com/Astrix74/splitfate/releases/download/v0.1.0/splitfate-en.pdf) or [Chinese](https://github.com/Astrix74/splitfate/releases/download/v0.1.0/splitfate-zh.pdf). Both versions are [generated from the results in this repository](docs/research/manuscript.md).
 
 ## Do descendants of the same human melanoma cell reach the same state after treatment?
 

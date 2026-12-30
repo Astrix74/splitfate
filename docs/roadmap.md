@@ -41,6 +41,6 @@ splitfate 长期研究一个问题：早期测到的信息能把细胞命运预�
 5. 把汇总存进 `results/`，在[命令总表](../benches/README.md#每份结果由哪条命令生成)登记。没有提高也照样写进研究记录。
 6. 更新这一页的两张表。
 
-## 首次正式发布
+## 软件发布与论文计划
 
-[论文](research/manuscript.md)的中英文初稿已经写好。发布 0.1.0 需要依次完成：作者署名，读完 [Fu 的基准](https://doi.org/10.5281/zenodo.24773995)并说明两项工作的区别，请一位单细胞研究者审读，在 GitHub 创建版本并附上两份 PDF，再用 Zenodo 存档取得 DOI。
+[软件 v0.1.0](https://github.com/Astrix74/splitfate/releases/tag/v0.1.0) 附有[论文](research/manuscript.md)的中英文初稿。后续计划请单细胞研究者审读，并为软件版本存档取得 DOI。待 [Fu 的基准](https://doi.org/10.5281/zenodo.24773995)全文可查后，再比较两项研究。

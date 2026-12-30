@@ -4,11 +4,13 @@
 <head>
 <meta charset="utf-8">
 <title>Can sister-cell information and neural networks improve prediction of clonal fate proportions?</title>
+<meta name="author" content="Chen Haibin">
 <style>$style</style>
 <style>@page { @bottom-left { content: "Unpublished draft"; font: 8.5pt Arial, sans-serif; color: #555; } }</style>
 </head>
 <body>
 <h1>Can sister-cell information and neural networks improve prediction of clonal fate proportions? A locked validation on unseen clones</h1>
+<p class="author">Chen Haibin</p>
 
 <section class="abstract">
 <p><b>Abstract.</b> How well does gene expression measured early predict which cell types a cell’s descendants will become? We tested two ways to improve such predictions: using the similarity between early cells of the same clone, and replacing a linear model with a neural network. We selected the method on one mouse blood dataset, locked it together with the decision rules, and ran it once on each of three other datasets. Every clone was predicted by models that had never seen it. On a scale where 100 is perfect, the full method beat logistic regression on per-dimension standardized inputs in all three validation datasets, by $celltag_e_a, $strack_e_a and $iep_e_a points. However, logistic regression reached the same level once all principal components shared a single scale: the full method differed from it by $celltag_e_b, $strack_e_b and $iep_e_b points, and no 98.33% interval extended above $max_e_b points. In a separate comparison, measuring one more early cell per clone improved prediction, and this result was reproduced in a lung cancer dataset whose outcomes we had not seen. New fate prediction models should therefore also be compared with a simple baseline whose input scaling has been tuned. Otherwise, gains that come from scaling may be credited to the model.</p>

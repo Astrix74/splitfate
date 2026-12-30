@@ -6,6 +6,7 @@ build-backend = "hatchling.build"
 [project]
 name = "splitfate"
 version = "0.1.0"
+authors = [{ name = "Chen Haibin" }]
 description = "Use sister cell outcomes to estimate a ceiling for cell fate prediction and score methods against it."
 readme = "README.en.md"
 keywords = ["cell fate", "lineage tracing", "single-cell", "benchmarking"]

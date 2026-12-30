@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import sys
+import tomllib
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -145,13 +146,18 @@ def test_values(repo):
 
 
 def test_manuscript(repo):
-    """用汇总中的比例和分值手算，核对两份成稿的单位、图、文献和离线限制。"""
+    """核对两版初稿的署名、单位、图、文献和离线限制。"""
     out = repo / "out"
     paper.generate(repo, out)
     assert sorted(p.name for p in out.iterdir()) == ["splitfate-en.html", "splitfate-zh.html"]
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    author = project["authors"][0]["name"]
     figures = []
     for page in out.iterdir():
         html = page.read_text()
+        assert f'<p class="author">{author}</p>' in html
+        draft = "未发表初稿" if page.stem.endswith("-zh") else "Unpublished draft"
+        assert f'content: "{draft}"' in html
         assert not re.search(r"\[−?\d+\.\d+, ", html)
         html = html.replace("\u00a0", " ")
         assert "$" not in html and str(repo) not in html and "file:" not in html

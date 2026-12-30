@@ -85,7 +85,7 @@ uv run splitfate run benches/quickstart/study.toml --no-learning-curve --view bo
 - **多测一个早期细胞。** 三套血细胞数据提高 2.2 至 3.6 分，并在一套事先没看过结局的[肺癌数据](docs/research/watermelon.md)上重现。[比较方法](docs/research/dose.md)
 - **早先的网络。** 在 [STRACK](docs/research/strack.md#首次正式结果) 中，起点上限估计为 37.6 分，逻辑回归 13.3 分，固定网络 13.3 分，两者相差 0.02 [-0.65, 0.79] 分（95% 区间）。[这套网络](docs/research/network.md)在 CellTag-multi 上同样没有明确优势。
 
-[论文初稿](docs/research/manuscript.md)有中英文两个版本，由仓库里的结果文件直接生成。[同行研究](docs/research/related.md)列出了各自的任务、划分和可比范围。
+Chen Haibin 的论文初稿可下载[中文版](https://github.com/Astrix74/splitfate/releases/download/v0.1.0/splitfate-zh.pdf)和[英文版](https://github.com/Astrix74/splitfate/releases/download/v0.1.0/splitfate-en.pdf)。两版均[从研究汇总生成](docs/research/manuscript.md)。[同行研究](docs/research/related.md)列出了各自的任务、划分和可比范围。
 
 ## 人类黑色素瘤细胞用药后，同一克隆的后代会走向同一状态吗？
 

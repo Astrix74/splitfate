@@ -4,11 +4,13 @@
 <head>
 <meta charset="utf-8">
 <title>姐妹细胞信息和神经网络能否更准地预测细胞命运比例</title>
+<meta name="author" content="Chen Haibin">
 <style>$style</style>
 <style>@page { @bottom-left { content: "未发表初稿"; font: 8.5pt Arial, "PingFang SC", sans-serif; color: #555; } }</style>
 </head>
 <body>
 <h1>姐妹细胞信息和神经网络能否更准地预测细胞命运比例？在没见过的克隆上的锁定验证</h1>
+<p class="author">Chen Haibin</p>
 
 <section class="abstract">
 <p><b>摘要</b>　早期测到的基因表达，能在多大程度上预测一个细胞的后代由哪些类型组成？我们检验了两种改进办法：利用同一克隆早期细胞之间的相似性，以及用神经网络代替线性模型。方法先在一套小鼠造血数据上选定，再连同判断规则一起锁定，在另外三套数据上各运行一次。每个克隆的预测都来自没见过该克隆的模型。以满分 100 计，整套方法在三套验证数据上都优于逐维标准化的逻辑回归，分别高 $celltag_e_a、$strack_e_a 和 $iep_e_a 分。但是，只要让逻辑回归的所有主成分共用一个尺度，就能达到同样的水平：整套方法与它的分差为 $celltag_e_b、$strack_e_b 和 $iep_e_b 分，98.33% 区间的上界都不超过 $max_e_b 分。另一组比较显示，每个克隆多测一个早期细胞能提高预测，这一点在一套事先没看过结局的肺癌细胞数据上重现。因此，评价新的命运预测模型时，应当同时比较缩放方式经过调整的简单基线，否则会把缩放带来的提高算作模型的功劳。</p>
