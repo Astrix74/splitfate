@@ -45,4 +45,4 @@ uv build
 
 用 `git diff --cached` 检查暂存内容。实验原始文件、逐细胞特征和命运表、逐克隆明细、个人信息与本机路径都不进仓库。提交说明采用 Conventional Commits，例如 `fix(cli): clear progress when input validation fails`。报告问题或提交改动时附上最小模拟样例、复现命令、预期与实际结果，以及尚未验证的部分。
 
-推送和合并分别需要授权。
+改动通过 Pull Request 提交，自动测试通过后由维护者合并。

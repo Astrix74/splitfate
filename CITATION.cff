@@ -5,7 +5,10 @@ message: >-
   cite Jindal et al. (2024), doi:10.1038/s41587-023-01931-4. For FateMap, also
   cite Goyal et al. (2023), doi:10.1038/s41586-023-06342-8, GSE233766 and
   doi:10.6084/m9.figshare.22798952.v1. For STRACK, also cite Singh et al.
-  (2025), doi:10.1016/j.stem.2025.01.012 and GSE266232.
+  (2025), doi:10.1016/j.stem.2025.01.012 and GSE266232. For iEP
+  reprogramming, also cite Jindal et al. (2024), GSE216518 and
+  doi:10.5281/zenodo.23442375. For Watermelon, also cite Oren et al. (2021),
+  doi:10.1038/s41586-021-03796-6 and GSE150949.
 title: splitfate
 type: software
 authors:

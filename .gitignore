@@ -1,5 +1,6 @@
 # 本机环境、缓存和构建产物
 .DS_Store
+.openidea/
 .venv/
 __pycache__/
 *.py[cod]
@@ -11,9 +12,7 @@ build/
 *.egg-info/
 out/
 
-# 逐细胞命运表和中断的下载只留在本机。
-.openidea/
-output/pdf/
+# 原始数据、逐细胞命运表和中断的下载只留在本机。
 benches/*/raw/
 benches/*/data/
 benches/*/*/data/

@@ -22,4 +22,4 @@
 
 ## 复核与写作
 
-[与同行的比较](related.md) · [数据与复算](../../benches/README.md) · [锁定一次运行](../guides/record.md) · [论文初稿](manuscript.md) · [工程审查](../review.md) · [后续计划](../roadmap.md) · [分数怎样读](../overview.md)
+[与同行的比较](related.md) · [数据与复算](../../benches/README.md) · [锁定一次运行](../guides/record.md) · [论文初稿](manuscript.md) · [风险和核对](../review.md) · [后续计划](../roadmap.md) · [分数怎样读](../overview.md)

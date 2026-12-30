@@ -46,6 +46,17 @@ def test_document_lengths() -> None:
         assert count <= (150 if path in homes else 250), (path, count)
 
 
+def test_result_commands() -> None:
+    """公开汇总都要在命令总表登记，表中也不能留下已经不存在的结果。"""
+    body = (_ROOT / "benches/README.md").read_text(encoding="utf-8")
+    section = body.split("## 每份结果由哪条命令生成")[1]
+    rows = [line.split("|") for line in section.splitlines() if line.startswith("|")]
+    text = " ".join(cell for row in rows for cell in row[1:3])
+    results = {path.stem for path in _ROOT.glob("benches/*/results/*.*")}
+    assert results <= set(re.findall(r"`(\w+)`", text))
+    assert set(re.findall(r"`(\w+)`", " ".join(row[1] for row in rows))) <= results
+
+
 def _anchors(body: str) -> set[str]:
     """按标题生成小写锚点，重复标题按出现顺序编号。"""
     anchors = set()

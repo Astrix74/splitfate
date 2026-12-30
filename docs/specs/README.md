@@ -43,4 +43,4 @@
 | 关键参数和来源 | 区分项目设定、实验输入、程序实测或文献 |
 | 已知局限 | 能判断什么，何时不适用 |
 
-[决策](../decisions/README.md)解释取舍，[研究记录](../research/README.md)保存历史结果，[计划](../roadmap.md)单列待办。
+[决策](../decisions/README.md)解释取舍，[研究记录](../research/README.md)说明每项研究的问题、规则和结果，[计划](../roadmap.md)单列待办。

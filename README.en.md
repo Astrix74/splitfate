@@ -42,7 +42,7 @@ uv run splitfate check benches/quickstart/study.en.toml --lang en
 uv run splitfate run benches/quickstart/study.en.toml --lang en --no-learning-curve --view both --out out/clones-en
 ```
 
-The [120 simulated clones](benches/quickstart/README.md) ship with the source. No experiment downloads are needed. Choose `--view terminal|web|both`. The default is `terminal`. The last two require `--out` and save `report.html` there. With interactive standard output the page opens in your browser. Otherwise the command prints its path. Press `P` to present.
+The [120 simulated clones](benches/quickstart/README.md) ship with the source. No experiment downloads are needed, and the run takes about 15 seconds on an M1 Pro. Continuous integration runs all tests on Linux and macOS. Windows is untested. Choose `--view terminal|web|both`. The default is `terminal`. The last two require `--out` and save `report.html` there. With interactive standard output the page opens in your browser. Otherwise the command prints its path. Press `P` to present.
 
 Run `uv run --extra figures splitfate figure out/clones-en/study.json --lang en --out out/figures` to export the saved results as PDF and 300 dpi PNG figures.
 
@@ -142,8 +142,9 @@ Expect a **57.1-point ceiling** and a small-sample warning. [Work through the fo
 - [Read a scorecard](docs/overview.md) or follow the [derivation](docs/method.md).
 - [Use your data](docs/guides/data.md) or [submit predictions or a model](docs/guides/submit.md).
 - [Reproduce a study](benches/README.md) or [run a published method](methods/README.md).
-- [Trace the code](docs/architecture.md) and [find the specification](docs/specs/README.md).
+- [See what each folder holds and trace the code](docs/architecture.md), then [find the specification](docs/specs/README.md).
+- [Continue the research](docs/roadmap.md): what is known, which data are still unused, and the next questions (in Chinese).
 
 ## Citation
 
-Use [CITATION.cff](CITATION.cff) and include the commit you ran. For LARRY, also cite the [original study](https://doi.org/10.1126/science.aaw3381). For CellTag-multi, cite the [paper and data sources](benches/celltag/README.md#数据来源与许可). For STRACK and FateMap, see the [study-specific data and publication references](benches/README.md). The code is licensed under [Apache-2.0](LICENSE). See [how to contribute](CONTRIBUTING.md).
+Use [CITATION.cff](CITATION.cff) and include the commit you ran. For LARRY, also cite the [original study](https://doi.org/10.1126/science.aaw3381). For CellTag-multi, cite the [paper and data sources](benches/celltag/README.md#数据来源与许可). For the other datasets, see their [data and publication references](benches/README.md). The code is licensed under [Apache-2.0](LICENSE). See [how to contribute](CONTRIBUTING.md).

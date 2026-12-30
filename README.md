@@ -42,7 +42,7 @@ uv run splitfate check benches/quickstart/study.toml
 uv run splitfate run benches/quickstart/study.toml --no-learning-curve --view both --out out/clones
 ```
 
-这次运行用[随源码提供的 120 个模拟克隆](benches/quickstart/README.md)，无需下载真实数据。`check` 检查数据，`run` 打分。`--view terminal|web|both` 默认选终端。`web` 只看网页，`both` 两种都看，后两种需要 `--out`。上例保存 `out/clones/report.html`，交互终端会自动打开网页，重定向时只打印网页路径。按 `P` 可开始演示。
+这次运行用[随源码提供的 120 个模拟克隆](benches/quickstart/README.md)，无需下载真实数据，在 M1 Pro 上约 15 秒。持续集成在 Linux 和 macOS 上运行全部测试，没有测过 Windows。`check` 检查数据，`run` 打分。`--view terminal|web|both` 默认选终端。`web` 只看网页，`both` 两种都看，后两种需要 `--out`。上例保存 `out/clones/report.html`，交互终端会自动打开网页，重定向时只打印网页路径。按 `P` 可开始演示。
 
 用 `uv run --extra figures splitfate figure out/clones/study.json --out out/figures` 从保存的成绩导出论文插图（PDF 和 300 dpi PNG）。
 
@@ -142,8 +142,9 @@ uv run splitfate run out/example/study.toml --out out/mine
 - 想读懂成绩单，看[概览](docs/overview.md)和[推导](docs/method.md)。
 - 有数据或模型，看[换成自己的数据](docs/guides/data.md)和[提交答卷](docs/guides/submit.md)。
 - 想复算，看[数据集](benches/README.md)和[已发表的方法](methods/README.md)。
-- 想改程序，先看[数据怎样流动](docs/architecture.md)，再找[模块规格](docs/specs/README.md)。
+- 想改程序，先看[仓库里有什么、数据怎样流动](docs/architecture.md)，再找[模块规格](docs/specs/README.md)。
+- 想接着研究，看[已知结论、可用数据和下一步问题](docs/roadmap.md)。
 
 ## 怎样引用
 
-请按 [CITATION.cff](CITATION.cff) 引用软件，注明实际使用的提交哈希。使用真实数据时请同时引用相应论文和数据来源，见 [LARRY 原论文](https://doi.org/10.1126/science.aaw3381)、[CellTag-multi 数据说明](benches/celltag/README.md#数据来源与许可)、[STRACK 与 FateMap 入口](benches/README.md)。代码采用 [Apache-2.0](LICENSE) 许可证。[参与贡献](CONTRIBUTING.md)
+请按 [CITATION.cff](CITATION.cff) 引用软件，注明实际使用的提交哈希。使用真实数据时请同时引用相应论文和数据来源，见 [LARRY 原论文](https://doi.org/10.1126/science.aaw3381)、[CellTag-multi 数据说明](benches/celltag/README.md#数据来源与许可)、[其余数据的入口](benches/README.md)。代码采用 [Apache-2.0](LICENSE) 许可证。[参与贡献](CONTRIBUTING.md)
