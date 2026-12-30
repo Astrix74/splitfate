@@ -9,6 +9,7 @@
 | [`benchmark_table.py`](../../benches/benchmark_table.py) | 从两份培养主问题的抽样成绩单生成双语首页总表。运行 python benches/benchmark_table.py 更新。 |
 | [`cohort.py`](../../benches/cohort.py) | 把体检通过的类别题拆成只含早期观测的克隆表和按分支计数的答案。 |
 | ↳ `Cohort` | 按克隆对齐训练与评估材料，单支辅助任务没有可估计的分孔重复性。 |
+| [`contrastive.py`](../../benches/contrastive.py) | 在 LARRY 开发集上按克隆留出，比较对比学习网络 F 与已核对的姐妹预测。 |
 | [`contrasts.py`](../../benches/contrasts.py) | 姐妹细胞研究共用的训练折缩放、逻辑回归和多重比较区间。 |
 | [`coordinates.py`](../../benches/coordinates.py) | 在原评估克隆上更换坐标，复用原种子与同一套配对计分。 |
 | [`dose.py`](../../benches/dose.py) | 在同一批留出克隆上，比较不同早期姐妹细胞数和测序深度的预测损失。 |
@@ -24,6 +25,7 @@
 | ↳ `Params` | 一层隐藏单元的数量、L2 正则强度和全批次更新次数。 |
 | ↳ `_Ensemble` | 在同一训练折上用五个种子各拟合一次，保留原始类别顺序。 |
 | ↳ `Submission` | 每折创建新答卷，选择平均概率或其中一个种子的概率。 |
+| [`recheck.py`](../../benches/recheck.py) | 独立从培养表和 iEP 作者表重建结局，复算 A 至 E，逐克隆对照正式预测。 |
 | [`reliability.py`](../../benches/reliability.py) | 按克隆配对重抽，为每次抽样计算异类概率、总变异和区间。 |
 | [`research.py`](../../benches/research.py) | 公开研究共用的题目选择、体检停止、配置核对和汇总写出。 |
 | [`sampling.py`](../../benches/sampling.py) | 固定培养主问题的克隆与分折，逐次比较五批细胞上的三种方法和随机游走。 |

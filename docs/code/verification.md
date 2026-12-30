@@ -24,6 +24,7 @@
 | [`test_celltag.py`](../../tests/benches/test_celltag.py) | 离线模拟九个 10x 文库和作者注释，核对 CellTag-multi 制表、筛选与信息隔离。 |
 | [`test_celltag_run.py`](../../tests/benches/test_celltag_run.py) | 用已提交的汇总核对 CellTag-multi 的体检、两种筛法、与 LARRY 的对照及双语首页。 |
 | [`test_cohort.py`](../../tests/benches/test_cohort.py) | 核验按克隆保留早期观测、分孔计数和两种坐标对齐的规则。 |
+| [`test_contrastive.py`](../../tests/benches/test_contrastive.py) | 检查 LARRY 抽样顺序、对比学习的训练边界和按折恢复。默认 CI 没有 torch，跳过网络实训。 |
 | [`test_dose.py`](../../tests/benches/test_dose.py) | 用已知信号与独立噪声核对姐妹抽样、留出预测、深度和汇总边界。 |
 | [`test_fatemap.py`](../../tests/benches/test_fatemap.py) | 用虚构的条码和稀疏表达矩阵，离线核对 FateMap 的配对、质控、分类和汇总。 |
 | [`test_fatemap_diagnostics.py`](../../tests/benches/test_fatemap_diagnostics.py) | 用不等大的成对克隆手算培养差异，核对位置对照、分类比例和不同种子的上限。 |
@@ -41,6 +42,7 @@
 | [`test_methods.py`](../../tests/benches/test_methods.py) | 只检查独立方法的公共入口。用可核对输入的预测函数代替三个外部包。 |
 | [`test_metrics.py`](../../tests/benches/test_metrics.py) | 独立枚举排序、分支误差和比例距离，核对同行指标的纳入范围。 |
 | [`test_network.py`](../../tests/benches/test_network.py) | 用小型模拟克隆核对网络的选参、留出预测和配对汇总。 |
+| [`test_recheck.py`](../../tests/benches/test_recheck.py) | 用可手算的比例和单点改动验证独立复算的对齐、误差与退出状态。 |
 | [`test_reliability.py`](../../tests/benches/test_reliability.py) | 用显式配对和极端类别比例核对总变异、配对重抽和区间。 |
 | [`test_sampling.py`](../../tests/benches/test_sampling.py) | 用模拟答卷验证五次判卷，再从两份汇总逐行核对研究记录。 |
 | [`test_scaling.py`](../../tests/benches/test_scaling.py) | 用合成克隆核对加权缩放、内外层训练隔离和历史损失的配对。 |
