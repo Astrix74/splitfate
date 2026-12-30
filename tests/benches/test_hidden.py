@@ -159,3 +159,122 @@ def test_simulation() -> None:
     assert wm.observed["ceiling"] == pytest.approx(ceiling(*paired.transpose(1, 0, 2)))
     assert set(wm.observed) == {"one", "gain", "ceiling"}
     assert len(wm.sizes) == 120
+
+
+def test_default_bytes(tmp_path, monkeypatch):
+    """用合成条目重建原循环的全部文件，核对默认种子、行序、字段和序列化。"""
+    import sys
+    from types import SimpleNamespace
+
+    from benches import hidden
+    from benches.research import write_report
+
+    def load(name, folder, width=10):
+        """仅提供虚构的观测值和可区分的命运方向。"""
+        axes = directions(np.diag(np.arange(1, 31)), np.eye(30), width)
+        return SimpleNamespace(axes=axes, observed={"ceiling": 29, "one": 3, "gain": 1})
+
+    def sample(model, direction, h, rng):
+        """以快速的随机量代替拟合，使默认的一千二百次都可核对。"""
+        return {
+            "strength": rng.random(),
+            "truth": 29,
+            "ceiling": rng.normal(29),
+            "one": rng.normal(3),
+            "gain": rng.normal(1) + h + model.axes[direction].shape[1] / 100,
+        }
+
+    monkeypatch.setattr(hidden, "load", load)
+    monkeypatch.setattr(hidden, "simulate", sample)
+    old, new = tmp_path / "old", tmp_path / "new"
+    new.mkdir()
+    model = load("", "")
+    worlds = []
+    for i, direction in enumerate(("high", "low", "all")):
+        for j, h in enumerate((0, 0.25, 0.5, 0.75)):
+            rows = [
+                sample(model, direction, h, np.random.default_rng([i, j, k])) for k in range(100)
+            ]
+            write_report({"repeats": rows}, old / "private" / f"{direction}-{h}.json")
+            worlds.append(dict(direction=direction, h=h, **summarize(rows, model.observed)))
+    decision = interpret([w["h"] for w in worlds if w["compatible"]])
+    write_report(
+        {"ceiling_source": "component 双早双孔计数", "worlds": worlds, "decision": decision},
+        old / "summary.json",
+    )
+    monkeypatch.setattr(sys, "argv", ["hidden", "watermelon", ".", str(new)])
+    hidden.main()
+    assert files(new) == files(old)
+
+
+def files(folder):
+    """按相对路径比较原始字节，不能只比较舍入后的汇总。"""
+    return {p.relative_to(folder): p.read_bytes() for p in folder.rglob("*.json")}
+
+
+def test_post_hoc(tmp_path, monkeypatch):
+    """同一世界串并行结果逐位相同，改变宽度即使用独立种子，事后结果不进判断表。"""
+    import sys
+
+    from benches import hidden
+
+    def load(name, folder, width=10):
+        """即使模拟用 all 方向时基底不变，宽度仍应分开随机流。"""
+        return hidden.Experiment(
+            np.full(25, 2),
+            np.full((25, 2), 10),
+            np.ones(25, dtype=bool),
+            np.log([0.35, 0.65]),
+            np.eye(20),
+            np.eye(20),
+            directions(np.diag(np.arange(1, 21)), np.eye(20), width),
+            {"ceiling": 40, "one": 2, "gain": 1},
+        )
+
+    monkeypatch.setattr(hidden, "load", load)
+
+    def run(name, width, jobs):
+        """只选非相邻的两个世界，不能用子集序号重编种子。"""
+        out = tmp_path / name
+        out.mkdir()
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            [
+                "hidden",
+                "watermelon",
+                ".",
+                str(out),
+                "--width",
+                str(width),
+                "--repeats",
+                "2",
+                "--jobs",
+                str(jobs),
+                "--worlds",
+                "high:0.25",
+                "all:0.75",
+            ],
+        )
+        hidden.main()
+        summary = json.loads((out / "summary.json").read_text())
+        assert summary["decision"] is None and summary["post_hoc"]
+        assert (summary["width"], summary["repeats"]) == (width, 2)
+        assert len(summary["worlds"]) == 2
+        return out
+
+    a = run("serial", 10, 1)
+    b = run("parallel", 10, 2)
+    c = run("narrow", 5, 1)
+    assert files(a) == files(b)
+    world = "private/all-0.75.json"
+    assert (a / world).read_bytes() != (c / world).read_bytes()
+    first = json.loads((a / world).read_text())["repeats"][0]
+    assert first == simulate(load("", ""), "all", 0.75, np.random.default_rng([2, 3, 0]))
+    for width in (0, 21):
+        with pytest.raises(ValueError):
+            load("", "", width)
+    for key, value in [("--width", "0"), ("--repeats", "-1"), ("--worlds", "high:1")]:
+        monkeypatch.setattr(sys, "argv", ["hidden", "watermelon", ".", str(tmp_path), key, value])
+        with pytest.raises(SystemExit):
+            hidden.main()

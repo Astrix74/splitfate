@@ -2,7 +2,9 @@
 
 import argparse
 import json
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -25,14 +27,14 @@ def covariance(xs):
     return between - (within / sizes[:, None, None]).mean(0), within.mean(0)
 
 
-def directions(s, e):
+def directions(s, e, width=10):
     """广义特征值从小到大，只保留正信号子空间并使每个方向的状态方差为一。"""
     values, vectors = eigh(s, e)
     keep = values > np.finfo(float).eps * len(s) * values.max()
     basis = vectors[:, keep] / np.sqrt(values[keep])
-    if basis.shape[1] < 10:
-        raise ValueError("正信号方向不足十个。")
-    return {"high": basis[:, -10:], "low": basis[:, :10], "all": basis}
+    if not 1 <= width <= basis.shape[1]:
+        raise ValueError("宽度必须为正且不超过正信号方向数。")
+    return {"high": basis[:, -width:], "low": basis[:, :width], "all": basis}
 
 
 def scale(z):
@@ -59,7 +61,7 @@ class Experiment:
     observed: dict
 
 
-def experiment(c: Cohort, dose: dict) -> Experiment:
+def experiment(c: Cohort, dose: dict, width=10) -> Experiment:
     """从已体检的真实队列估计协方差和规模。Watermelon 只另算原汇总未列的双孔上限。"""
     double = c.sizes >= 2
     d = c.take(double)
@@ -81,7 +83,7 @@ def experiment(c: Cohort, dose: dict) -> Experiment:
     else:
         observed["ceiling"] = ceiling(*d.take(d.paired).proportions().transpose(1, 0, 2))
     base = np.log(d.targets.mean(0))
-    axes = directions(root @ root.T, e)
+    axes = directions(root @ root.T, e, width)
     sizes, counts = c.sizes[order], c.counts[order].sum(2)
     return Experiment(sizes, counts, d.paired, base, root, np.linalg.cholesky(e), axes, observed)
 
@@ -182,7 +184,7 @@ def interpret(values):
     return 1 if max(values) >= 0.5 else 3
 
 
-def load(name, folder):
+def load(name, folder, width=10):
     """以原始研究配置读入既有队列和已提交的观测值，不在真实数据上训练。"""
     src = Path(__file__).parent / name
     if name == "watermelon":
@@ -190,33 +192,59 @@ def load(name, folder):
         c = cohort(study, tuple(sorted(study.questions[0].keep)))
     else:
         _, _, c = study_pair(name, folder)
-    return experiment(c, json.loads((src / "results/dose.json").read_text()))
+    return experiment(c, json.loads((src / "results/dose.json").read_text()), width)
+
+
+# 用完整设计的下标定位随机流，选子集和改变执行顺序都不重新编号。
+WORLDS = {
+    f"{direction}:{h}": (i, j, direction, h)
+    for i, direction in enumerate(("high", "low", "all"))
+    for j, h in enumerate((0, 0.25, 0.5, 0.75))
+}
+
+
+def run_world(model, private, width, repeats, key):
+    """一个进程独立模拟一个世界。宽度十延续原序列，其余宽度用独立种子。"""
+    i, j, direction, h = WORLDS[key]
+    rows = []
+    for k in range(repeats):
+        seed = [i, j, k] if width == 10 else [i, j, k, width]
+        rows.append(simulate(model, direction, h, np.random.default_rng(seed)))
+    write_report({"repeats": rows}, private / f"{direction}-{h}.json")
+    return dict(direction=direction, h=h, **summarize(rows, model.observed))
 
 
 def main():
-    """每个世界独立抽一百次，先保存逐次记录，再写无编号汇总。"""
+    """按原顺序汇总各世界。事后改变方向宽度、次数或选取子集时停用判断表。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("name", choices=["larry", "celltag", "strack", "watermelon"])
     parser.add_argument("folder", type=Path)
     parser.add_argument("out", type=Path)
+    parser.add_argument("--width", type=int, default=10, help="最强和最弱方向各取几个")
+    parser.add_argument("--repeats", type=int, default=100, help="每个世界的模拟次数")
+    parser.add_argument("--worlds", nargs="+", choices=WORLDS, help="只运行指定的方向和隐藏份额")
+    parser.add_argument("--jobs", type=int, choices=range(1, 5), default=1, help="并行进程数")
     args = parser.parse_args()
-    model = load(args.name, args.folder)
+    if args.width < 1 or args.repeats < 1:
+        parser.error("方向数和模拟次数必须为正。")
+    keys = [k for k in WORLDS if args.worlds is None or k in args.worlds]
+    post = args.width != 10 or args.repeats != 100 or len(keys) != len(WORLDS)
+    model = load(args.name, args.folder, args.width)
     private = args.out / "private"
     private.mkdir(mode=0o700)
-    worlds = []
-    for i, direction in enumerate(model.axes):
-        for j, h in enumerate((0, 0.25, 0.5, 0.75)):
-            rows = [
-                simulate(model, direction, h, np.random.default_rng([i, j, k])) for k in range(100)
-            ]
-            write_report({"repeats": rows}, private / f"{direction}-{h}.json")
-            worlds.append(dict(direction=direction, h=h, **summarize(rows, model.observed)))
+    run = partial(run_world, model, private, args.width, args.repeats)
+    if args.jobs == 1:
+        worlds = list(map(run, keys))
+    else:
+        with ProcessPoolExecutor(max_workers=args.jobs) as pool:
+            worlds = list(pool.map(run, keys))
     source = "component 双早双孔计数" if args.name == "watermelon" else "dose.json"
-    decision = interpret([w["h"] for w in worlds if w["compatible"]])
-    write_report(
-        {"ceiling_source": source, "worlds": worlds, "decision": decision},
-        args.out / "summary.json",
-    )
+    report = {"ceiling_source": source, "worlds": worlds, "decision": None}
+    if post:
+        report.update(post_hoc=True, width=args.width, repeats=args.repeats)
+    else:
+        report["decision"] = interpret([w["h"] for w in worlds if w["compatible"]])
+    write_report(report, args.out / "summary.json")
 
 
 if __name__ == "__main__":
