@@ -46,12 +46,12 @@ python tools/paper.py --out out/paper --pdf
 ## 规则
 
 1. **单位。** `culture`、`network`、`sampling` 存的是 0 至 1 的比例，其余汇总存的是分。换算只在读取时做一次。
-2. **显示。** 分数和百分比保留一位小数，克隆数用千分位逗号，负号用 `−`。先用完整精度计算再舍入。区间端点舍入后为 0.0 而实际不为 0 时，改为两位小数，让读者看得出它在零的哪一边。点估计不显示 `−0.0`。
+2. **显示。** 分数和百分比保留一位小数，克隆数用千分位逗号，负号用 `−`。先用完整精度计算再舍入。区间端点舍入后为 0.0 而实际不为 0 时，改为两位小数，让读者看得出它在零的哪一边。点估计不显示 `−0.0`。区间方括号内不换行。
 3. **核对。** 出现以下任何一种情况就停止，不生成文件：
    - 缺文件，或汇总里有非有限值。
    - 同一数据的 `sister.json`、`scaling.json`、LARRY 的 `contrastive.json` 克隆数不同，或与 `culture.json` 的可训练克隆数不同（iEP 没有 `culture.json`）。
    - `scaling.json` 的 B − A 和 E − 自带，与 `sister.json` 及自身得分算出的差不同。`contrastive.json` 的 F − A、F − E 同样核对。允许误差 1e-6 分。
-   - 三套双孔数据的上限和评估克隆数，在 `sister.json`、`network.json` 与 `culture.json` 之间不同。`network.json` 和 `culture.json` 的输入指纹不同。
+   - 三套双孔数据的评估克隆数或上限估计值，在 `sister.json`、`network.json` 与 `culture.json` 之间不同，上限的允许误差同为 1e-6 分。`network.json` 和 `culture.json` 的上限区间或输入指纹不同。`sister.json` 的重抽次数更多，区间不参与核对，论文里的上限区间取自它。
    - `dose.json`、`dose_shared.json` 的克隆数不同。
    - `scaling.json`、`dose_shared.json` 没有标明事后比较，或 `contrastive.json` 没有标明开发数据。
    - 两套抽样的细胞预算不同，或抽样与 `culture.json` 的逻辑回归得分不同。
@@ -59,6 +59,7 @@ python tools/paper.py --out out/paper --pdf
 5. **占位符。** 模板用到没有定义的占位符时报错。
 6. **安全。** 输出不含脚本、本机路径和外部资源，参考文献链接除外。
 7. **版面。** A4，每页有页码，表格和图不跨页，文字和图没有溢出或重叠。每次修改后逐页查看打印稿。
+8. **打印。** 以 PDF 是否完整写出为准。Chrome 在机器繁忙时可能写完文件后才在退出阶段超时，这时文件有效。没有写出完整 PDF 时报错，并附上 Chrome 的输出。
 
 ## 怎样写结论
 
@@ -68,6 +69,6 @@ python tools/paper.py --out out/paper --pdf
 - 离上限的差距只在两孔都有结局的克隆上讨论。每张表写明数据、克隆数和区间。CellTag-multi 的逻辑回归在不同设置下得分不同，不跨表比较。
 - 第二个细胞的收益和缩放的收益来自不同的克隆和设置，不比较大小。
 - 不写“首次”。投稿前须读完 [Fu 的基准](https://doi.org/10.5281/zenodo.24773995)，再确定与同行的关系。
-- 每页注明未发表初稿，作者确认后再署名。
+- 每页注明未发表初稿，署名由作者自己添加。
 
 由 [test_paper.py](../../tests/test_paper.py) 检查以上规则中能自动判断的部分。

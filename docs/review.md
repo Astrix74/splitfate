@@ -14,7 +14,7 @@
 | 研究对照 | 输入目录放反、把其他抽样的预测表混进来，都会带来错误排名。写回前校验题目配置和允许的早期细胞。换坐标和换模型共用按克隆配对的比较 | [研究入口](../benches/research.py)、[方法比较](../benches/method_comparison.py)、[配对实现](../src/splitfate/grading/comparisons.py) |
 | 数字精度 | 极小变异下的分差可能不可靠，公开公式和数据入口都检查量纲。近邻边界距离非常接近时，直接用特征差核对。缺乏可靠变异的可选子集不报分 | [数值反例](../tests/scoring/test_shares.py)、[近邻反例](../tests/models/test_walk.py) |
 | 展示和导出 | 终端、网页和论文图拆成独立子包。修复滑动后首次点击失效。静态图缺少明细时避免沿用旧图，类别超过配色范围时拒绝误导性出图 | [演示验收](../tests/report/test_wording.py)、[印刷验收](../tests/report/test_print_figures.py) |
-| 复算与交付 | `summarize` 在内存中生成汇总。研究脚本无须落盘再删除逐克隆表。源码索引和研究表格有相应核对测试，稿件从八份汇总生成 | [生成索引](../tools/source_map.py)、[初稿的数据来源](research/manuscript.md) |
+| 复算与交付 | `summarize` 在内存中生成汇总。研究脚本无须落盘再删除逐克隆表。源码索引和研究表格有相应核对测试，中英文稿件共用核对过的数字和图表 | [生成索引](../tools/source_map.py)、[初稿的数据来源](research/manuscript.md) |
 
 ## 成绩怎样才值得信任
 

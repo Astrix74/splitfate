@@ -9,7 +9,7 @@
 | [`conftest.py`](../../tests/conftest.py) | 只为显式选择的跨模块测试提供较小的模拟模型。 |
 | [`test_architecture.py`](../../tests/test_architecture.py) | 按包检查依赖方向和循环。只解析源码，不执行外部脚本。 |
 | [`test_docs.py`](../../tests/test_docs.py) | 逐篇核对文档长度、仓库内链接、规格编号、测试引用和概览中的计算。 |
-| [`test_paper.py`](../../tests/test_paper.py) | 验证论文图表、配对区间和结论都来自同一批已保存的汇总。 |
+| [`test_paper.py`](../../tests/test_paper.py) | 逐段核对双语模板，用公开汇总和单项反例验证论文的数字、图和离线输出。 |
 | [`test_quickstart.py`](../../tests/test_quickstart.py) | 核对仓库自带的小研究能重建，且从两张通用表判卷会得到完全相同的分数。 |
 | [`test_record_run.py`](../../tests/test_record_run.py) | 用小型本地进程核对研究锁定副本、失败留存与复算前的完整性检查。 |
 | [`test_simulation.py`](../../tests/test_simulation.py) | 独立抽样核对模拟真值，再只凭写出的谱系表、表达和答卷重算得分并检查三种故障。 |
