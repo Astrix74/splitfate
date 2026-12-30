@@ -1,4 +1,4 @@
-"""为两套培养实验从表达量建立同尺度的主成分坐标，拟合只使用指定的无条码细胞。"""
+"""为各培养实验分别从表达量建立主成分坐标，拟合只使用指定的无条码细胞。"""
 
 from dataclasses import dataclass
 from typing import Any

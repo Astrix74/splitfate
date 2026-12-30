@@ -9,7 +9,6 @@ import sys
 from dataclasses import asdict, replace
 from itertools import combinations
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from time import perf_counter
 
 if __name__ == "__main__":
@@ -22,7 +21,8 @@ from threadpoolctl import threadpool_limits
 from benches.downloads import fingerprint
 from benches.fatemap import diagnostics, states
 from benches.fatemap.barcodes import EXPERIMENTS
-from splitfate import Array, Study, load_study, make_bench, run, run_study, save
+from splitfate import Array, Study, load_study, make_bench, run, run_study
+from splitfate import summarize as result_summary
 
 RESULTS = Path(__file__).parent / "results"
 STUDIES = ("wm989", "wm983b", "untreated")
@@ -162,15 +162,12 @@ def summarize(path: Path) -> dict[str, object]:
     result = run_study(study, questions=selected, walk=False, learning_curve=False)
     if not result.questions:
         raise ValueError(f"{study.name} 的体检未通过，请先运行 splitfate check。")
-    with TemporaryDirectory() as tmp:
-        save(result, tmp)
-        summary = json.loads((Path(tmp) / "study.json").read_bytes())
+    summary = result_summary(result)
     scored = {q["key"]: q for q in summary["questions"]}
     summary["questions"] = [
         scored.get(q.key, {"key": q.key, "name": q.name, "result": None, "reason": "no_variation"})
         for q in study.questions
     ]
-    summary["settings"]["coordinates"] = study.coordinates
     summary["sensitivity_settings"] = {
         "kmeans_seeds": list(states.SEEDS),
         "kmeans_n_init": states.INITIALIZATIONS,

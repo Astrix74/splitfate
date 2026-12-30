@@ -1,0 +1,29 @@
+# P335-1 只核对固定预测，原作者的数值用于事后比对，不决定筛选。
+revision = "3966ea5ee85057a4bb9b19e6f2e21d95ee5304be"
+expected_cells = 335
+
+# 每行依次为 Pearson r 和 AUROC，见 Yeo 等的图 2 及正文。
+[article]
+FateID = [0.225, 0.602]
+WOT = [0.150, 0.599]
+Smoothed = [0.487, 0.771]
+
+# 同一指标的全精度值来自作者公开的 03d 笔记本执行格 12、13。
+[notebook]
+FateID = [0.225213954456998, 0.6020430107526882]
+WOT = [0.14998934146818402, 0.599068100358423]
+PBA = [0.16236666411029577, 0.5389247311827957]
+Smoothed = [0.4854376418485752, 0.7713082437275985]
+
+# 两个目录来自 scDiffEq 的公开存档，下载时保留原文件名。
+[sha256]
+"fate_bias_files/FINAL_fate_names.txt" = "1315b143f7af43a2194365b817a4f1154ad62ccc83ce3a588c4d7994905d2cf2"
+"assets/files/Figure5_Weinreb2020/FateID_predictions.npy" = "feb6aa535e25d33358128edb84dc516fb4da4d427b95b6035b5f9b194a5593bd"
+"assets/files/Figure5_Weinreb2020/PBA_predictions.npy" = "c0d8797bc4c0e137df44aef3423e6f25721da93a5fa9e420dca0c5d0a6a4c529"
+"assets/files/Figure5_Weinreb2020/WOT_predictions.npy" = "55cbe8d1f48346b75c13f5f1a1a452fbb44a3641fe61cac46b44227f6b34c936"
+"fate_bias_files/clonal_fate_matrix.npy" = "26f43754cc55444d760abbaf75025c0407e9f371f05c85b157087a4d71e7d7af"
+"assets/files/Figure5_Weinreb2020/early_cells.npy" = "19080636a09488888e4e987cabbd4225880f0d0ccca73d80e3777dfbbb459e91"
+"assets/files/Figure5_Weinreb2020/heldout_mask.npy" = "403ab0c25b469c395025017302445025a9f141b497e0de62bcfe8d577decca70"
+"assets/files/Figure5_Weinreb2020/neutrophil_monocyte_trajectory_mask.npy" = "53f959ecde12535abbe0baf2e01ae6307c15040f8a1289aded9520a94ef91c5b"
+"assets/files/Figure5_Weinreb2020/smoothed_groundtruth_from_heldout.npy" = "1ef2f6e009a10f5dd6e4b662dd2461934857928a277c81f2024776512267e06a"
+"assets/files/Figure5_Weinreb2020/timepoints.npy" = "7bf1d321c09483e227ae230e5267e54bc463eaa73c96afda17834f27ffb7e3b2"

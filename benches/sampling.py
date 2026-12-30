@@ -4,7 +4,6 @@ import argparse
 import csv
 import os
 import sys
-import tomllib
 from dataclasses import asdict
 from pathlib import Path
 
@@ -19,38 +18,19 @@ if __name__ == "__main__":
     ):
         os.environ[variable] = "1"
 
-import numpy as np
 
 from benches.method_comparison import (
     MAX_CELLS,
     METHODS,
     method_study,
-    point,
+    unanswered,
     versus_raw_walk,
-    write_report,
 )
-from splitfate import Study, load_study, run_study
+from benches.research import checked_config, point, write_report
+from splitfate import load_study, run_study
 
 _BENCHES = Path(__file__).resolve().parent
 _SEEDS = (0, 1, 2, 3, 4)
-
-
-def _unanswered(study: Study, tables: dict[str, Path]) -> dict[str, int]:
-    """核对早期编号，防止误用其他抽样的表。只有无条码细胞可以缺行。"""
-    cells = study.cells
-    early = np.isin(cells.day, study.questions[0].start_days)
-    allowed = set(cells.cell[early])
-    required = set(cells.cell[early & (cells.clone != "")])
-    counts = {}
-    for name, path in tables.items():
-        with path.open(encoding="utf-8-sig", newline="") as file:
-            submitted = {row["cell"] for row in csv.DictReader(file, strict=True)}
-        if submitted - allowed:
-            raise ValueError(f"{path} 含本次抽样以外的细胞，请核对抽样种子。")
-        if missing := required - submitted:
-            raise ValueError(f"{path} 缺少 {len(missing)} 个带条码早期细胞的答案。")
-        counts[name] = len(allowed - submitted)
-    return counts
 
 
 def run(folder: Path, fates: Path, destination: Path) -> None:
@@ -65,14 +45,14 @@ def run(folder: Path, fates: Path, destination: Path) -> None:
     for seed, tables in batches.items():
         print(f"正在比较抽样种子 {seed}，分折种子 {study.seed}", flush=True)
         selected = method_study(study, MAX_CELLS, sample_seed=seed)
-        unanswered = _unanswered(selected, tables)
+        missing = unanswered(selected, tables)
         result = run_study(selected, questions=["fate"], fates=tables, learning_curve=False)
         fate = point(result)
         samples.append(
             {
                 "sample_seed": seed,
                 "inputs": [asdict(item) for item in result.inputs],
-                "unanswered": unanswered,
+                "unanswered": missing,
                 "entries": {
                     name: {
                         "score": asdict(entry.score),
@@ -81,7 +61,7 @@ def run(folder: Path, fates: Path, destination: Path) -> None:
                     }
                     for name, entry in fate.entries.items()
                 },
-                "versus_raw_walk": versus_raw_walk(selected, fate),
+                "versus_raw_walk": versus_raw_walk(fate),
             }
         )
     write_report(
@@ -104,11 +84,7 @@ def main() -> None:
     args = parser.parse_args()
     target = _BENCHES / args.dataset
     try:
-        config = "culture/study.toml"
-        if tomllib.loads((target / config).read_text()) != tomllib.loads(
-            (args.data / config).read_text()
-        ):
-            raise ValueError(f"工作目录的研究配置与 {args.dataset} 不一致。")
+        checked_config(target, args.data)
         run(args.data, args.fates, target / "results/sampling.json")
     except (KeyError, OSError, ValueError, csv.Error) as exc:
         parser.error(str(exc))

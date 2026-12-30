@@ -28,9 +28,13 @@ uv run splitfate run benches/quickstart/bench.toml --predictions trial=benches/q
 
 [试交表](predictions.csv) 为每个评估克隆给出 A、B、C 的概率。它只读取早期表达，用模拟规则对看不到的祖先状态取平均，概率保留九位小数。提交自己训练的模型时，请按 `splits.csv` 逐折留出，再对每个克隆各轮的预测取平均。
 
+## 英文示例
+
+[study.en.toml](study.en.toml) 使用同一份数据，仅翻译展示文字。`drop` 保留原始类型名称。运行 `uv run splitfate run benches/quickstart/study.en.toml --lang en --no-learning-curve`。自有数据的研究和问题文字按配置原样保留。
+
 ## 重新生成
 
-在仓库根目录运行以下命令。脚本用种子 0 在临时目录生成谱系研究，再从同一批细胞导出两张通用表。它会覆盖本目录中的样例配置和数据文件。
+在仓库根目录运行以下命令。脚本用种子 0 在临时目录生成谱系研究，再从同一批细胞导出两张通用表。它会覆盖生成的中文配置和数据文件。英文配置单独维护，测试核对两份配置的计算字段。
 
 ```sh
 uv run python benches/quickstart/prepare.py

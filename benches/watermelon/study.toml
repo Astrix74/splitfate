@@ -1,0 +1,20 @@
+# 第 14 天每次实验的三个分选文库合为一个分支，不能用文库号替代独立实验。
+name = "Watermelon，PC9 的增殖状态"
+cells = "data/cells.csv.gz"
+features = "data/features.npz"
+coordinates = "unbarcoded"
+library = "library"
+batch = "batch"
+source = "Oren 等，Nature（2021），doi:10.1038/s41586-021-03796-6，GSE150949"
+license = "GEO 公开记录未列明单独的再分发许可。"
+
+[[questions]]
+key = "fate"
+name = "第 14 天的三个荧光分选层"
+question = "第 0 天的表达能否预测第 14 天两份实验中高、中、低三个分选层的观测占比？"
+shared = "两次实验取自同一批带条码的 PC9 细胞。分开前共享扩增历史，分开后使用相同处理并分别分选。"
+start_days = [0]
+fate_days = [14]
+branch = "well"
+keep = ["high", "med", "low"]
+strata = ["start_cells"]

@@ -1,0 +1,71 @@
+{
+  "status": "review",
+  "cells": 56419,
+  "genes": 22166,
+  "nUMI": {
+    "equal": 53018,
+    "lower": 3401,
+    "higher": 0
+  },
+  "nGene": {
+    "equal": 53018,
+    "lower": 3401,
+    "higher": 0
+  },
+  "zero_cells": 0,
+  "sha256": {
+    "GSE150949_metaData_with_lineage.txt.gz": "91da44b34714a1bcbb7f37b92aa371d55e53b09df42be7c89191223ebab6b1f4",
+    "GSE150949_pc9_count_matrix.csv.gz": "37b4e957392121d5ab8c8475793415d58dfc881eab5a0eb736773b6b464febce"
+  },
+  "audit": {
+    "both": 3401,
+    "different": 0,
+    "invalid_count_order": 0,
+    "nUMI": {
+      "total_deficit": 3666,
+      "affected_fraction": 0.06028111097325369,
+      "overall_fraction": 7.2972820568331794e-06,
+      "deficit": {
+        "min": 1.0,
+        "median": 1.0,
+        "p90": 1.0,
+        "p95": 2.0,
+        "p99": 2.0,
+        "max": 10.0
+      },
+      "fraction": {
+        "min": 4.0170322165983774e-05,
+        "median": 0.00011358473421172194,
+        "p90": 0.000181422351233672,
+        "p95": 0.00022376370552696352,
+        "p99": 0.0003595182455509617,
+        "max": 0.004091653027823241
+      }
+    },
+    "nGene": {
+      "total_deficit": 3617,
+      "affected_fraction": 0.06028111097325369,
+      "overall_fraction": 2.7517006529465365e-05,
+      "deficit": {
+        "min": 1.0,
+        "median": 1.0,
+        "p90": 1.0,
+        "p95": 2.0,
+        "p99": 2.0,
+        "max": 9.0
+      },
+      "fraction": {
+        "min": 0.00023837902264600716,
+        "median": 0.0004219409282700422,
+        "p90": 0.0005963029218843172,
+        "p95": 0.000715307582260372,
+        "p99": 0.0010643959552953698,
+        "max": 0.0031174229303775544
+      }
+    },
+    "min_omitted_genes": 1809,
+    "max_omitted_genes": 3617,
+    "retained_genes_under_three": 58,
+    "compatible": false
+  }
+}

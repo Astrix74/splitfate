@@ -1,0 +1,18 @@
+name = "Simulated clones"
+cells = "cells.csv.gz"
+features = "features.npz"
+coordinates = "fixed"
+library = "library"
+batch = "batch"
+seed = 0
+
+[[questions]]
+key = "fate"
+name = "Day 6 mature cell type"
+question = "Can day 2 gene expression predict whether descendants become A, B or C?"
+shared = "Both wells share the starting expression and hidden state, then grow independently."
+start_days = [2]
+fate_days = [6]
+branch = "well"
+drop = ["未分化"]
+strata = ["start_cells"]

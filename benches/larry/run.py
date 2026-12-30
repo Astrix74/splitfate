@@ -23,7 +23,8 @@ if __name__ == "__main__":
 import numpy as np
 from sklearn.metrics import roc_auc_score  # type: ignore[import-untyped]
 
-from benches.method_comparison import compare, point, progress, summary, write_report
+from benches.method_comparison import compare
+from benches.research import checked_config, point, progress, summary, write_report
 from splitfate import Result, Study, StudyResult, load_study, run_study
 
 _FOLDER = Path(__file__).parent
@@ -123,7 +124,7 @@ def main() -> None:
     try:
         for name in _STUDIES:
             if args.study is None or args.study == name:
-                study = load_study(args.data / name / "study.toml")
+                study = load_study(checked_config(_FOLDER, args.data, f"{name}/study.toml"))
                 result = run_study(study, progress=progress)
                 write_summary(name, study, result, args.data)
         if args.study in (None, "methods"):

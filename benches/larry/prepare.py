@@ -163,6 +163,11 @@ def prepare_culture(raw: Path, data: Path) -> None:
     early = np.array([float(r["Time point"]) == 2 for r in rows])
     untagged = np.array([not clone for clone in clones])
     del rows, clones, maturity
+    culture_coordinates(raw, data, ids, early, untagged)
+
+
+def culture_coordinates(raw: Path, data: Path, ids: Array, early: Array, untagged: Array) -> None:
+    """原站与 GEO 的类别题共用建坐标步骤，拟时序列不参与计算。"""
     matrix = read_expression(raw, len(ids))
     # 先为两套坐标各取出选中的列，在展开稠密矩阵前释放完整表达矩阵。
     selected = {

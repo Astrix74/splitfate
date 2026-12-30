@@ -3,7 +3,7 @@
 import argparse
 import os
 import sys
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from pathlib import Path
 from time import perf_counter
 
@@ -21,71 +21,14 @@ if __name__ == "__main__":
 import numpy as np
 from scipy.spatial.distance import cdist
 
-from benches.downloads import fingerprint
-from benches.method_comparison import compare, point, progress, summary, write_report
-from splitfate import Array, Result, Study, load_study, make_bench, run_study
-from splitfate import run as grade
+from benches.coordinates import early_models, paired, rescore
+from benches.method_comparison import compare
+from benches.research import checked_config, point, progress, summary, write_report
+from splitfate import Array, Result, Study, load_study, run_study
 
 # 只用于比较平移前后的跨日近邻。正式游走的邻居数由 splitfate 决定。
 NEIGHBORS = 15
 _FOLDER = Path(__file__).parent
-
-
-def paired(study: Study, first: Result, second: Result, method: str) -> dict[str, float]:
-    """只交两套坐标中同一方法的留出预测，按克隆配对重抽。公开判卷接口以第一份为参照。"""
-    question = next(q for q in study.questions if q.key == "fate")
-    bench = make_bench(study, question)
-    assert isinstance(bench.outcomes, dict)
-    clones = {row.clone for row in first.clones}
-    if clones != {row.clone for row in second.clones} or first.classes != second.classes:
-        raise ValueError("两套坐标的评估克隆或结局类型不同，无法配对。")
-    keep = np.isin(bench.outcomes["clone"], list(clones))
-    outcomes = {key: values[keep] for key, values in bench.outcomes.items()}
-    predictions = {
-        name: {
-            "clone": [row.clone for row in point.clones],
-            **{
-                label: [row.forecasts[method][i] for row in point.clones]
-                for i, label in enumerate(point.classes)
-            },
-        }
-        for name, point in (("first", first), ("second", second))
-    }
-    result = grade(
-        replace(bench, observations=None, outcomes=outcomes),
-        predictions=predictions,
-        learning_curve=False,
-    )
-    return asdict(result.entries["second"].versus_baseline)
-
-
-def rescore(study: Study, features: Array, *, walk: bool) -> Result:
-    """只替换特征，沿用原来的克隆分组、折数和种子。对照不重复计算学习曲线。"""
-    changed = replace(study, cells=replace(study.cells, features=features), inputs=())
-    return point(run_study(changed, questions=["fate"], walk=walk, learning_curve=False))
-
-
-def early_models(study: Study, original: Result, path: Path) -> dict[str, object]:
-    """按细胞编号对齐只用早期无编号细胞建立的坐标，比较两种早期模型的得分。"""
-    with np.load(path, allow_pickle=False) as data:
-        ids, values = data["cell"], data["values"]
-    cells = study.cells
-    if ids.ndim != 1 or len(ids) != len(cells.cell) or set(ids) != set(cells.cell):
-        raise ValueError(f"{path.name} 的细胞编号与谱系表不符，请重新运行 prepare.py。")
-    if cells.features is None or values.shape != cells.features.shape:
-        raise ValueError(f"{path.name} 的坐标形状与正式坐标不同，请重新运行 prepare.py。")
-    index = {cell: i for i, cell in enumerate(ids)}
-    early = rescore(study, values[[index[c] for c in cells.cell]], walk=False)
-    return {
-        "input": {"name": path.name, "sha256": fingerprint(path), "rows": len(ids)},
-        **{
-            model: {
-                "score": asdict(early.entries[model].score),
-                "all_days_minus_early": paired(study, early, original, model),
-            }
-            for model in ("logistic", "forest")
-        },
-    }
 
 
 def neighbor_fractions(points: Array) -> dict[str, float]:
@@ -155,7 +98,7 @@ def walk_diagnostic(study: Study, original: Result) -> dict[str, object]:
         **{
             method: {
                 "score": asdict(shifted.entries[method].score),
-                "shifted_minus_original": paired(study, original, shifted, method),
+                "shifted_minus_original": paired(original, shifted, method),
                 "mono_original": float(
                     np.mean([g.forecasts[method][mono] for g in original.clones])
                 ),
@@ -191,6 +134,7 @@ def main() -> None:
     args = parser.parse_args()
     try:
         if args.fates is None:
+            checked_config(_FOLDER, args.data)
             run(args.data, _FOLDER / "results/culture.json")
         else:
             compare(args.data, args.fates, _FOLDER / "results/methods.json")

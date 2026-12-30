@@ -1,0 +1,30 @@
+# 早期两个测序文库都包含两只供体的细胞，必须按供体区分条码批次。
+name = "STRACK，小鼠造血干细胞分孔培养"
+cells = "data/cells.csv.gz"
+features = "data/features.npz"
+coordinates = "unbarcoded"
+library = "library"
+batch = "batch"
+source = "Singh、Fernandez-Perez 等，Cell Stem Cell（2025），doi:10.1016/j.stem.2025.01.012，GSE266232"
+license = "GEO 记录未注明原始数据再分发许可。"
+
+[[questions]]
+key = "fate"
+name = "第 14 天的六类祖细胞状态"
+question = "从第 7 天的表达能否预测第 14 天两孔排除 HSC 和 MPP 后六种状态各占多少？"
+shared = "同一供体的同一克隆在第 7 天分孔，分孔前共享培养环境，之后各自培养。"
+start_days = [7]
+fate_days = [14]
+branch = "well"
+keep = ["GMP", "Mk", "Ery", "Basophil", "Monocyte", "Neutrophil"]
+strata = ["start_cells"]
+
+[[questions]]
+key = "fate_all"
+name = "第 14 天的全部细胞类型"
+question = "加入 HSC 和 MPP 后，第 7 天表达能预测第 14 天各类细胞的比例吗？"
+shared = "同一供体的同一克隆在第 7 天分孔，分孔前共享培养环境，之后各自培养。"
+start_days = [7]
+fate_days = [14]
+branch = "well"
+keep = ["GMP", "Mk", "Ery", "Basophil", "Monocyte", "Neutrophil", "HSC", "MPP"]

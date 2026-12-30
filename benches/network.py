@@ -1,13 +1,13 @@
 """在培养主问题上按克隆选择神经网络，比较五个训练种子及其平均概率。"""
 
 import argparse
+import json
 import os
 import sys
-import tomllib
 import warnings
 from collections import Counter
 from collections.abc import Iterator
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass
 from functools import partial
 from itertools import product
 from pathlib import Path
@@ -28,18 +28,16 @@ from sklearn.exceptions import ConvergenceWarning  # type: ignore[import-untyped
 from sklearn.neural_network import MLPClassifier  # type: ignore[import-untyped]
 from sklearn.preprocessing import StandardScaler  # type: ignore[import-untyped]
 
-from benches.method_comparison import point, progress, write_report
+from benches.metrics import peer_metrics
+from benches.research import checked_config, point, progress, write_report
+from benches.strack.run import preflight
 from splitfate import (
     Array,
-    Interval,
     ModelFactory,
-    Result,
-    Study,
-    Table,
     load_study,
-    make_bench,
-    run,
+    paired_scores,
     run_study,
+    save,
 )
 
 _BENCHES = Path(__file__).resolve().parent
@@ -197,37 +195,25 @@ def _models() -> tuple[dict[str, ModelFactory], Counter[Params]]:
     return models, counts
 
 
-def _versus_forest(study: Study, fate: Result, names: list[str]) -> dict[str, Interval]:
-    """用同一批评估克隆的原始结局和留出预测重新交表，把森林排在首位做配对参照。"""
-    bench = make_bench(study, next(q for q in study.questions if q.key == "fate"))
-    assert isinstance(bench.outcomes, dict)
-    clones = [row.clone for row in fate.clones]
-    keep = np.isin(bench.outcomes["clone"], clones)
-    outcomes = {key: values[keep] for key, values in bench.outcomes.items()}
-    predictions: dict[str, Table] = {
-        ("trees" if name == "forest" else name): {
-            "clone": clones,
-            **{
-                label: [row.forecasts[name][i] for row in fate.clones]
-                for i, label in enumerate(fate.classes)
-            },
-        }
-        for name in ("forest", *names)
-    }
-    paired = run(replace(bench, observations=None, outcomes=outcomes), predictions=predictions)
-    return {name: paired.entries[name].versus_baseline for name in names}
-
-
-def compare(folder: Path, destination: Path) -> None:
+def compare(
+    folder: Path, destination: Path, *, strack: bool = False, details: Path | None = None
+) -> None:
     """按原研究设置判培养主问题，保存可复算的参数、得分和配对区间，不写逐克隆数据。"""
     study = load_study(folder / "culture/study.toml")
+    if strack:
+        preflight(study)
+        original = json.loads(destination.with_name("culture.json").read_bytes())
+        if original["inputs"] != [asdict(item) for item in study.inputs]:
+            raise ValueError("工作目录的输入指纹与主分析不一致。")
     models, counts = _models()
     result = run_study(
         study, questions=["fate"], models=models, learning_curve=False, progress=progress
     )
     fate = point(result)
+    if details is not None:
+        save(result, details)
     entries = {name: asdict(entry) for name, entry in fate.entries.items()}
-    for name, delta in _versus_forest(study, fate, list(models)).items():
+    for name, delta in paired_scores(fate, "forest", fate, list(models)).items():
         entries[name]["versus_forest"] = asdict(delta)
     write_report(
         {
@@ -248,6 +234,7 @@ def compare(folder: Path, destination: Path) -> None:
             "graded": len(fate.clones),
             "ceiling": asdict(fate.ceiling),
             "entries": entries,
+            **({"metrics": peer_metrics(fate, study.seed)} if strack else {}),
         },
         destination,
     )
@@ -256,17 +243,19 @@ def compare(folder: Path, destination: Path) -> None:
 def main() -> None:
     """对照研究配置确认数据目录，防止把两个实验的结果写反。"""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("dataset", choices=("larry", "celltag"))
+    parser.add_argument("dataset", choices=("larry", "celltag", "strack"))
     parser.add_argument("--data", type=Path, required=True, help="含 culture/study.toml 的工作目录")
+    parser.add_argument("--details", type=Path, help="本机明细目录，保存在仓库外")
     args = parser.parse_args()
     target = _BENCHES / args.dataset
     try:
-        config = "culture/study.toml"
-        if tomllib.loads((target / config).read_text()) != tomllib.loads(
-            (args.data / config).read_text()
-        ):
-            raise ValueError(f"工作目录的研究配置与 {args.dataset} 不一致。")
-        compare(args.data, target / "results/network.json")
+        checked_config(target, args.data)
+        compare(
+            args.data,
+            target / "results/network.json",
+            strack=args.dataset == "strack",
+            details=args.details,
+        )
     except (KeyError, OSError, ValueError) as exc:
         parser.error(str(exc))
 

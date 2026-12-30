@@ -1,0 +1,151 @@
+{
+  "protocol": "P335-1",
+  "unit": "day-2 cell",
+  "revision": "3966ea5ee85057a4bb9b19e6f2e21d95ee5304be",
+  "sha256": {
+    "fate_bias_files/FINAL_fate_names.txt": "1315b143f7af43a2194365b817a4f1154ad62ccc83ce3a588c4d7994905d2cf2",
+    "assets/files/Figure5_Weinreb2020/FateID_predictions.npy": "feb6aa535e25d33358128edb84dc516fb4da4d427b95b6035b5f9b194a5593bd",
+    "assets/files/Figure5_Weinreb2020/PBA_predictions.npy": "c0d8797bc4c0e137df44aef3423e6f25721da93a5fa9e420dca0c5d0a6a4c529",
+    "assets/files/Figure5_Weinreb2020/WOT_predictions.npy": "55cbe8d1f48346b75c13f5f1a1a452fbb44a3641fe61cac46b44227f6b34c936",
+    "fate_bias_files/clonal_fate_matrix.npy": "26f43754cc55444d760abbaf75025c0407e9f371f05c85b157087a4d71e7d7af",
+    "assets/files/Figure5_Weinreb2020/early_cells.npy": "19080636a09488888e4e987cabbd4225880f0d0ccca73d80e3777dfbbb459e91",
+    "assets/files/Figure5_Weinreb2020/heldout_mask.npy": "403ab0c25b469c395025017302445025a9f141b497e0de62bcfe8d577decca70",
+    "assets/files/Figure5_Weinreb2020/neutrophil_monocyte_trajectory_mask.npy": "53f959ecde12535abbe0baf2e01ae6307c15040f8a1289aded9520a94ef91c5b",
+    "assets/files/Figure5_Weinreb2020/smoothed_groundtruth_from_heldout.npy": "1ef2f6e009a10f5dd6e4b662dd2461934857928a277c81f2024776512267e06a",
+    "assets/files/Figure5_Weinreb2020/timepoints.npy": "7bf1d321c09483e227ae230e5267e54bc463eaa73c96afda17834f27ffb7e3b2"
+  },
+  "counts": {
+    "all_cells": 130887,
+    "day2": 28249,
+    "trajectory_day2": 20157,
+    "early": 10820,
+    "outside_heldout": 5411,
+    "test": 335,
+    "positive": 155,
+    "exactly_half": 4
+  },
+  "scores": {
+    "FateID": {
+      "pearson": 0.22521395445699807,
+      "auroc": 0.6020430107526882,
+      "pairs": 27900,
+      "tied_pairs": 0,
+      "max_algorithm_delta": 5.551115123125783e-17
+    },
+    "PBA": {
+      "pearson": 0.16236666411029574,
+      "auroc": 0.5389247311827957,
+      "pairs": 27900,
+      "tied_pairs": 0,
+      "max_algorithm_delta": 0.0
+    },
+    "WOT": {
+      "pearson": 0.14998934146818396,
+      "auroc": 0.599068100358423,
+      "pairs": 27900,
+      "tied_pairs": 0,
+      "max_algorithm_delta": 0.0
+    },
+    "Smoothed": {
+      "pearson": 0.4854376418485751,
+      "auroc": 0.7713082437275985,
+      "pairs": 27900,
+      "tied_pairs": 5,
+      "max_algorithm_delta": 0.0
+    }
+  },
+  "checks": {
+    "article": {
+      "FateID": {
+        "pearson": {
+          "reference": 0.225,
+          "difference": 0.0002139544569980667,
+          "within_tolerance": true
+        },
+        "auroc": {
+          "reference": 0.602,
+          "difference": 4.301075268819954e-05,
+          "within_tolerance": true
+        }
+      },
+      "WOT": {
+        "pearson": {
+          "reference": 0.15,
+          "difference": -1.065853181603238e-05,
+          "within_tolerance": true
+        },
+        "auroc": {
+          "reference": 0.599,
+          "difference": 6.810035842297335e-05,
+          "within_tolerance": true
+        }
+      },
+      "Smoothed": {
+        "pearson": {
+          "reference": 0.487,
+          "difference": -0.001562358151424914,
+          "within_tolerance": false
+        },
+        "auroc": {
+          "reference": 0.771,
+          "difference": 0.0003082437275985228,
+          "within_tolerance": true
+        }
+      }
+    },
+    "notebook": {
+      "FateID": {
+        "pearson": {
+          "reference": 0.225213954456998,
+          "difference": 8.326672684688674e-17,
+          "within_tolerance": true
+        },
+        "auroc": {
+          "reference": 0.6020430107526882,
+          "difference": 0.0,
+          "within_tolerance": true
+        }
+      },
+      "WOT": {
+        "pearson": {
+          "reference": 0.14998934146818402,
+          "difference": -5.551115123125783e-17,
+          "within_tolerance": true
+        },
+        "auroc": {
+          "reference": 0.599068100358423,
+          "difference": 0.0,
+          "within_tolerance": true
+        }
+      },
+      "PBA": {
+        "pearson": {
+          "reference": 0.16236666411029577,
+          "difference": -2.7755575615628914e-17,
+          "within_tolerance": true
+        },
+        "auroc": {
+          "reference": 0.5389247311827957,
+          "difference": 0.0,
+          "within_tolerance": true
+        }
+      },
+      "Smoothed": {
+        "pearson": {
+          "reference": 0.4854376418485752,
+          "difference": -1.1102230246251565e-16,
+          "within_tolerance": true
+        },
+        "auroc": {
+          "reference": 0.7713082437275985,
+          "difference": 0.0,
+          "within_tolerance": true
+        }
+      }
+    },
+    "weinreb": {
+      "methods_below_0.26": true,
+      "reference_0.5": true
+    }
+  }
+}
