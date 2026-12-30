@@ -1,6 +1,6 @@
 # 从一张细胞表到一份成绩单
 
-[概览](overview.md)讲实验，[规格](specs/README.md)讲各步承诺的行为。下面按四层结构读代码。图里的箭头表示数据流，调用由判卷层和入口层组织。
+[概览](overview.md)讲实验，[规格](specs/README.md)讲各步承诺的行为，[工程审查](review.md)列出风险和核对办法。下面按四层结构读代码。图里的箭头表示数据流，调用由判卷层和入口层组织。
 
 ```mermaid
 flowchart TD
@@ -12,6 +12,7 @@ flowchart TD
     check -->|预测题| bench[单题 Bench]
     tables[通用表 + bench.toml] --> bench
     bench --> clones[选择评估克隆]
+    models[内置模型与外部模型工厂] --> fit
     clones --> fit[留出预测]
     fates[逐细胞命运表] --> fit
     clones --> score[计分与对照]
@@ -21,6 +22,8 @@ flowchart TD
     grade --> result[单题或研究结果]
     compare --> result
     result --> report[终端、网页和文件]
+    report --> saved[汇总与逐克隆明细]
+    saved --> printed[论文插图]
 ```
 
 ## 依赖方向
@@ -34,14 +37,16 @@ flowchart TD
 | 2 | `data/` | [研究](specs/study.md)、[通用表](specs/bench.md)、配置生成和导出 |
 | 2 | `models/` | [交叉拟合和游走](specs/models.md) |
 | 2 | `scoring/` | [公式、区间和对照](specs/scoring.md)，根据判卷规格产生结论 |
-| 2 | `report/` | [中英文终端、网页](specs/report.md)和文件写出 |
+| 2 | `report/` | [终端、网页、论文图](specs/report.md)及 JSON、CSV 写出 |
 | 2 | `simulation.py` | [模拟克隆](specs/demos.md)的数据和参照 |
 | 1 | `types.py`、`errors.py` | 数据对象、模型约定和输入错误 |
 
 ## 从哪里读代码
 
+[顺着一次真实判卷读](code/README.md) · [核心库每个文件和类](code/library.md) · [研究脚本](code/research.md) · [测试](code/verification.md)
+
 1. 从 `cli/` 的 `main` 或顶层公开接口开始。`load_study` 读细胞和题目，`load_bench` 直接读一道题。先看 `Study`、`Question`、`Cells` 和 `Bench` 四种数据。
-2. 看 `run_study` 如何选题、调用体检、用 `make_bench` 出题。再看 `run` 怎样把一道题整理成 `Exam`。它把克隆编号、分支和观测放在同一顺序，标出哪些克隆可训练、可评估。
+2. 看 `run_study` 如何选题、调用体检、用 `make_bench` 出题。再看单题流程怎样通过 `read_exam` 整理成 `Exam`。它把克隆编号、分支和观测放在同一顺序，标出哪些克隆可训练、可评估。
 3. 看训练如何产生留出预测，怎样和外部表格按克隆对齐。模型只接收该次训练或预测所需的数组。游走和外部方法需要的细胞另由研究流程筛出。
 4. 用 `split_shares` 读懂一次计分，再看整批答卷如何共用重抽样。`Result` 内，每个 `Entry` 是一份答卷，各项区间都是 `Interval`。
 5. `StudyResult` 汇总每道题。`show` 和 `save` 消费已算好的结果，网页脚本只管交互。

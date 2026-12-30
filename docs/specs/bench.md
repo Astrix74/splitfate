@@ -62,6 +62,7 @@ CSV，每行是一次结局记录。`outcome` 和 `value` 必须恰好有一列�
 - **BEN-16** 输入错误提供中英文原因和改法，尽可能给文件、列及原始行号。命令行只显示所选语言，返回 2。 `test_bad_row`、`test_english_input_errors`、`test_cli_error`
 - **BEN-17** 读表头时，结局、观测、预测表一律拒绝 `time` 列，提示每天各出一道题，避免混合不同天的记录。疑似拼错的 `time` 也提示拆题。 `test_outcome_time`、`test_observation_time`、`test_prediction_time`、`test_time_before_missing_clone`
 - **BEN-18** 逐细胞预测表每轮恰好覆盖全部评估细胞。缺行、重复、多余细胞或轮次、违反 BEN-11 或 BEN-12 的值均报数量和至多五个编号。按模型行序先在克隆内平均，再平均各轮。逐克隆表仍按 BEN-13 处理。 `test_cell_prediction_errors`、`test_model_routes`、`test_study_factories`
+- **BEN-19** 数值范围越界属于可区分的输入错误，只有可选的分批对照可以在越界时仅报告数量。 `test_batch_scale`
 
 ## 关键参数和来源
 

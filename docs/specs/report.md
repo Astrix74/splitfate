@@ -39,7 +39,7 @@
 - **REP-13** 多题网页从总览跳到题目，单题直接展示。得分与上限共用刻度，超过 400 个克隆的结局图保留首尾。 `test_study_overview_and_reading_order`、`test_shared_ruler`、`test_outcome_sample_and_order`
 - **REP-15** 输入文字在网页转义，终端清除控制字符。网页只允许摘要匹配的内嵌脚本执行。 `test_all_input_surfaces_are_plain_text`、`test_study_inputs_escaped`、`test_trusted_script_digest`、`test_names_and_control_sequences`
 - **REP-16** 演示页按完整提醒分页，重复显示受影响的图和上限。 `test_presenter_paginates_notices`
-- **REP-17** 阅读页按 P 进入演示，方向键、空格、点击或滑动翻页，F 全屏，O 回总览，Esc 回原位置。 未覆盖
+- **REP-17** 阅读页按 P 进入演示，方向键、空格、点击或滑动翻页，F 全屏，O 回总览，Esc 回原位置。横滑只翻一页，阻止该手势的合成点击。如果浏览器没生成点击，之后第一次独立点击仍应生效。 `test_presenter_paginates_notices`
 - **REP-18** 悬停或聚焦答卷时跨图突出同一条目。深浅色可切换，断网、打印、禁用脚本或减少动效时阅读内容完整。 未覆盖
 - **REP-19** 演示多题时先给总览，页脚显示题号与题内进度。单题直接开始。每题依次呈现问题、重复结局、上限、各方法、差距、逐类结果和解释边界。 未覆盖
 - **REP-20** 静态成绩图每份答卷一行，深灰点和横线标出得分及 95% 区间，旁列百分制得分。竖线和浅灰带标出起点上限及其 95% 区间，上限数值标在线正上方，靠边时向内对齐。横轴容纳全部点和区间，刻度为 20 的倍数，细线标零分。轴名为“得分（0 分 = 每个克隆都猜总体比例）”，数值题改为都猜平均值。 `test_print_scores`、`test_ceiling_label`
@@ -48,6 +48,7 @@
 - **REP-23** 数字和拉丁字母依次选用 Helvetica、Arial、Liberation Sans、DejaVu Sans。中文图再加中文系统字体回退，找不到时提示安装或改用英文。全部候选字体均不含某字时指出该字，停止导出。 `test_figure_fonts`、`test_font_fallback`
 - **REP-24** 静态结局图主体每行最多 4 磅，超过 90 mm 时压缩至 90 mm。每行不足一个输出像素时加高，保留全部克隆。类别题行间无缝，左侧注明“克隆（n = 实际数量），按两边一致程度排序”。 `test_print_outcomes`、`test_clone_height`
 - **REP-25** 用正常视觉和红、绿、蓝三种色盲模拟核对印刷配色。项目要求相邻色块的 CIE L* 明度差至少为 15，含循环接缝。 `test_print_palette`
+- **REP-26** 结局图超过 12 类时拒绝混用颜色。缺少明细却已有同名结局图时，写任何图之前停止并提示换目录，不删除原图。 `test_overlapping_colors`、`test_stale_outcomes`
 
 ## 关键参数和来源
 

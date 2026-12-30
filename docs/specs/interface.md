@@ -43,9 +43,11 @@ result.ceiling  # 本题的起点上限
 result.clones[0].clone  # 第一条 CloneResult 的克隆编号
 ```
 
+`inspect_study(study)` 只体检，返回一组 `Check`。例如从中选择 `code == "collisions"` 的项，读取 `values` 里的跨批次同名率和假姐妹占比。它不放行异常，也不改变研究。
+
 `run_study(study, questions=None, models=None, predictions=None, fates=None, walk=True, learning_curve=True, progress=None)` 中，questions 是题目键的序列，progress 接收当前序号、总题数和名称。`run` 接受 Bench、模型工厂映射、预测表映射和学习曲线开关。表可用路径或列名到数组的映射。`split_shares` 的数组约定见[计分](scoring.md)。
 
-`show(result, lang="zh")` 打印成绩，`save(result, folder, html=False, lang="zh")` 写文件。传 `html=True` 同时保存网页。
+`summarize(result)` 只取内存中的汇总。`show(result, lang="zh")` 打印成绩，`save(result, folder, html=False, lang="zh")` 写文件。传 `html=True` 同时保存网页。
 
 ### 结果文件
 
@@ -108,6 +110,11 @@ result.clones[0].clone  # 第一条 CloneResult 的克隆编号
 - **API-21** `--folds` 只写空目录或新目录。按分组表从零编号，每次实际预测写 `repeat-R-fold-F/train.npz`（cell、clone、X、Y、weight，类别题另有 classes）和 `test.npz`（仅 cell、clone、X）。数组与模型实收逐位同序，固定题面类别和克隆后，改变留出结局不影响该折。研究用细胞编号，通用表用从 1 开始的观测数据行号。 `test_model_routes`、`test_fold_holdout`、`test_fold_destination`、`test_study_factories`
 - **API-22** `figure` 不重新判卷，默认画全部预测题，按键只能选预测题。忽略额外字段，版本不符、缺少绘图字段或明细损坏时指出文件并报错。缺表时提示文件名。 `test_figure_study`、`test_figure_files`、`test_bad_figure_input`
 - **API-23** 只有画图才需要 `figures` 附加项。缺少 matplotlib 时按所选语言说明从 GitHub 安装的命令。 `test_without_matplotlib`、`test_help_language`
+- **API-24** `inspect_study(study)` 单独返回体检记录，含未舍入的数值，不训练或打分。 `test_inspect_study`
+- **API-25** `run` 不接受内部来源或游走参照。外部答卷不能覆盖内置方法或改写来源。 `test_public_sources`、`test_sources_and_paired_walk_comparison`
+- **API-26** 研究结果的 settings 保存 coordinates。各预测题保留问题、共享条件、分支列和单位。旧版缺少时不推测单位。 `test_study_files`、`test_study_metadata`、`test_study_unit`
+- **API-27** `paired_scores(reference, baseline, candidate, methods)` 比较两份类别题结果。检查克隆、各孔分布和类别后按编号配对，用参考结果的种子计算各方法减基准的分差与区间。 `test_paired`、`test_missing_training_class`
+- **API-28** `summarize(result)` 在内存返回与 `save` 的 JSON 汇总相同的字典，不落盘或生成逐克隆明细。 `test_summary_in_memory`、`test_summary`
 
 ## 关键参数和来源
 

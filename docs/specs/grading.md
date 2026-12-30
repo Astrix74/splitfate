@@ -25,6 +25,9 @@
 - **GRA-13** 指定列按克隆全部细胞非空值多数归层，平票按名称取首项。`start_cells` 按早期细胞 1、2、至少 3 个分层。 `test_strata_keep_held_predictions`、`test_row_order_and_missing_outcomes`
 - **GRA-14** 对全部成对克隆分别筛每个分支至少 2 或 5 个细胞，先删分支再留成对克隆。配置批次时另拆开不同批同名克隆。少于 20 个成对克隆只报克隆数，不改主成绩。 `test_variants_use_all_pairs`、`test_numeric_stratum_and_minimum`
 - **GRA-15** 两支独立随机的 200 次模拟中，用克隆内结局比例交表每次都触发超上限提醒，固定猜各半误报不超过两次。 `test_leak_and_false_alarms`
+- **GRA-16** 一次研究只校验整批题目一次。放行后逐题组装，模型和逐细胞方法复用同一份对齐后的试卷。 `test_prepare_once`
+- **GRA-17** 数值分层及筛选对照按自身变化幅度复核数值范围。失稳时只报克隆数，不向主成绩写入非有限值。 `test_subset_scale`、`test_batch_scale`
+- **GRA-18** 同批类别预测换参照时使用原评估克隆的全部类别，含仅在训练克隆中出现的类型。克隆或分支结局不同则拒绝比较。 `test_missing_training_class`、`test_paired`
 
 ## 关键参数和来源
 

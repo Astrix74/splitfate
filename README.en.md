@@ -1,6 +1,6 @@
 # splitfate · Cell fate prediction
 
-[中文](README.md) · [Overview](docs/overview.md) · [Specifications](docs/specs/README.md) (guides in Chinese)
+[中文](README.md) · [Overview](docs/overview.md) · [Studies](docs/research/README.md) · [Code guide](docs/code/README.md) · [Specifications](docs/specs/README.md) (guides in Chinese)
 
 **How much can a cell tell us about the kinds of cells its descendants will become?**
 
@@ -38,13 +38,15 @@ splitfate runs from source. You’ll need git, [uv](https://docs.astral.sh/uv/ge
 ```sh
 git clone https://github.com/Astrix74/splitfate.git && cd splitfate
 uv sync --locked
-uv run splitfate check benches/quickstart/study.toml --lang en
-uv run splitfate run benches/quickstart/study.toml --lang en --no-learning-curve --view both --out out/clones-en
+uv run splitfate check benches/quickstart/study.en.toml --lang en
+uv run splitfate run benches/quickstart/study.en.toml --lang en --no-learning-curve --view both --out out/clones-en
 ```
 
 The [120 simulated clones](benches/quickstart/README.md) ship with the source. No experiment downloads are needed. Choose `--view terminal|web|both`. The default is `terminal`. The last two require `--out` and save `report.html` there. With interactive standard output the page opens in your browser. Otherwise the command prints its path. Press `P` to present.
 
 Run `uv run --extra figures splitfate figure out/clones-en/study.json --lang en --out out/figures` to export the saved results as PDF and 300 dpi PNG figures.
+
+Pass a trusted model with `--model name=file.py:Class` or export training and test arrays with `split --folds` and submit predictions. [Examples](docs/guides/submit.md)
 
 To call it from your own Python project, run `uv add git+https://github.com/Astrix74/splitfate`, then [submit a model](docs/guides/submit.md).
 
@@ -73,6 +75,12 @@ The table shows seed 0. In all [five samples](docs/research/sampling.md), the [t
 <!-- /splitfate:mouse-scores -->
 
 Compare scores only within a column because each experiment has its own zero point (predicting the overall mix) and ceiling. In each experiment, the four methods that use late cells directly shared a sample of 9,000 cells and used only training clones for calibration. The intervals come from resampling clones and leave out the effect of which cells were sampled, which can be large. On CellTag-multi, the uncalibrated walk scored -20.0 with [all eligible cells](benches/celltag/results/culture.json) and -61.8 with this sample. The report excerpt at the top of this page also uses all eligible cells, so its LARRY walk scores differ from the table. The human melanoma experiments had no usable early measurements, so we could estimate only the ceiling.
+
+## Does a neural network close the gap?
+
+In [STRACK](docs/research/strack.md), 188 clones had early observations and outcomes in both wells. The estimated ceiling was 37.6 points. Logistic regression scored 13.3 and the fixed neural network scored 13.3. The paired difference was 0.02 [-0.65, 0.79] points (95% interval). Neither STRACK nor CellTag-multi showed a clear advantage for this [network](docs/research/network.md).
+
+This task predicts the proportions of six progenitor states. It used more barcoded early cells than the 9,000-cell budget above. [Probability and ranking metrics](docs/research/metrics.md) use the same held-out predictions.
 
 ## Do descendants of the same human melanoma cell reach the same state after treatment?
 
@@ -133,4 +141,4 @@ Expect a **57.1-point ceiling** and a small-sample warning. [Work through the fo
 
 ## Citation
 
-Use [CITATION.cff](CITATION.cff) and include the commit you ran. For LARRY, also cite the [original study](https://doi.org/10.1126/science.aaw3381). For CellTag-multi, cite the [paper and data sources](benches/celltag/README.md#数据来源与许可). The code is licensed under [Apache-2.0](LICENSE). See [how to contribute](CONTRIBUTING.md).
+Use [CITATION.cff](CITATION.cff) and include the commit you ran. For LARRY, also cite the [original study](https://doi.org/10.1126/science.aaw3381). For CellTag-multi, cite the [paper and data sources](benches/celltag/README.md#数据来源与许可). For STRACK and FateMap, see the [study-specific data and publication references](benches/README.md). The code is licensed under [Apache-2.0](LICENSE). See [how to contribute](CONTRIBUTING.md).

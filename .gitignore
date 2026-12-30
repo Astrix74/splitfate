@@ -12,7 +12,12 @@ build/
 out/
 
 # 逐细胞命运表和中断的下载只留在本机。
-benches/larry/fates/
+.openidea/
+output/pdf/
+benches/*/raw/
+benches/*/data/
+benches/*/*/data/
+benches/*/fates/
 *.download
 *.part
 *.tmp

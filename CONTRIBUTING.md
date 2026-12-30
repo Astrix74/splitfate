@@ -20,6 +20,8 @@ uv run splitfate run benches/quickstart/study.toml --no-learning-curve --view bo
 2. 列出可能的底层原因，用能区分它们的测试复现问题。保留原实现失败的证据，规格旁标出实际断言的测试函数名。没有断言写“未覆盖”。
 3. 在问题源头修正，不按数据集或样例加特判，不放宽验收标准。先跑相关测试和直接受影响的调用者。并行工作各用一个工作副本，合并前请未参与实现的人复查。
 
+修改模块或类的职责后，用 `uv run python tools/source_map.py` 更新[源码索引](docs/code/README.md)。
+
 [添加数据集](docs/guides/dataset.md) · [接入已发表的方法](docs/guides/method.md) · [提交预测或模型](docs/guides/submit.md)
 
 ## 用测试守住哪些结果
@@ -36,6 +38,7 @@ uv run splitfate run benches/quickstart/study.toml --no-learning-curve --view bo
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy src
+uv run python tools/source_map.py --check
 uv run pytest
 uv build
 ```

@@ -34,7 +34,7 @@
 
 ### quickstart
 
-[小研究](../../benches/quickstart/README.md)用模拟克隆生成器提供 120 个克隆、两种配置和一份预测表。
+[小研究](../../benches/quickstart/README.md)用模拟克隆生成器提供 120 个克隆、谱系和通用表两种输入，以及一份预测表。
 
 ## 必须满足的规则
 
@@ -44,6 +44,7 @@
 - **DEM-08** 小研究不超过 200 KB，重建后表和数组一致，两种配置的预测和计分逐位相同。 `test_rebuild_quickstart`、`test_same_scores_and_forecasts`
 - **DEM-09** 默认模拟克隆在 M1 Pro 上 60 秒内跑完。 未覆盖
 - **DEM-11** 模拟克隆的随机森林平均得分最多比只看表达的上限高 4 分。 `test_walk_and_fit_stay_below_expression_limit`
+- **DEM-12** 英文入门配置沿用原始字段、类别过滤和数据文件，只翻译研究名、题名、问题和共享条件。 `test_quickstart_language`
 
 ## 关键参数和来源
 

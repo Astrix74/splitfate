@@ -13,8 +13,19 @@
 | SCO | [计分](scoring.md) | 已实现 | 公式、误差范围和对照 |
 | GRA | [判卷](grading.md) | 已实现 | 克隆、比较、判词、分层和筛法 |
 | API | [接口](interface.md) | 已实现 | 命令、Python 和文件 |
-| REP | [成绩单](report.md) | 已实现 | 终端和离线网页 |
+| REP | [成绩单](report.md) | 已实现 | 终端、离线网页和论文插图 |
 | DEM | [演示](demos.md) | 已实现 | 参照答案和小研究 |
+
+## 文件与实验边界
+
+- 训练分为按克隆分折、拟合和模型实现。分折不引用模型实现。图表的共同排序属于展示层，终端、网页和印刷三个子包之间不能相互导入。`test_layers`、`test_responsibilities`
+- [源码索引](../code/README.md)逐个列出库、研究脚本、工具、测试和全部 Python 类。索引由模块与类的中文说明生成，缺少说明或内容过期时检查失败。`test_source_map`
+- LARRY、CellTag-multi 的正式结果写回前检查研究配置，单次和多次方法比较都只接受本批抽样的早期细胞，并覆盖全部带条码的早期细胞。`test_method_inputs`、`test_select_methods`
+- 第三套小鼠数据按 [STRACK 接入约定](../../benches/strack/README.md)执行。主分析、固定网络和同行指标共用输入，文中表格依据结果文件核对。`test_network_record`、`test_strack_results`
+
+## 离线测试成本
+
+模拟数据的命令行交卷、异常和研究汇总测试可显式选择小森林，只减少树数和线程数，仍走完整分折和学习曲线。模型正确性测试、独立真值、正式研究和安装后的演示保持真实参数。`test_fast_forest_scope` 核对测试隔离，不允许在生产代码添加测试特判。
 
 ## 一次修改怎样做
 

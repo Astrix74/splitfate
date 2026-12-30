@@ -1,6 +1,6 @@
 # splitfate · 细胞命运预测
 
-[English](README.en.md) · [概览与手算](docs/overview.md) · [规格索引](docs/specs/README.md)
+[English](README.en.md) · [概览与手算](docs/overview.md) · [研究结果](docs/research/README.md) · [代码导读](docs/code/README.md) · [规格索引](docs/specs/README.md)
 
 **一个细胞的后代将来会长成什么样，今天能看出多少？**
 
@@ -46,6 +46,8 @@ uv run splitfate run benches/quickstart/study.toml --no-learning-curve --view bo
 
 用 `uv run --extra figures splitfate figure out/clones/study.json --out out/figures` 从保存的成绩导出论文插图（PDF 和 300 dpi PNG）。
 
+可用 `--model 名称=文件.py:类名` 交模型。也可先用 `split --folds` 导出各折，再提交预测表。只运行可信代码。[模型接口与文件示例](docs/guides/submit.md)
+
 要在自己的 Python 项目里调用，运行 `uv add git+https://github.com/Astrix74/splitfate`，再[接入模型](docs/guides/submit.md)。
 
 ## 两项小鼠血细胞实验中，哪些方法能预测命运？
@@ -73,6 +75,12 @@ uv run splitfate run benches/quickstart/study.toml --no-learning-curve --view bo
 <!-- /splitfate:mouse-scores -->
 
 每列的 0 分参照（猜总体比例）和起点上限都不同，只能在同一列内比较。每项实验中，直接用到晚期细胞的四种方法共用同一批抽取的 9,000 个细胞，校准只用训练克隆的结局。区间按克隆重抽得到，不含抽取细胞带来的波动，而这种波动可能很大。在 CellTag-multi 上，随机游走直接使用时，用[全部细胞](benches/celltag/results/culture.json)得 -20.0 分，用这 9,000 个细胞得 -61.8 分。本页开头的成绩单节选用的也是全部细胞，所以其中 LARRY 的随机游走得分与表中不同。人类黑色素瘤实验没有可用的早期观测，只能估计上限。
+
+## 换成神经网络能补上差距吗？
+
+在 [STRACK](docs/research/strack.md#首次正式结果) 中，用 188 个克隆预测第 14 天六类祖细胞状态的比例。起点上限估计为 37.6 分，逻辑回归 13.3 分，固定网络 13.3 分。网络减逻辑回归为 0.02 [-0.65, 0.79] 分（95% 区间）。在 STRACK 和 CellTag-multi 两次验证中，[这套网络](docs/research/network.md)都没表现出明确优势。
+
+STRACK 仅带条码的早期细胞就超过上表的 9,000 个细胞预算，未在这里重跑三种外部方法。另用同一批留出预测对照[概率误差和排序](docs/research/metrics.md)，并整理了[同行研究与下一项实验](docs/research/related.md)。
 
 ## 人类黑色素瘤细胞用药后，同一克隆的后代会走向同一状态吗？
 
@@ -133,4 +141,4 @@ uv run splitfate run out/example/study.toml --out out/mine
 
 ## 怎样引用
 
-请按 [CITATION.cff](CITATION.cff) 引用软件，注明实际使用的提交哈希。使用真实数据时请同时引用相应论文和数据来源，见 [LARRY 原论文](https://doi.org/10.1126/science.aaw3381)和 [CellTag-multi 数据说明](benches/celltag/README.md#数据来源与许可)。代码采用 [Apache-2.0](LICENSE) 许可证。[参与贡献](CONTRIBUTING.md)
+请按 [CITATION.cff](CITATION.cff) 引用软件，注明实际使用的提交哈希。使用真实数据时请同时引用相应论文和数据来源，见 [LARRY 原论文](https://doi.org/10.1126/science.aaw3381)、[CellTag-multi 数据说明](benches/celltag/README.md#数据来源与许可)、[STRACK 与 FateMap 入口](benches/README.md)。代码采用 [Apache-2.0](LICENSE) 许可证。[参与贡献](CONTRIBUTING.md)

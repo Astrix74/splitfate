@@ -91,7 +91,7 @@ splitfate [只用于细胞命运预测](decisions/scope.md)。它用姐妹细胞
 | [Brier 评分](https://en.wikipedia.org/wiki/Brier_score) | 给概率预测打分，技巧评分表示相对参照预测的改进 | 得分采用多类 Brier 技巧评分的思路，并修正小样本参照 |
 | [重复条件与评测上限](https://arxiv.org/abs/2612.35243) | 研究基因扰动预测，指出上限取决于重复实验共享了哪些条件 | `shared` 字段必填的依据 |
 | [Brain-Score](https://brain-score.readthedocs.io/en/latest/modules/benchmarks.html) | 脑科学模型的评测平台，每道题带有自己的上限 | “考题应当有自己的上限”的先例 |
-| [fatescore](https://arxiv.org/abs/2611.36326) | 在三套数据上比较 18 种方法相对随机游走的增益，48 次比较里没有一次明显胜出 | 随机游走作为必备基线的依据。splitfate 另外给出上限，并且建图时不使用带条码的晚期细胞 |
+| [fatescore v1](https://arxiv.org/html/2611.36326v1) | 18 种方法在三道二分类题上的 48 项比较未见明确胜出。[后续源码](research/competition.md)扩大到 26 种方法，出现例外 | 因此保留游走对照。这里建图排除带条码的晚期细胞，入选克隆也不同 |
 | [FateMultiplicity](https://arxiv.org/abs/2610.11185) | 用姐妹细胞的预测准确率作为可达到的参照 | splitfate 用同一把尺子量得分和起点上限，并给出误差范围 |
 | [CellRank](https://cellrank.readthedocs.io/)、[CoSpar](https://cospar.readthedocs.io/) 和最优传输 | 从细胞状态推断命运概率 | 作为参赛方法接入 `methods/` |
 

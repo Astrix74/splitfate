@@ -9,6 +9,6 @@
 - [配对估计分差](uncertainty.md)
 - [数值变化太小时停止](precision.md)
 - [方法脚本独立安装](dependencies.md)
-- [一份结果支持三种展示](views.md)
+- [一份结果支持多种展示](views.md)
 
 [回到规格索引](../specs/README.md)

@@ -75,7 +75,7 @@ h5ad 用 `obs` 行名作编号，注释取自 `obs`，`features` 指向 `obsm` �
 - **STU-01** 缺必填项、无题、键重复、字段放错段或未知时拒绝，能定位时给出配置行号。 `test_required`、`test_study_settings`、`test_question_list`、`test_misplaced_setting`
 - **STU-02** 互斥或空的筛选列表、采样日重叠或倒置、预测题没有特征时拒绝。直接建题同样检查。 `test_question_fields`、`test_empty_filter`、`test_direct_question`
 - **STU-03** 日期和列名先按映射转换。找不到列、日期或类型时列出可选值。 `test_available`、`test_missing_column_hint_and_fate_day`、`test_csv_aliases_and_days`
-- **STU-04** `missing` 对克隆和类型生效。可疑克隆占位符未声明时报错，0 可作真实编号。 `test_undeclared_missing`、`test_integer_clone_ids`
+- **STU-04** `missing` 对克隆和类型生效。可疑克隆占位符未声明时报错，0 可作真实编号。内存 Cells 中未测条码用空串，可疑占位符同样拒绝。 `test_memory_missing`、`test_undeclared_missing`、`test_integer_clone_ids`
 - **STU-05** 细胞编号重复先报错。只在使用列的行要求非空，检查撞车时所有带条码的结局日细胞都需要分支。 `test_csv_errors`、`test_optional_rows`、`test_duplicate_cell_before_features`
 - **STU-06** NPZ 禁用 pickle，按编号一一对齐，乱序不改结果。缺、多、重复报数量及前五个编号，拒绝错误维度和非有限特征。 `test_bitwise_equivalence`、`test_feature_ids`、`test_feature_shape`、`test_bad_features`
 - **STU-07** h5ad 只读所需注释和二维坐标，不读取表达矩阵。 `test_anndata_files`、`test_unused_data`、`test_reject_non_matrix`

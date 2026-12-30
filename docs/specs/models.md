@@ -43,7 +43,7 @@
 - **MOD-10** 学习曲线只按整个克隆抽训练样本，向下取整且至少一个克隆。评估克隆不变，先平均重复预测再计分。 `test_learning_curve_samples_whole_clones`、`test_learning_curve`
 - **MOD-11** 游走图只含全部起点日细胞和无条码结局日细胞。后者中命中题面类别名单的作终点。保持名单不变时，改带条码晚期特征或调换标签不影响预测。 `test_walk_excludes_tagged_late_cells_and_held_answers`、`test_class_list_and_days`
 - **MOD-12** 有早期特征的类别预测题默认参加 `walk`，无可用终点时跳过并提示 `walk_unavailable`。 `test_no_terminal_types`、`test_strata_keep_held_predictions`
-- **MOD-13** 游走按上述图求吸收概率，重复坐标和边界平局不受行序影响，断开的点也有预测。 `test_three_cells`、`test_tied_edges_against_random_draws`、`test_order_and_ties`、`test_duplicate_and_disconnected_cells`
+- **MOD-13** 游走按上述图求吸收概率，重复坐标和边界平局不受行序影响，断开的点也有预测。近邻截断处的距离差接近内积舍入误差时按坐标差复核。 `test_close_neighbors`、`test_three_cells`、`test_tied_edges_against_random_draws`、`test_order_and_ties`、`test_duplicate_and_disconnected_cells`
 - **MOD-14** 逐细胞表仅用于类别预测题，按编号和类别对齐，覆盖训练与评估克隆全部早期细胞。缺行或不满足[概率要求](bench.md)时报错。 `test_read_fates`、`test_fate_errors`、`test_fates_require_prediction_question`
 - **MOD-15** 直接答卷取同一克隆平均。校准用逐细胞概率加 1e-6 后取对数，按逻辑回归相同分组留出训练，游走也交两份。 `test_fate_tables_and_inputs`、`test_held_out_clone`
 - **MOD-16** 与内置名、自动生成的 `_fit` 名或其他答卷重名时，读表前拒绝。 `test_name_conflicts`、`test_duplicate_names`
