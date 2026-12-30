@@ -76,11 +76,16 @@ The table shows seed 0. In all [five samples](docs/research/sampling.md), the [t
 
 Compare scores only within a column because each experiment has its own zero point (predicting the overall mix) and ceiling. In each experiment, the four methods that use late cells directly shared a sample of 9,000 cells and used only training clones for calibration. The intervals come from resampling clones and leave out the effect of which cells were sampled, which can be large. On CellTag-multi, the uncalibrated walk scored -20.0 with [all eligible cells](benches/celltag/results/culture.json) and -61.8 with this sample. The report excerpt at the top of this page also uses all eligible cells, so its LARRY walk scores differ from the table. The human melanoma experiments had no usable early measurements, so we could estimate only the ceiling.
 
-## Does a neural network close the gap?
+## What makes predictions more accurate?
 
-In [STRACK](docs/research/strack.md), 188 clones had early observations and outcomes in both wells. The estimated ceiling was 37.6 points. Logistic regression scored 13.3 and the fixed neural network scored 13.3. The paired difference was 0.02 [-0.65, 0.79] points (95% interval). Neither STRACK nor CellTag-multi showed a clear advantage for this [network](docs/research/network.md).
+**A neural network brought no additional improvement. Better scaling of the inputs helped, and so did measuring one more early cell per clone.**
 
-This task predicts the proportions of six progenitor states. It used more barcoded early cells than the 9,000-cell budget above. [Probability and ranking metrics](docs/research/metrics.md) use the same held-out predictions.
+- **Sister-cell network.** We trained a small network using the similarity between early cells of the same clone, locked the rules, and ran it once each on CellTag-multi, STRACK and iEP. It scored 2.0 [0.5, 3.6], 3.0 [1.5, 4.5] and 1.8 [0.4, 3.3] points higher than logistic regression on per-dimension standardized inputs. Against logistic regression with one shared scale, the differences were 0.0 [-1.2, 1.2], 0.4 [-0.6, 1.5] and 0.0 [-1.4, 1.3] points (98.33% intervals). [Full study, in Chinese](docs/research/sister-network.md)
+- **Scaling.** Giving the built-in logistic regression one shared scale raised its score by about 1 to 2.5 points on four datasets. We made this comparison after seeing the results, so the evidence is weaker. Add `--shared-scale` to `run` to include it in your report.
+- **One more early cell.** The gain was 2.2 to 3.6 points on three blood datasets, and it was reproduced on [lung cancer data](docs/research/watermelon.md) whose outcomes we had not seen. [Method, in Chinese](docs/research/dose.md)
+- **An earlier network.** In [STRACK](docs/research/strack.md), the estimated ceiling was 37.6 points. Logistic regression scored 13.3 and the fixed neural network scored 13.3, a paired difference of 0.02 [-0.65, 0.79] points (95% interval). This [network](docs/research/network.md) showed no clear advantage on CellTag-multi either.
+
+The [paper draft](docs/research/manuscript.md) comes in Chinese and English, and both versions are generated from the result files in this repository.
 
 ## Do descendants of the same human melanoma cell reach the same state after treatment?
 

@@ -7,6 +7,9 @@
 ### 研究与计分
 
 - 加入 [STRACK](docs/research/strack.md) 的筛选、两道题、固定网络与[同行指标](docs/research/metrics.md)。登记后、开算前发现未指派的候选条码，正式输入将其排除。
+- `run` 加 `--shared-scale` 时多比较一份各列共用尺度的线性模型，适合主成分等单位相同的特征。默认结果不变。
+- 加入[姐妹网络](docs/research/sister-network.md)、[多测一个早期细胞](docs/research/dose.md)和[剩余差距来源](docs/research/hidden.md)三项研究，数据扩展到 iEP 重编程和 Watermelon 肺癌细胞。规则锁定后再验证，逐克隆结果由另一份程序核对。
+- 加入[中英文论文初稿](docs/research/manuscript.md)，数字和图由结果文件生成。
 - 命令行支持 `--model` 加载外部模型、`split --folds` 导出各折训练和预测数组。`figure` 从保存结果生成论文插图。新增 `inspect_study`、`paired_scores`、`summarize`。
 - 拆开分折、模型实现和训练，按终端、网页、印刷组织报告。提供[逐文件和类的说明](docs/code/README.md)。
 - 拦截与内置方法重名的外部答卷、超出可靠量纲的数值、错误批次的命运表，以及会留下过时结局图的导出。复核距离极近时的近邻选择。
