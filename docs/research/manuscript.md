@@ -3,7 +3,7 @@
 论文回答一个问题：姐妹细胞信息和神经网络，能不能让早期表达更准地预测命运比例？中文和英文是同一篇论文的两个版本，结构、数字、图和参考文献完全相同。
 
 ```sh
-python tools/paper.py --out out/paper --pdf
+python -m tools.paper --out out/paper --pdf
 ```
 
 程序只读仓库里的研究汇总，写出 `splitfate-zh` 和 `splitfate-en` 两份离线 HTML。加 `--pdf` 时用本机 Chrome 或 Chromium（131 以上）打印成 A4 PDF，中文版需要中文字体。生成过程不训练、不下载，也不读原始数据。
@@ -31,6 +31,8 @@ python tools/paper.py --out out/paper --pdf
 | | `pairs`、`ceiling`、`pair_b`、`gap_b` | 两孔都有结局的克隆数、上限、B 的得分、上限减 B。上限和差距带 95% 区间 |
 | `scaling.json` | `builtin`、`shared` | 自带逻辑回归的得分，换成共用尺度后的得分 |
 | | `shared_builtin`、`e_builtin` | 后者减前者，E 减自带，95% 区间 |
+| | `pair_shared` | 只用早期细胞的坐标上，两孔都有结局的克隆换成共用尺度后的提高，95% 区间 |
+| `shared_scale.json` | `official_shared` | 正式成绩单的坐标上，两孔都有结局的克隆换成共用尺度后的提高，95% 区间 |
 | LARRY 的 `contrastive.json` | `f`、`f_a`、`f_e` | 对比学习网络的得分，减 A、减 E 的 95% 区间 |
 | `dose.json` | `second_n`、`one`、`two`、`gain` | 看一个和两个早期细胞的得分与收益。前三套收益用 98.33% 区间，Watermelon 用 95% |
 | | `share` | 收益占差距的百分比，95% 区间，只有两孔都有结局的克隆 |
@@ -45,13 +47,14 @@ python tools/paper.py --out out/paper --pdf
 
 ## 规则
 
-1. **单位。** `culture`、`network`、`sampling` 存的是 0 至 1 的比例，其余汇总存的是分。换算只在读取时做一次。
+1. **单位。** `culture`、`network`、`sampling`、`shared_scale` 存的是 0 至 1 的比例，其余汇总存的是分。换算只在读取时做一次。
 2. **显示。** 分数和百分比保留一位小数，克隆数用千分位逗号，负号用 `−`。先用完整精度计算再舍入。区间端点舍入后为 0.0 而实际不为 0 时，改为两位小数，让读者看得出它在零的哪一边。点估计不显示 `−0.0`。区间方括号内不换行。
 3. **核对。** 出现以下任何一种情况就停止，不生成文件：
    - 缺文件，或汇总里有非有限值。
    - 同一数据的 `sister.json`、`scaling.json`、LARRY 的 `contrastive.json` 克隆数不同，或与 `culture.json` 的可训练克隆数不同（iEP 没有 `culture.json`）。
    - `scaling.json` 的 B − A 和 E − 自带，与 `sister.json` 及自身得分算出的差不同。`contrastive.json` 的 F − A、F − E 同样核对。允许误差 1e-6 分。
-   - 三套双孔数据的评估克隆数或上限估计值，在 `sister.json`、`network.json` 与 `culture.json` 之间不同，上限的允许误差同为 1e-6 分。`network.json` 和 `culture.json` 的上限区间或输入指纹不同。`sister.json` 的重抽次数更多，区间不参与核对，论文里的上限区间取自它。
+   - 三套双孔数据的评估克隆数在 `sister.json`、`scaling.json`、`network.json` 与 `culture.json` 之间不同，或上限估计值在 `sister.json`、`network.json` 与 `culture.json` 之间不同，上限的允许误差同为 1e-6 分。`network.json` 和 `culture.json` 的上限区间或输入指纹不同。`sister.json` 的重抽次数更多，区间不参与核对，论文里的上限区间取自它。
+   - `shared_scale.json` 的输入指纹、评估克隆数或自带逻辑回归得分与 `culture.json` 不同。LARRY 的细胞表也可以来自[登记过的 GEO 来源](../../benches/larry/README.md#培养实验的备用来源)，它没有拟时序列，不影响命运题，坐标指纹仍须相同。
    - `dose.json`、`dose_shared.json` 的克隆数不同。
    - `scaling.json`、`dose_shared.json` 没有标明事后比较，或 `contrastive.json` 没有标明开发数据。
    - 两套抽样的细胞预算不同，或抽样与 `culture.json` 的逻辑回归得分不同。
@@ -65,7 +68,7 @@ python tools/paper.py --out out/paper --pdf
 
 - 主要结论来自事先锁定的验证。LARRY 用于开发，只换缩放和共用尺度下的第二个细胞是事后比较，在首次出现时说明。
 - 说“没有证据说明网络更好”，不说网络没有用。结论限于这套训练方法和这些数据。
-- 缩放为什么有用没有检验过，写成可能的原因。
+- 缩放为什么有用没有检验过，写成可能的原因。提高的幅度取决于坐标怎样建立，两种坐标的结果一起给出。
 - 离上限的差距只在两孔都有结局的克隆上讨论。每张表写明数据、克隆数和区间。CellTag-multi 的逻辑回归在不同设置下得分不同，不跨表比较。
 - 第二个细胞的收益和缩放的收益来自不同的克隆和设置，不比较大小。
 - 不写“首次”。投稿前须读完 [Fu 的基准](https://doi.org/10.5281/zenodo.24773995)，再确定与同行的关系。

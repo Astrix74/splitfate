@@ -9,6 +9,7 @@ from xml.etree import ElementTree as ET
 
 import pytest
 
+from benches.larry.geo import CELL_SHA
 from tools import paper
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,12 +56,19 @@ def change(root, name, key, value):
         ("larry/contrastive", "F_minus.E.estimate", 0, "F-E"),
         ("strack/sister", "paired.n", 1, "双孔"),
         ("strack/network", "graded", 1, "双孔"),
+        ("strack/scaling", "paired.n", 1, "双孔"),
         ("celltag/culture", "questions.0.result.counts.graded", 1, "双孔"),
         ("larry/sister", "paired.ceiling.estimate", 0, "上限"),
         ("strack/network", "ceiling.estimate", 0, "上限"),
         ("celltag/culture", "questions.0.result.ceiling.estimate", 0, "上限"),
         ("celltag/network", "ceiling.high", 0, "区间"),
         ("celltag/network", "inputs", [], "指纹"),
+        ("larry/shared_scale", "inputs", [], "指纹"),
+        ("larry/shared_scale", "inputs.0.sha256", "0" * 64, "指纹"),
+        ("larry/shared_scale", "inputs.1.sha256", "0" * 64, "指纹"),
+        ("strack/shared_scale", "inputs.0.sha256", CELL_SHA, "指纹"),
+        ("celltag/shared_scale", "questions.0.result.counts.graded", 1, "克隆"),
+        ("strack/shared_scale", "questions.0.result.entries.logistic.score.estimate", 0, "得分"),
         ("watermelon/dose_shared", "n", 1, "克隆"),
         ("strack/scaling", "post_hoc", False, "post_hoc"),
         ("larry/dose_shared", "post_hoc", False, "post_hoc"),
@@ -150,6 +158,8 @@ def test_manuscript(repo):
             "0.6 [−0.02, 1.2]",
             "11.5 [8.3, 15.4]",
             "2.1 [1.5, 2.7]",
+            "0.3 [−0.2, 0.7]",
+            "1.2 [0.6, 1.7]",
             "3.8 [3.2, 4.4]",
             "3,360",
             "82.7%",

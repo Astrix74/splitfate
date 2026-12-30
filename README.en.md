@@ -78,10 +78,10 @@ Compare scores only within a column because each experiment has its own zero poi
 
 ## What makes predictions more accurate?
 
-**A neural network brought no additional improvement. Better scaling of the inputs helped, and so did measuring one more early cell per clone.**
+**Measuring one more early cell per clone helped. Changing how the inputs are scaled sometimes helped a little. A neural network brought no additional improvement.**
 
 - **Sister-cell network.** We trained a small network using the similarity between early cells of the same clone, locked the rules, and ran it once each on CellTag-multi, STRACK and iEP. It scored 2.0 [0.5, 3.6], 3.0 [1.5, 4.5] and 1.8 [0.4, 3.3] points higher than logistic regression on per-dimension standardized inputs. Against logistic regression with one shared scale, the differences were 0.0 [-1.2, 1.2], 0.4 [-0.6, 1.5] and 0.0 [-1.4, 1.3] points (98.33% intervals). [Full study, in Chinese](docs/research/sister-network.md)
-- **Scaling.** Giving the built-in logistic regression one shared scale raised its score by about 1 to 2.5 points on four datasets. We made this comparison after seeing the results, so the evidence is weaker. Add `--shared-scale` to `run` to include it in your report.
+- **Scaling.** With coordinates built from early cells only, giving the built-in logistic regression one shared scale raised its score by about 1 to 2.5 points on four datasets. With the coordinates used for the scores on this page, the gain was 0.3 to 0.8 points on three datasets and could not be distinguished from zero on LARRY. We made these comparisons after seeing the results, so the evidence is weaker. Add `--shared-scale` to `run` to include it in your report.
 - **One more early cell.** The gain was 2.2 to 3.6 points on three blood datasets, and it was reproduced on [lung cancer data](docs/research/watermelon.md) whose outcomes we had not seen. [Method, in Chinese](docs/research/dose.md)
 - **An earlier network.** In [STRACK](docs/research/strack.md), the estimated ceiling was 37.6 points. Logistic regression scored 13.3 and the fixed neural network scored 13.3, a paired difference of 0.02 [-0.65, 0.79] points (95% interval). This [network](docs/research/network.md) showed no clear advantage on CellTag-multi either.
 

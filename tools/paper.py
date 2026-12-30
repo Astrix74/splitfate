@@ -10,6 +10,8 @@ from string import Template
 from tempfile import TemporaryDirectory
 from typing import Any
 
+from benches.larry.geo import CELL_SHA
+
 NAMES = {"larry": "LARRY", "celltag": "CellTag-multi", "strack": "STRACK", "iep": "iEP"}
 type Band = tuple[float, float, float]
 type Report = dict[str, Any]
@@ -68,12 +70,15 @@ def sister_scaling(sister: Report, scaling: Report, contrast: Report | None) -> 
     return d
 
 
-def paired_network(sister: Report, culture: Report, net: Report) -> tuple[Report, Report]:
-    """核对双孔研究与早先网络，返回论文用值及供抽样比较核对的主问题结果。"""
+def paired_network(
+    sister: Report, scaling: Report, culture: Report, net: Report
+) -> tuple[Report, Report]:
+    """核对双孔研究、缩放比较与早先网络，返回论文用值及供抽样比较核对的主问题结果。"""
     (fate,) = [q["result"] for q in culture["questions"] if q["key"] == "fate"]
     pair = sister["paired"]
     check(sister["n"] == fate["counts"]["training"], "culture 训练克隆数")
-    check(pair["n"] == net["graded"] == fate["counts"]["graded"], "双孔克隆数")
+    graded = fate["counts"]["graded"]
+    check(pair["n"] == scaling["paired"]["n"] == net["graded"] == graded, "双孔克隆数")
     check(net["inputs"] == culture["inputs"], "network 与 culture 输入指纹")
     ceiling = band(pair["ceiling"])
     first, second = band(net["ceiling"], factor=100), band(fate["ceiling"], factor=100)
@@ -87,8 +92,29 @@ def paired_network(sister: Report, culture: Report, net: Report) -> tuple[Report
         "ceiling": ceiling,
         "pair_b": band(b["score"]),
         "gap_b": band(b["gap"]),
+        "pair_shared": band(scaling["paired"]["differences"]["shared-builtin"]),
         "network": band(net["entries"]["network"]["versus_baseline"], factor=100),
     }, fate
+
+
+def official_scale(official: Report, culture: Report, fate: Report, mirror: str | None) -> Report:
+    """核对命令行的共用尺度结果与正式成绩单同源，取两种缩放的配对分差。
+
+    mirror 是登记过的备用来源的细胞表指纹。它没有拟时序列，坐标仍须与正式成绩单相同。
+    """
+    (result,) = [q["result"] for q in official["questions"] if q["key"] == "fate"]
+    accepted = [culture["inputs"]]
+    if mirror:
+        cells = {"name": "cells.csv.gz", "sha256": mirror}
+        accepted.append([i | cells if i["name"] == cells["name"] else i for i in culture["inputs"]])
+    check(official["inputs"] in accepted, "shared_scale 与 culture 输入指纹")
+    check(result["counts"]["graded"] == fate["counts"]["graded"], "shared_scale 克隆数")
+    entries = result["entries"]
+    check(
+        entries["logistic"]["score"] == fate["entries"]["logistic"]["score"],
+        "shared_scale 逻辑回归得分",
+    )
+    return {"official_shared": band(entries["logistic_shared"]["versus_baseline"], factor=100)}
 
 
 def second_cell(name: str, dose: Report, shared: Report, depth: Report | None) -> Report:
@@ -143,11 +169,15 @@ def dataset(root: Path, name: str) -> tuple[Report, Sampling | None]:
         return values, None
     sister = read("sister")
     contrast = read("contrastive") if name == "larry" else None
-    values.update(sister_scaling(sister, read("scaling"), contrast))
+    scaling = read("scaling")
+    values.update(sister_scaling(sister, scaling, contrast))
     if name == "iep":
         return values, None
-    paired, fate = paired_network(sister, read("culture"), read("network"))
+    culture = read("culture")
+    paired, fate = paired_network(sister, scaling, culture, read("network"))
     values.update(paired)
+    mirror = CELL_SHA if name == "larry" else None
+    values.update(official_scale(read("shared_scale"), culture, fate, mirror))
     if name in ("larry", "celltag"):
         return values, sampling_comparisons(read("sampling"), fate)
     return values, None
