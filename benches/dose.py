@@ -1,6 +1,7 @@
 """在同一批留出克隆上，比较不同早期姐妹细胞数和测序深度的预测损失。"""
 
 import argparse
+import json
 from collections import defaultdict
 from pathlib import Path
 
@@ -14,13 +15,13 @@ from threadpoolctl import threadpool_limits
 
 from benches import expression
 from benches.celltag import prepare as celltag
-from benches.cohort import Cohort, aligned
+from benches.cohort import Cohort, aligned, cohort
 from benches.contrasts import band, clone_fit
 from benches.frozen import study_pair
 from benches.reliability import disagreement, draw_weights, interval, total_variation_scale
-from benches.research import write_report
+from benches.research import checked_config, write_report
 from benches.strack import prepare as strack
-from splitfate import Study
+from splitfate import Study, load_study
 
 
 def donors(b, owner, batches, folds, rng):
@@ -58,7 +59,9 @@ def variance(a, b):
     return ((a - b) ** 2).sum(1) / 2
 
 
-def compare(c: Cohort, out: Path, *, singles=None, depth=None, curve=0, repeats=20):
+def compare(
+    c: Cohort, out: Path, *, singles=None, depth=None, curve=0, repeats=20, primary_only=False
+):
     """各设置共享分折和有序抽样。逐克隆先在每个种子内平均，再在五个种子间平均。"""
     x, z, sizes = np.concatenate(c.xs), c.targets, c.sizes
     n = len(z)
@@ -77,9 +80,11 @@ def compare(c: Cohort, out: Path, *, singles=None, depth=None, curve=0, repeats=
             rows = order[starts + np.arange(curve or 2)[:, None]]
             a, b = x[rows[:2]]
             answers = {}
-            if mode != "main":
+            if mode != "main" or primary_only:
                 answers["one"] = predict(a, z, folds)
-            if depth:
+            if primary_only:
+                answers["two"] = predict((a + b) / 2, z, folds)
+            elif depth:
                 u, v = depth(rows, thinning)
                 answers["half"] = predict(u, z, folds)
                 answers["two_half"] = predict((u + v) / 2, z, folds)
@@ -116,8 +121,11 @@ def compare(c: Cohort, out: Path, *, singles=None, depth=None, curve=0, repeats=
         if depth:
             result["two_half_minus_half"] = interval(scores["two_half"] - scores["half"], valid)
         return result
-    result["primary"] = band(scores["two"] - one, valid, 3)
+    gain = scores["two"] - one
+    result["primary"] = interval(gain, valid) if primary_only else band(gain, valid, 3)
     result["by_seed"] = ((losses["one"] - losses["two"]).mean(1) * points[0] / repeats).tolist()
+    if primary_only:
+        return result
     result["unrelated_minus_one"] = interval(scores["unrelated"] - one, valid)
     result["limit"] = interval(points * (w @ means["V"]), valid)
     for suffix in ("10", "1000", "extra"):
@@ -220,14 +228,34 @@ def projection(name: str, raw: Path, study: Study, c: Cohort):
     return project
 
 
+def watermelon(folder: Path, out: Path) -> None:
+    """用制表时的早期坐标，标准体检通过后只比较一个和两个细胞。候选数只作记录。"""
+    config = checked_config(Path(__file__).with_name("watermelon"), folder, "study.toml")
+    study = load_study(config)
+    full = cohort(study, tuple(sorted(study.questions[0].keep)))
+    c = full.take(full.sizes >= 2)
+    if c.xs[0].shape[1] != 50:
+        raise ValueError("需要 50 维早期坐标。")
+    candidates = json.loads((folder / "screening.json").read_text())["eligible_two_early"]
+    print(
+        f"早晚均观测 {len(full.ids)}，其中至少两早 {len(c.ids)}，较候选减少 {candidates - len(c.ids)}。"
+    )
+    write_report(compare(c, out, primary_only=True), out / "summary.json")
+
+
 def main() -> None:
     """按登记人数核对早期队列，再分别锁定常规比较和等测序量对照。"""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("name", choices=["larry", "celltag", "strack"])
+    parser.add_argument("name", choices=["larry", "celltag", "strack", "watermelon"])
     parser.add_argument("culture", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--raw", type=Path, help="仅运行等测序量对照")
     args = parser.parse_args()
+    if args.name == "watermelon":
+        if args.raw:
+            parser.error("Watermelon 只做独立验证。")
+        watermelon(args.culture, args.out)
+        return
     study, _, full = study_pair(args.name, args.culture)
     c = full.take(full.sizes >= 2)
     expected = {"larry": (445, 114), "celltag": (295, 113), "strack": (618, 128)}

@@ -1,6 +1,7 @@
 """用已知信号与独立噪声核对姐妹抽样、留出预测、深度和汇总边界。"""
 
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -9,9 +10,11 @@ from scipy.sparse import csr_array
 
 from benches.cohort import Cohort
 from benches.contrasts import clone_fit
-from benches.dose import compare, donors, predict, thin, variance
+from benches.dose import compare, donors, main, predict, thin, variance
 from benches.reliability import draw_weights
 from benches.research import write_report
+from benches.watermelon.prepare import Record, _write
+from splitfate import Check
 
 
 def example(noise: float = 0) -> Cohort:
@@ -145,3 +148,63 @@ def test_thinning() -> None:
     assert totals.mean() == pytest.approx(10, abs=0.06)
     assert totals.var() == pytest.approx(5, abs=0.2)
     assert x.sum() == 400_000
+
+
+def test_primary_only(tmp_path: Path) -> None:
+    """同一批合成数据只做主验证时，配对损失和分折结果必须与原流程相同。"""
+    c = example(1.5)
+    original = compare(c, tmp_path, repeats=2)
+    with np.load(tmp_path / "private/main.npz") as data:
+        expected = {k: data[k] for k in ("one", "two", "ids", "Z")}
+    target = tmp_path / "validation"
+    target.mkdir()
+    report = compare(c, target, primary_only=True, repeats=2)
+    assert set(report) == {"n", "primary", "by_seed", "scores"}
+    assert set(report["scores"]) == {"one", "two"}
+    assert report["by_seed"] == pytest.approx(original["by_seed"])
+    assert set(report["primary"]) == {"estimate", "low", "high", "se", "valid"}
+    for key, value in report["primary"].items():
+        assert value == pytest.approx(original["primary"][key])
+    for key, score in report["scores"].items():
+        assert score == pytest.approx(original["scores"][key])
+    with np.load(target / "private/main.npz") as data:
+        assert set(data.files) == set(expected)
+        for k, values in expected.items():
+            np.testing.assert_array_equal(data[k], values)
+
+
+def test_watermelon_entry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """走正式格式和体检，保留单孔双早克隆，剔除单早；停止项必须阻断拟合。"""
+    folder = tmp_path / "component"
+    rows = []
+    for i in range(31):
+        libs = [1, 6 + i % 3]
+        if i:
+            libs.append(1)
+        if i % 2:
+            libs.append(9 + i % 3)
+        for lib in libs:
+            rows.append(Record(f"cell-{len(rows)}", lib, (f"private-{i}",), 1, 1))
+    _write(
+        folder,
+        rows,
+        np.random.default_rng(9).normal(size=(len(rows), 50)),
+        {"eligible_two_early": 30},
+    )
+    out = tmp_path / "outputs"
+    out.mkdir()
+    monkeypatch.setattr(sys, "argv", ["dose", "watermelon", str(folder), str(out)])
+    with monkeypatch.context() as guard:
+        guard.setattr("benches.cohort.inspect_study", lambda _: (Check("similarity", "stop"),))
+        with pytest.raises(ValueError, match="体检"):
+            main()
+        assert not list(out.iterdir())
+    monkeypatch.setattr("benches.dose.donors", lambda *_: pytest.fail("不应抽无关细胞"))
+    main()
+    public = (out / "summary.json").read_text()
+    assert "private-" not in public and "cell-" not in public
+    report = json.loads(public)
+    assert report["n"] == 30 and len(report["by_seed"]) == 5
+    assert report["primary"]["valid"] == 10_000
+    with np.load(out / "private/main.npz") as data:
+        assert set(data["ids"]) == {f"private-{i}" for i in range(1, 31)}
