@@ -59,6 +59,17 @@ def variance(a, b):
     return ((a - b) ** 2).sum(1) / 2
 
 
+def draws(sizes, seed, repeats, width=2):
+    """固定克隆五折，逐次在克隆内打乱细胞，同一有序前缀供各剂量和模拟共用。"""
+    folds = np.random.default_rng(seed).permutation(len(sizes)) % 5
+    rng = np.random.default_rng([seed, 1])
+    owner = np.repeat(np.arange(len(sizes)), sizes)
+    starts = np.cumsum(sizes) - sizes
+    for _ in range(repeats):
+        order = np.lexsort((rng.random(len(owner)), owner))
+        yield folds, order[starts + np.arange(width)[:, None]]
+
+
 def compare(
     c: Cohort, out: Path, *, singles=None, depth=None, curve=0, repeats=20, primary_only=False
 ):
@@ -67,17 +78,12 @@ def compare(
     n = len(z)
     owner = np.repeat(np.arange(n), sizes)
     batches = np.concatenate(c.batches)
-    starts = np.cumsum(sizes) - sizes
     mode = "curve" if curve else "depth" if depth else "main"
     losses = defaultdict(lambda: np.zeros((5, n)))
     base = disagreement(z, z)
     for seed in range(5):
-        folds = np.random.default_rng(seed).permutation(n) % 5
-        rng, unrelated, thinning = (np.random.default_rng([seed, i]) for i in (1, 2, 3))
-        for _ in range(repeats):
-            # 每个克隆内部独立打乱，前缀在各剂量之间共用。
-            order = np.lexsort((rng.random(len(x)), owner))
-            rows = order[starts + np.arange(curve or 2)[:, None]]
+        unrelated, thinning = (np.random.default_rng([seed, i]) for i in (2, 3))
+        for folds, rows in draws(sizes, seed, repeats, curve or 2):
             a, b = x[rows[:2]]
             answers = {}
             if mode != "main" or primary_only:

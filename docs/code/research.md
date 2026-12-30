@@ -18,6 +18,8 @@
 | [`expression.py`](../../benches/expression.py) | 为各培养实验分别从表达量建立主成分坐标，拟合只使用指定的无条码细胞。 |
 | ↳ `SelectedGenes` | 一套坐标选中的基因。保留所有细胞的表达量，均值和标准差只来自用于建坐标的无条码细胞。 |
 | [`frozen.py`](../../benches/frozen.py) | 锁定同一批培养克隆，复算历史表、单支训练估计和分孔单位对照。 |
+| [`hidden.py`](../../benches/hidden.py) | 按姐妹细胞量出的协方差模拟命运，检验不同隐藏份额能否重现既有观测。 |
+| ↳ `Experiment` | 仅保留模拟所需的总体参数和样本量，双早在前，补充训练用的单早在后。 |
 | [`method_comparison.py`](../../benches/method_comparison.py) | 两套小鼠培养实验共用的判卷和汇总步骤，确保游走与三种已发表的方法使用同一批细胞。 |
 | [`metrics.py`](../../benches/metrics.py) | 对同一批留出预测补算概率损失、比例距离和主导类别排序，不参与模型选择。 |
 | [`network.py`](../../benches/network.py) | 在培养主问题上按克隆选择神经网络，比较五个训练种子及其平均概率。 |

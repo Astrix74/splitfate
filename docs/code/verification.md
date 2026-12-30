@@ -33,6 +33,7 @@
 | ↳ `Response` | 只返回测试请求的区间，保留响应状态码和服务端声明的范围。 |
 | [`test_fatemap_results.py`](../../tests/benches/test_fatemap_results.py) | 离线核对公开成绩单、输入指纹和中英文首页，防止误发逐细胞或逐克隆记录。 |
 | [`test_frozen.py`](../../tests/benches/test_frozen.py) | 通过手算、明确的独立训练集和原始明细错位来挑战分孔分析。 |
+| [`test_hidden.py`](../../tests/benches/test_hidden.py) | 用已知噪声和命运分布检验协方差、上限校准、模拟计分与判断表。 |
 | [`test_iep.py`](../../tests/benches/test_iep.py) | 只用人工标记、文库和计数验证 iEP 的盲筛、早期体检和单支制表。 |
 | ↳ `Reply` | 只为测试提供 HTTP 状态和范围。 |
 | [`test_larry.py`](../../tests/benches/test_larry.py) | 用内存中的下载响应和微型压缩文件，离线核对LARRY 三个实验的下载、谱系表和特征。 |
