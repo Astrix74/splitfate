@@ -88,7 +88,6 @@ $figure_main
 
 <h3>3.3 Changing only the scaling also improves another logistic regression (post hoc)</h3>
 <p>After seeing these results, we examined the logistic regression that ships with our software. Like A, it standardizes each dimension, but it is trained on individual early cells and then averages the predictions within a clone. Replacing only its scaling with one shared scale, and leaving every other step unchanged, raised the score in all four datasets (Table 3). This comparison was not registered in advance, so it is weaker evidence than the main tests.</p>
-<p>The size of the gain is not stable. The comparisons above use coordinates fitted only on early cells, whereas the coordinates behind the standard reports of our software are also fitted on late cells without a barcode. We compared the same clones, those with an outcome in both wells in LARRY, CellTag-multi and STRACK, under both sets of coordinates. With coordinates from early cells only, the score rose by $larry_pair_shared, $celltag_pair_shared and $strack_pair_shared points respectively. With the coordinates of the standard reports, it rose by $larry_official_shared, $celltag_official_shared and $strack_official_shared points. All six estimates were positive, but in LARRY the gain was much smaller with the standard coordinates and could no longer be distinguished from zero. In the other two datasets the intervals were too wide to show a difference between the coordinates.</p>
 <figure>
 <figcaption><b>Table 3.</b> Post hoc comparison in which only the scaling changes, in points, with 95% intervals in brackets.</figcaption>
 <table>
@@ -101,6 +100,7 @@ $figure_main
 </tbody>
 </table>
 </figure>
+<p>The size of the gain is not stable. Table 3 uses coordinates fitted only on early cells, whereas the coordinates behind the standard reports of our software are also fitted on late cells without a barcode. We compared the same clones, those with an outcome in both wells in LARRY, CellTag-multi and STRACK, under both sets of coordinates. With coordinates from early cells only, the score rose by $larry_pair_shared, $celltag_pair_shared and $strack_pair_shared points respectively. With the coordinates of the standard reports, it rose by $larry_official_shared, $celltag_official_shared and $strack_official_shared points. All six estimates were positive, but in LARRY the gain was much smaller with the standard coordinates and could no longer be distinguished from zero. In the other two datasets the intervals were too wide to show a difference between the coordinates.</p>
 
 <h3>3.4 Predictions remain well below the ceiling</h3>
 <p>On clones with an outcome in both wells, B was $larry_gap_b, $celltag_gap_b and $strack_gap_b points below the ceiling in LARRY, CellTag-multi and STRACK (Figure 2).</p>
@@ -112,6 +112,7 @@ $figure_ceiling
 
 <h3>3.5 Measuring one more early cell improves prediction</h3>
 <p>Replacing one early cell with the average of two raised the score in all three discovery datasets, and the result was reproduced in Watermelon (Table 4). With one shared scale the gain remained positive in all four datasets, which is a post hoc check. Two cells were also better than one cell at the same total sequencing depth, a control available only for CellTag-multi and STRACK.</p>
+<p>On clones with an outcome in both wells, the second cell recovered part of the gap between the ceiling and the one-cell score. As a percentage of that gap, the recovered part was $larry_share, $celltag_share and $strack_share in LARRY, CellTag-multi and STRACK. This share should not be read as the part of the gap caused by measurement error, because the average of two cells still contains error, and the model and the number of training clones also limit the score.</p>
 <figure>
 <figcaption><b>Table 4.</b> One early cell compared with two, in points. Gains in the first three datasets have 98.33% intervals. Watermelon and the last two columns have 95% intervals. The last column compares two cells with halved counts against one cell with full counts.</figcaption>
 <table>
@@ -125,7 +126,6 @@ $figure_ceiling
 </table>
 <p class="note">Only clones with at least two early cells are used here and the regularization strength is fixed, so scores are lower than in Table 2. The two tables cannot be compared directly.</p>
 </figure>
-<p>On clones with an outcome in both wells, the second cell recovered part of the gap between the ceiling and the one-cell score. As a percentage of that gap, the recovered part was $larry_share, $celltag_share and $strack_share in LARRY, CellTag-multi and STRACK. This share should not be read as the part of the gap caused by measurement error, because the average of two cells still contains error, and the model and the number of training clones also limit the score.</p>
 
 <h2>4 Discussion</h2>
 <p><b>Main conclusion.</b> On unseen clones, we found no evidence that the sister-cell network studied here is better than logistic regression with one shared scale. Its improvement over the per-dimension standardized baseline was reproduced in all three datasets, but a different scaling alone gave the same improvement. Validating a new model against a single conventional baseline is therefore not enough. Even a result that is reproduced in several datasets can be attributed to the wrong cause.</p>

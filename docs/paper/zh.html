@@ -88,7 +88,6 @@ $figure_main
 
 <h3>3.3　只换缩放也能提高另一种逻辑回归（事后比较）</h3>
 <p>看过上述结果后，我们又检查了软件自带的逻辑回归。它与 A 都逐维标准化，但用每个早期细胞训练，再平均同一克隆的预测。只把它的缩放换成共用尺度，其余步骤不变，四套数据的得分都有提高（表 3）。这项比较没有事先登记，证据弱于主要检验。</p>
-<p>提高的幅度不稳定。以上比较用的坐标只由早期细胞拟合，软件正式成绩单的坐标在拟合时还用到没有条码的晚期细胞。我们在两种坐标上比较了同一批克隆，即 LARRY、CellTag-multi 和 STRACK 中两孔都有结局的克隆。用只含早期细胞的坐标，得分依次提高 $larry_pair_shared、$celltag_pair_shared 和 $strack_pair_shared 分。用正式成绩单的坐标，依次提高 $larry_official_shared、$celltag_official_shared 和 $strack_official_shared 分。六个估计都为正，但 LARRY 在正式坐标上的提高明显变小，已分不清有没有提高。另外两套数据区间较宽，看不出两种坐标的差别。</p>
 <figure>
 <figcaption><b>表 3</b>　只改变缩放的事后比较，单位为分，方括号内为 95% 区间。</figcaption>
 <table>
@@ -101,6 +100,7 @@ $figure_main
 </tbody>
 </table>
 </figure>
+<p>提高的幅度不稳定。表 3 用的坐标只由早期细胞拟合，软件正式成绩单的坐标在拟合时还用到没有条码的晚期细胞。我们在两种坐标上比较了同一批克隆，即 LARRY、CellTag-multi 和 STRACK 中两孔都有结局的克隆。用只含早期细胞的坐标，得分依次提高 $larry_pair_shared、$celltag_pair_shared 和 $strack_pair_shared 分。用正式成绩单的坐标，依次提高 $larry_official_shared、$celltag_official_shared 和 $strack_official_shared 分。六个估计都为正，但 LARRY 在正式坐标上的提高明显变小，已分不清有没有提高。另外两套数据区间较宽，看不出两种坐标的差别。</p>
 
 <h3>3.4　预测离上限还有明显的差距</h3>
 <p>在两孔都有结局的克隆上，B 离上限还差 $larry_gap_b、$celltag_gap_b 和 $strack_gap_b 分，依次为 LARRY、CellTag-multi 和 STRACK（图 2）。</p>
@@ -112,6 +112,7 @@ $figure_ceiling
 
 <h3>3.5　多测一个早期细胞能提高预测</h3>
 <p>用两个早期细胞的平均代替一个细胞，三套发现数据的得分都有提高，在 Watermelon 上重现（表 4）。换成共用尺度后，四套数据的收益仍然为正，这是事后检查。总测序量相同时，测两个细胞也优于测一个细胞，这项对照只在 CellTag-multi 和 STRACK 上做过。</p>
+<p>在两孔都有结局的克隆上，第二个细胞补回了上限与单细胞得分之间的一部分差距，按百分比计，在 LARRY、CellTag-multi 和 STRACK 上依次为 $larry_share、$celltag_share 和 $strack_share。这个比例不能读成测量误差在差距中所占的份额，因为两个细胞的平均仍然有误差，模型和训练克隆数也限制了得分。</p>
 <figure>
 <figcaption><b>表 4</b>　一个和两个早期细胞的比较，单位为分。前三套的收益用 98.33% 区间，Watermelon 和后两列用 95% 区间。最后一列比较计数减半的两个细胞和计数完整的一个细胞。</figcaption>
 <table>
@@ -125,7 +126,6 @@ $figure_ceiling
 </table>
 <p class="note">这里只用至少有两个早期细胞的克隆，且正则强度固定，因此得分低于表 2，两张表不能直接比较。</p>
 </figure>
-<p>在两孔都有结局的克隆上，第二个细胞补回了上限与单细胞得分之间的一部分差距，按百分比计，在 LARRY、CellTag-multi 和 STRACK 上依次为 $larry_share、$celltag_share 和 $strack_share。这个比例不能读成测量误差在差距中所占的份额，因为两个细胞的平均仍然有误差，模型和训练克隆数也限制了得分。</p>
 
 <h2>4　讨论</h2>
 <p><b>主要结论。</b>在没见过的克隆上，没有证据说明本文的姐妹网络优于共用尺度的逻辑回归。它相对逐维标准化基线的提高在三套数据上都能重现，但换一种缩放就能得到同样的提高。这说明只用一种常规基线验证新模型是不够的，即使结果能在多套数据上重现，也可能把提高归给错误的原因。</p>
