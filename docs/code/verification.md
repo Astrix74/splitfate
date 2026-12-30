@@ -11,6 +11,7 @@
 | [`test_docs.py`](../../tests/test_docs.py) | 逐篇核对文档长度、仓库内链接、规格编号、测试引用和概览中的计算。 |
 | [`test_paper.py`](../../tests/test_paper.py) | 验证论文图表、配对区间和结论都来自同一批已保存的汇总。 |
 | [`test_quickstart.py`](../../tests/test_quickstart.py) | 核对仓库自带的小研究能重建，且从两张通用表判卷会得到完全相同的分数。 |
+| [`test_record_run.py`](../../tests/test_record_run.py) | 用小型本地进程核对研究锁定副本、失败留存与复算前的完整性检查。 |
 | [`test_simulation.py`](../../tests/test_simulation.py) | 独立抽样核对模拟真值，再只凭写出的谱系表、表达和答卷重算得分并检查三种故障。 |
 | [`test_source_map.py`](../../tests/test_source_map.py) | 核对每个 Python 模块、类和工程索引，避免重构后留下过时路径。 |
 | [`test_types.py`](../../tests/test_types.py) | 从公共样例核对类型约定、逐克隆数据和成绩之间的对应关系。 |
@@ -20,22 +21,40 @@
 | 文件和类 | 在哪一步做什么 |
 |---|---|
 | [`test_benchmark_table.py`](../../tests/benches/test_benchmark_table.py) | 检查中英文首页与自动生成的总表逐字一致，并独立逐项核对两列的来源、顺序和区间。 |
+| [`test_bridge.py`](../../tests/benches/test_bridge.py) | 用同一合成抽样的命运表核验公平配对，并用历史汇总验证旧表账目。 |
 | [`test_celltag.py`](../../tests/benches/test_celltag.py) | 离线模拟九个 10x 文库和作者注释，核对 CellTag-multi 制表、筛选与信息隔离。 |
 | [`test_celltag_run.py`](../../tests/benches/test_celltag_run.py) | 用已提交的汇总核对 CellTag-multi 的体检、两种筛法、与 LARRY 的对照及双语首页。 |
+| [`test_cohort.py`](../../tests/benches/test_cohort.py) | 核验按克隆保留早期观测、分孔计数和两种坐标对齐的规则。 |
+| [`test_exchange.py`](../../tests/benches/test_exchange.py) | 独立逐项枚举固定日边际与孔样本量的所有分配，核验分解和超几何抽样。 |
 | [`test_fatemap.py`](../../tests/benches/test_fatemap.py) | 用虚构的条码和稀疏表达矩阵，离线核对 FateMap 的配对、质控、分类和汇总。 |
 | [`test_fatemap_diagnostics.py`](../../tests/benches/test_fatemap_diagnostics.py) | 用不等大的成对克隆手算培养差异，核对位置对照、分类比例和不同种子的上限。 |
 | [`test_fatemap_fetch.py`](../../tests/benches/test_fatemap_fetch.py) | 模拟 ZIP 分段传输和内容损坏，确认不接受整包、错位或未经校验的条码数据。 |
 | ↳ `Response` | 只返回测试请求的区间，保留响应状态码和服务端声明的范围。 |
 | [`test_fatemap_results.py`](../../tests/benches/test_fatemap_results.py) | 离线核对公开成绩单、输入指纹和中英文首页，防止误发逐细胞或逐克隆记录。 |
+| [`test_frozen.py`](../../tests/benches/test_frozen.py) | 通过手算、明确的独立训练集和原始明细错位来挑战分孔分析。 |
+| [`test_iep.py`](../../tests/benches/test_iep.py) | 只用人工标记、文库和计数验证 iEP 的盲筛、早期体检和单支制表。 |
+| ↳ `Reply` | 只为测试提供 HTTP 状态和范围。 |
 | [`test_larry.py`](../../tests/benches/test_larry.py) | 用内存中的下载响应和微型压缩文件，离线核对LARRY 三个实验的下载、谱系表和特征。 |
+| [`test_larry_geo.py`](../../tests/benches/test_larry_geo.py) | GEO 备用入口的合成验证，只允许复原不依赖成熟进度的类别题。 |
+| [`test_larry_published.py`](../../tests/benches/test_larry_published.py) | 用合成数组核对论文复算的行序、指标、文件保护与全部参照。 |
 | [`test_larry_run.py`](../../tests/benches/test_larry_run.py) | 用小谱系离线核对 LARRY 汇总和两个对照，再核对研究说明、双语首页。 |
 | [`test_methods.py`](../../tests/benches/test_methods.py) | 只检查独立方法的公共入口。用可核对输入的预测函数代替三个外部包。 |
 | [`test_metrics.py`](../../tests/benches/test_metrics.py) | 独立枚举排序、分支误差和比例距离，核对同行指标的纳入范围。 |
 | [`test_network.py`](../../tests/benches/test_network.py) | 用小型模拟克隆核对网络的选参、留出预测和配对汇总。 |
+| [`test_rare_probabilities.py`](../../tests/benches/test_rare_probabilities.py) | 用可精确表示的极不平衡类别触发分母消去，防止修正时替换最初的锁定测试。 |
+| [`test_reference.py`](../../tests/benches/test_reference.py) | 按单个后代显式求平方误差，核对把一孔比例当参照时损失增加多少。 |
+| [`test_reliability.py`](../../tests/benches/test_reliability.py) | 用显式配对、精确零假设和三分类反例核对分孔残差分析。 |
+| [`test_repeated_trials.py`](../../tests/benches/test_repeated_trials.py) | 用解析解、直接枚举与留出反例检验模拟生成器及统计验证入口。 |
 | [`test_sampling.py`](../../tests/benches/test_sampling.py) | 用模拟答卷验证五次判卷，再从两份汇总逐行核对研究记录。 |
+| [`test_sisseq.py`](../../tests/benches/test_sisseq.py) | 用合成的 SOFT 记录、混池表达和珠校准计数检验 SIS-seq 技术核验及单独的制表。 |
 | [`test_strack_prepare.py`](../../tests/benches/test_strack_prepare.py) | 用手工 RDS 字节和四个微型表达矩阵核对 STRACK 读表、筛选、坐标与信息隔离。 |
 | [`test_strack_results.py`](../../tests/benches/test_strack_results.py) | 从 STRACK 汇总复核正式题、配对对照、探索性指标与研究记录。 |
 | [`test_strack_run.py`](../../tests/benches/test_strack_run.py) | 用模拟谱系检查 STRACK 的体检、题目、对照以及评分门槛。 |
+| [`test_trial_agreement.py`](../../tests/benches/test_trial_agreement.py) | 首个试验通过不能代表其余试验，要求公开公式检查覆盖每个可估的点估计。 |
+| [`test_watermelon.py`](../../tests/benches/test_watermelon.py) | 用离线虚构索引和压缩计数表核对 Watermelon 资格、技术检查和留出隔离。 |
+| [`test_wot.py`](../../tests/benches/test_wot.py) | 用可手算的稀疏运输矩阵核对 WOT 的输入隔离、回传次序和拒绝条件。 |
+| ↳ `_NoDense` | 拒绝把稀疏运输矩阵整体转为稠密，避免对结果重复分配大矩阵。 |
+| ↳ `_Model` | 给出两个采样时段的手算矩阵，按匿名编号故意颠倒两根轴。 |
 
 ## tests/cli/
 
