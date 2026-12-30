@@ -1,23 +1,73 @@
-# 怎样从仓库中的数字生成研究初稿
+# 怎样从研究汇总生成中英文论文
 
-`python tools/paper.py --out out/paper` 只读取仓库中的研究汇总，写出可编辑的离线 HTML。加 `--pdf` 用本机 Chrome 或 Chromium 打印同一份 HTML 到 A4 PDF，需中文字体。用 `--root` 指定汇总所在的仓库。无需导入主包，无训练、下载和原始数据读取。
+论文回答一个问题：姐妹细胞信息和神经网络，能不能让早期表达更准地预测命运比例？中文和英文是同一篇论文的两个版本，结构、数字、图和参考文献完全相同。
 
-## 每张表取自哪里
+```sh
+python tools/paper.py --out out/paper --pdf
+```
 
-| 稿件位置 | 汇总文件与字段 |
+程序只读仓库里的研究汇总，写出 `splitfate-zh` 和 `splitfate-en` 两份离线 HTML。加 `--pdf` 时用本机 Chrome 或 Chromium（131 以上）打印成 A4 PDF，中文版需要中文字体。生成过程不训练、不下载，也不读原始数据。
+
+## 文件
+
+| 文件 | 内容 |
 |---|---|
-| 图 1、表 1、表 2 | 各实验 `culture.json` 里 `fate` 题的 `counts`、`ceiling`、`entries`，加上同一批输入的 `network.json` |
-| 表 3 | 各实验 `network.json` 中平均网络减逻辑回归的 `versus_baseline`。原始计划和分差见[固定网络](network.md) |
-| 表 4 | LARRY、CellTag-multi 的 `sampling.json`，分别记录五批 9,000 个细胞的得分极值。[抽样范围](sampling.md)不能当作置信区间 |
-| 表 5 | STRACK 的 `network.json` 中 `metrics`。排序和概率的纳入范围不同，见[定义](metrics.md) |
-| 对照与限制 | 各实验 `culture.json` 的坐标对照、LARRY 的双类别题和 STRACK 的 `fate_all`。原始文件与复算命令见[数据目录](../../benches/README.md) |
+| [zh.html](../paper/zh.html)、[en.html](../paper/en.html) | 两种语言的正文、表格和图注，实验结果写成占位符 |
+| [references.html](../paper/references.html) | 两个版本共用的参考文献 |
+| [style.css](../paper/style.css) | 共用版式 |
+| [paper.py](../../tools/paper.py) | 读取并核对汇总，算出占位符的值，画图，填入模板 |
 
-页面模板见 [paper.html](../../tools/paper.html)，数字和图由 [paper.py](../../tools/paper.py) 生成。任何结论修改后都应重新阅读打印稿。表格同步由 [test_paper.py](../../tests/test_paper.py) 核对。
+## 数字从哪里来
 
-## 出稿约定
+占位符写成“数据名_量”，例如 `$celltag_e_b` 是 CellTag-multi 上 E − B 的分差。数据名为 larry、celltag、strack、iep、watermelon。汇总都在 `benches/<数据名>/results/`。
 
-1. 每页标注内部未发表初稿。摘要与核心图、定义与样本、跨研究模型对照、已发表方法与补充指标、讨论和出处各占一页。不署未经确认的人名，不写个人路径。
-2. 仅使用 `benches/{larry,celltag,strack}/results/{culture,network}.json` 与前两套的 `sampling.json`。只从 `fate` 题取主成绩，网络和常规研究的输入指纹、评估数、上限、基线相符才允许出稿。缺失汇总、非有限值、两研究抽样预算不一致、各实验网络配方不一致及指标样本错配均拒绝出稿。不能用其他题或虚构数据补位。
-3. 上限、得分、差距与配对分差直接取估计值和各自区间，乘百后显示一位小数。AUROC、TV 和 Brier 保持原单位。同行方法原始与校准成绩分开，展示同批抽样条件下的波动。区分开发、固定配方验证和探索分析。说明两孔前提、只用无条码细胞建坐标及研究适用边界。
-4. 验收包括测试读取真实汇总、变更输入后拒绝错配、局部改数后正文同步、只读来源，检查纸张尺寸、页数、文字、链接与逐页视觉效果。
-5. 主得分从原始精度直接换算到一位小数，校准游走减原始游走的主得分差需对原始游走相对校准版的区间反向取负。排序列已给出校准减原始的配对区间，保持原方向。另列 STRACK 次要问题的不同评估克隆数和上限。
+| 汇总 | 量 | 含义 |
+|---|---|---|
+| `sister.json` | `n`、`unlinked` | 评估的克隆数，没有结局的姐妹克隆数。iEP 的两个重复相加 |
+| | `a` 至 `e` | 五种方法的得分 |
+| | `e_a`、`e_b`、`e_c` | E 减 A、B、C，98.33% 区间 |
+| | `c_b`、`d_b`、`e_only` | C − B、D − B、E 减去不用无结局克隆的 E，95% 区间 |
+| | `hit_a`、`hit_b`、`hit_e` | 最大类别的命中率，单位为 %，已去掉并列最大的克隆 |
+| | `pairs`、`ceiling`、`pair_b`、`gap_b` | 两孔都有结局的克隆数、上限、B 的得分、上限减 B。上限和差距带 95% 区间 |
+| `scaling.json` | `builtin`、`shared` | 自带逻辑回归的得分，换成共用尺度后的得分 |
+| | `shared_builtin`、`e_builtin` | 后者减前者，E 减自带，95% 区间 |
+| LARRY 的 `contrastive.json` | `f`、`f_a`、`f_e` | 对比学习网络的得分，减 A、减 E 的 95% 区间 |
+| `dose.json` | `second_n`、`one`、`two`、`gain` | 看一个和两个早期细胞的得分与收益。前三套收益用 98.33% 区间，Watermelon 用 95% |
+| | `share` | 收益占差距的百分比，95% 区间，只有两孔都有结局的克隆 |
+| `dose_shared.json` | `gain_shared` | 换成共用尺度、正则强度 100 时的收益，95% 区间 |
+| `dose_depth.json` | `split` | 两个半深度细胞减一个全深度细胞，95% 区间 |
+| `network.json` | `network` | 第一次网络研究中网络减逻辑回归，95% 区间 |
+| `culture.json` | `classes` | 主问题的类别数 |
+
+另有三个跨数据的值。`max_e_b` 是三套验证数据上 E − B 的 98.33% 区间上界的最大值。`peer_count` 和 `peer_wins` 是 LARRY、CellTag-multi 的 `sampling.json` 里，CellRank、CoSpar、最优传输校准后与逻辑回归比较的次数，以及得分更高的次数。
+
+两张图是 `figure_main`（E 减 A、B、C 的分差和区间，LARRY 用空心标记）和 `figure_ceiling`（两孔都有结局的克隆上，上限与 B 的得分）。图内只写数据名、方法代号和数字，因此两个版本用同一张图，说明写在图注里。
+
+## 规则
+
+1. **单位。** `culture`、`network`、`sampling` 存的是 0 至 1 的比例，其余汇总存的是分。换算只在读取时做一次。
+2. **显示。** 分数和百分比保留一位小数，克隆数用千分位逗号，负号用 `−`。先用完整精度计算再舍入。区间端点舍入后为 0.0 而实际不为 0 时，改为两位小数，让读者看得出它在零的哪一边。点估计不显示 `−0.0`。
+3. **核对。** 出现以下任何一种情况就停止，不生成文件：
+   - 缺文件，或汇总里有非有限值。
+   - 同一数据的 `sister.json`、`scaling.json`、LARRY 的 `contrastive.json` 克隆数不同，或与 `culture.json` 的可训练克隆数不同（iEP 没有 `culture.json`）。
+   - `scaling.json` 的 B − A 和 E − 自带，与 `sister.json` 及自身得分算出的差不同。`contrastive.json` 的 F − A、F − E 同样核对。允许误差 1e-6 分。
+   - 三套双孔数据的上限和评估克隆数，在 `sister.json`、`network.json` 与 `culture.json` 之间不同。`network.json` 和 `culture.json` 的输入指纹不同。
+   - `dose.json`、`dose_shared.json` 的克隆数不同。
+   - `scaling.json`、`dose_shared.json` 没有标明事后比较，或 `contrastive.json` 没有标明开发数据。
+   - 两套抽样的细胞预算不同，或抽样与 `culture.json` 的逻辑回归得分不同。
+4. **两个版本一致。** 两份模板的标题、段落、图注和表格一一对应，对应的每一处用同样的占位符，顺序也相同。手写的数字只能是方法参数、日期、编号和文献中的数字，两份模板须相同。
+5. **占位符。** 模板用到没有定义的占位符时报错。
+6. **安全。** 输出不含脚本、本机路径和外部资源，参考文献链接除外。
+7. **版面。** A4，每页有页码，表格和图不跨页，文字和图没有溢出或重叠。每次修改后逐页查看打印稿。
+
+## 怎样写结论
+
+- 主要结论来自事先锁定的验证。LARRY 用于开发，只换缩放和共用尺度下的第二个细胞是事后比较，在首次出现时说明。
+- 说“没有证据说明网络更好”，不说网络没有用。结论限于这套训练方法和这些数据。
+- 缩放为什么有用没有检验过，写成可能的原因。
+- 离上限的差距只在两孔都有结局的克隆上讨论。每张表写明数据、克隆数和区间。CellTag-multi 的逻辑回归在不同设置下得分不同，不跨表比较。
+- 第二个细胞的收益和缩放的收益来自不同的克隆和设置，不比较大小。
+- 不写“首次”。投稿前须读完 [Fu 的基准](https://doi.org/10.5281/zenodo.24773995)，再确定与同行的关系。
+- 每页注明未发表初稿，作者确认后再署名。
+
+由 [test_paper.py](../../tests/test_paper.py) 检查以上规则中能自动判断的部分。

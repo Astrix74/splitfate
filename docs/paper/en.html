@@ -1,0 +1,143 @@
+<!doctype html>
+<!-- 论文英文版，内容与 zh.html 逐段对应。实验结果写成占位符，规则见 docs/research/manuscript.md。 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Can sister-cell information and neural networks improve prediction of clonal fate proportions?</title>
+<style>$style</style>
+<style>@page { @bottom-left { content: "Unpublished draft"; font: 8.5pt Arial, sans-serif; color: #555; } }</style>
+</head>
+<body>
+<h1>Can sister-cell information and neural networks improve prediction of clonal fate proportions? A locked validation on unseen clones</h1>
+<p class="draft">Unpublished draft · Authors to be confirmed</p>
+
+<section class="abstract">
+<p><b>Abstract.</b> How well does gene expression measured early predict which cell types a cell’s descendants will become? We tested two ways to improve such predictions: using the similarity between early cells of the same clone, and replacing a linear model with a neural network. We selected the method on one mouse blood dataset, locked it together with the decision rules, and ran it once on each of three other datasets. Every clone was predicted by models that had never seen it. On a scale where 100 is perfect, the full method beat logistic regression on per-dimension standardized inputs in all three validation datasets, by $celltag_e_a, $strack_e_a and $iep_e_a points. However, logistic regression reached the same level once all principal components shared a single scale: the full method differed from it by $celltag_e_b, $strack_e_b and $iep_e_b points, and no 98.33% interval extended above $max_e_b points. In a separate comparison, measuring one more early cell per clone improved prediction, and this result was reproduced in a lung cancer dataset whose outcomes we had not seen. New fate prediction models should therefore also be compared with a simple baseline whose input scaling has been tuned. Otherwise, gains that come from scaling may be credited to the model.</p>
+</section>
+
+<h2>1 Introduction</h2>
+<p>Studies of blood formation, reprogramming and drug resistance in cancer share one question: which cell types will the descendants of a progenitor cell become? Heritable barcodes mark cells that come from the same ancestor, and such a group of cells is called a clone. If some cells of a clone are taken early to measure gene expression and the rest are left to grow, the early state can be linked to the later outcome [1–4], and a model can be trained to predict the proportions of descendant types from early expression.</p>
+<p>Some recent methods use the lineage relationship itself as a training signal. LCL [5] uses contrastive learning to bring cells of the same clone close together in a representation space, and then predicts the later cell composition of the clone. Deep Lineage [6] uses recurrent networks to learn from the expression of a clone at several time points. How much of the reported improvement comes from lineage information or from the network depends on two choices that are easy to overlook.</p>
+<p>The first is how data are split into training and test sets. Cells of one clone share one outcome, so if the split is made by cell, a clone can appear on both sides and the answer can leak [7]. The main text of LCL splits by cell, and its appendix reports other definitions of the test set. The second is what a method is compared with. Huang [8] compared 18 methods that infer cell dynamics on three lineage-traced datasets, and in none of the 48 comparisons did a method beat a random walk without any direction information. If simple references are already strong, or have not been tuned, an apparent improvement is hard to interpret.</p>
+<p>This paper asks three questions. How much do sister-cell information and neural networks improve prediction for unseen clones? How much of that improvement comes only from how the inputs are scaled? How far are the predictions from the ceiling that the data allow, and does measuring one more early cell narrow the gap?</p>
+
+<h2>2 Data and methods</h2>
+<h3>2.1 Data</h3>
+<p>Table 1 lists the five public datasets. In each, the expression of some cells was measured early, and the types of descendants of the same clones were measured later. In LARRY, CellTag-multi and STRACK, each clone was divided between two culture wells, so a clone can have two outcomes that developed separately. iEP has a single late outcome. Watermelon is used only to test the value of a second early cell.</p>
+<figure>
+<figcaption><b>Table 1.</b> Datasets and their use in this paper. “Clones” were measured both early and late and can be evaluated. “Clones without outcome” have at least two early cells and are used only to learn how similar sister cells are.</figcaption>
+<table>
+<thead><tr><th>Dataset</th><th class="text">Cells</th><th>Early</th><th>Outcome</th><th>Types</th><th>Clones</th><th>With outcome in both wells</th><th>Clones without outcome</th><th class="text">Use</th></tr></thead>
+<tbody>
+<tr><td>LARRY [1]</td><td class="text">Mouse blood progenitors</td><td>Day 2</td><td>Days 4, 6</td><td>$larry_classes</td><td>$larry_n</td><td>$larry_pairs</td><td>$larry_unlinked</td><td class="text">Development</td></tr>
+<tr><td>CellTag-multi [2]</td><td class="text">Mouse blood stem and progenitor cells</td><td>Day 2.5</td><td>Day 5</td><td>$celltag_classes</td><td>$celltag_n</td><td>$celltag_pairs</td><td>$celltag_unlinked</td><td class="text">Validation</td></tr>
+<tr><td>STRACK [3]</td><td class="text">Mouse blood stem cells</td><td>Day 7</td><td>Day 14</td><td>$strack_classes</td><td>$strack_n</td><td>$strack_pairs</td><td>$strack_unlinked</td><td class="text">Validation</td></tr>
+<tr><td>iEP [2]</td><td class="text">Mouse fibroblast reprogramming</td><td>Day 3</td><td>Day 21</td><td>3</td><td>$iep_n</td><td>Single outcome</td><td>$iep_unlinked</td><td class="text">Validation, outcomes not seen before</td></tr>
+<tr><td>Watermelon [4]</td><td class="text">Human lung cancer line PC9 under drug</td><td>Day 0</td><td>Day 14</td><td>3</td><td>$watermelon_second_n</td><td>Not used</td><td>Not used</td><td class="text">Validation of the second cell</td></tr>
+</tbody>
+</table>
+</figure>
+<p>Counts in each cell were scaled to a total of 10,000 and log-transformed. We selected 2,000 highly variable genes, standardized them and kept 50 principal components. Gene selection, standardization and principal components were fitted only on early cells without a barcode, and early cells with a barcode were then projected onto these coordinates. Late cells with a barcode were used only to compute the answers.</p>
+
+<h3>2.2 Score and ceiling</h3>
+<p>The answer <i>Z</i> for a clone is the vector of proportions of its descendant types. When there are two wells, proportions are computed within each well and then averaged. Let <i>f</i> be the proportions given by a model. If one descendant is drawn at random from the clone and the prediction is judged by squared error, the expected loss is</p>
+<p class="formula"><i>L</i> = ‖<i>f</i> − <i>Z</i>‖² + 1 − ‖<i>Z</i>‖².</p>
+<p>Let <i>T</i> be the probability that two descendants drawn from two different clones have different types. This is also the expected loss of always predicting the overall proportions. The score is 100 × (1 − mean <i>L</i> / <i>T</i>), with equal weight for every clone. A score of 0 corresponds to always predicting the overall proportions, and 100 means that the type of every descendant is predicted correctly. Very poor predictions can score below zero. The score is not a hit rate.</p>
+<p>Two wells of the same clone give a ceiling for prediction. Assume that, given the state at the time of splitting, the two wells do not influence each other and follow the same distribution. Then even complete knowledge of that state cannot predict the disagreement between the wells. With well proportions <i>p</i>₁ and <i>p</i>₂, the ceiling is 100 × [1 − mean (1 − <i>p</i>₁·<i>p</i>₂) / <i>T</i>]. Ceilings and scores are compared only on the same clones, those with an outcome in both wells. Comparing two models does not require two wells, because the sampling error of the outcome cancels in the difference.</p>
+<p>Intervals come from resampling clones with replacement 10,000 times, recomputing <i>T</i> each time. They reflect sampling variation among clones and do not include variation from retraining.</p>
+
+<h3>2.3 Methods compared</h3>
+<p>Every method first averages the early cells of a clone and then predicts the proportions of descendant types. The methods differ only in how coordinates are treated and in the prediction model (Table 2). A standardizes each principal component separately, which is common practice. B uses one shared scale for all principal components and so keeps their original differences in size. C and E use sister directions.</p>
+<p>The idea behind sister directions is that expression shared by early cells of a clone is more likely to belong to the whole clone, whereas differences between them are more likely to be measurement error or fluctuations of single cells. We estimate the within-clone covariance Σ<sub>w</sub> and the between-clone covariance Σ<sub>b</sub> from clones with at least two early cells, shrinking Σ<sub>w</sub> towards the identity by 0.1. We then compute the generalized eigenvectors of Σ<sub>b</sub> relative to Σ<sub>w</sub> and multiply the direction with eigenvalue <i>g</i> by √(<i>g</i> / (1 + <i>g</i>)), setting negative eigenvalues to zero. Directions on which sisters agree are kept, and directions on which they disagree are reduced. Clones without an outcome also contribute to this step, so C, E and F use some early expression that A, B and D do not.</p>
+<p>The network in D and E has one layer of 32 tanh units, and its final prediction is the average over three training seeds. F is an end-to-end contrastive network with 256 GELU units and a 64-dimensional representation, trained to fit the outcomes and to bring sister cells together at the same time.</p>
+<p>Evaluation uses five folds split by clone. Neither the outcomes nor the early cells of held-out clones are used to learn directions, set scales, train models or choose parameters. Within each training fold, three inner folds choose the regularization strength and other parameters from six candidates. The five-fold split is repeated five times, and the loss of each clone is averaged first. The two biological replicates of iEP are trained and predicted separately, and the losses of all clones are then combined.</p>
+
+<h3>2.4 Development first, then locked validation</h3>
+<p>We compared all methods on LARRY and selected one network. Because the contrastive network F is more complex, we decided in advance to adopt it only if it scored at least 1 point higher than E. We then locked the methods, the programs and the decision rules, ran them once on each of the three validation datasets, and did not look at any result until all three runs had finished.</p>
+<p>Three questions are tested in order for each validation dataset, and a question is tested only if the previous one passed. First, is E better than A, that is, does the full method work? Second, is E better than B, that is, does it still work once the effect of scaling is removed? Third, is E better than C, that is, does the network itself add anything? The three datasets share an error rate of 5%, so each uses 98.33% intervals, and a test passes if the lower bound is above zero. Other comparisons use 95% intervals and are descriptive.</p>
+<p>The outcomes of CellTag-multi and STRACK had been used in our earlier studies, but not with the methods tested here. The outcomes of iEP had not been seen before the lock. A separately written program recomputed the formal results on the same folds, and the predictions for each clone differed by no more than 10⁻⁸. Both programs follow the same written rules, so this check can find programming errors but not problems in the rules themselves.</p>
+
+<h3>2.5 Measuring one more early cell</h3>
+<p>This comparison uses only clones with at least two early cells. For the same clones, the input is either one cell or the average of two cells, with separate training and prediction for each. The model is logistic regression on per-dimension standardized inputs with the regularization strength fixed at 100. Cells are drawn at random, 20 times for each of five fold splits. The rules were registered before the runs. The outcomes of the first three datasets had been used before, so these datasets serve for discovery. The outcomes of Watermelon had not been seen, and it was run once after the lock for validation. In the two datasets with raw counts, we also randomly halved the counts of each cell to compare two cells with one cell at the same total sequencing depth.</p>
+
+<h2>3 Results</h2>
+<h3>3.1 The full method beats a common baseline but not a rescaled one</h3>
+<p>E was better than A in all three validation datasets, so the first test passed in each (Figure 1). The differences from B were close to zero and the second test failed in each, so under the rules the third was not tested. B differs from A only in scaling. A comparison with A alone would have led to the conclusion that the sister-cell network works in all three datasets.</p>
+<figure>
+<figcaption><b>Figure 1.</b> Differences between E and three references. Dots are estimates, lines are 98.33% intervals, and the numbers are given on the right, in points. LARRY has open dots because it is the development data used to select the method and does not count as evidence. For the validation datasets, E − C was not tested under the rules and is descriptive.</figcaption>
+$figure_main
+</figure>
+<p>The individual components showed no consistent benefit either. The effect of sister directions, C − B, was $celltag_c_b, $strack_c_b and $iep_c_b points in CellTag-multi, STRACK and iEP. The effect of the network without sister information, D − B, was $celltag_d_b, $strack_d_b and $iep_d_b points, with no consistent direction. The hit rate for the most common type of each clone also showed no clear advantage of E over B. For A, B and E it was $celltag_hit_a%, $celltag_hit_b% and $celltag_hit_e% in CellTag-multi, $strack_hit_a%, $strack_hit_b% and $strack_hit_e% in STRACK, and $iep_hit_a%, $iep_hit_b% and $iep_hit_e% in iEP.</p>
+
+<h3>3.2 The advantage in the development data was not reproduced</h3>
+<p>In LARRY, both sister directions and the network appeared useful (Table 2). E scored $larry_e_b points higher than B, and C scored $larry_c_b points higher than B. Neither advantage was reproduced in the validation data. Development data take part in choosing the method, so their results tend to be too favorable. The datasets also differ from one another, and we cannot tell how much each of these two reasons contributes.</p>
+<figure>
+<figcaption><b>Table 2.</b> The six methods and their scores, in points. LARRY is the development data, and the last three columns are the locked validation. F was tried only on LARRY. Each column has its own reference, so scores can be compared only within a column.</figcaption>
+<table>
+<thead><tr><th>Method</th><th class="text">Coordinates</th><th class="text">Prediction model</th><th>LARRY</th><th>CellTag-multi</th><th>STRACK</th><th>iEP</th></tr></thead>
+<tbody>
+<tr><td>A</td><td class="text">Standardized per dimension</td><td class="text">Logistic regression</td><td>$larry_a</td><td>$celltag_a</td><td>$strack_a</td><td>$iep_a</td></tr>
+<tr><td>B</td><td class="text">One shared scale</td><td class="text">Logistic regression</td><td>$larry_b</td><td>$celltag_b</td><td>$strack_b</td><td>$iep_b</td></tr>
+<tr><td>C</td><td class="text">Sister directions</td><td class="text">Logistic regression</td><td>$larry_c</td><td>$celltag_c</td><td>$strack_c</td><td>$iep_c</td></tr>
+<tr><td>D</td><td class="text">One shared scale</td><td class="text">Small network</td><td>$larry_d</td><td>$celltag_d</td><td>$strack_d</td><td>$iep_d</td></tr>
+<tr><td>E</td><td class="text">Sister directions</td><td class="text">Small network</td><td>$larry_e</td><td>$celltag_e</td><td>$strack_e</td><td>$iep_e</td></tr>
+<tr><td>F</td><td class="text">Learned by the network</td><td class="text">Contrastive network</td><td>$larry_f</td><td>—</td><td>—</td><td>—</td></tr>
+</tbody>
+</table>
+</figure>
+<p>The contrastive network F differed from E by $larry_f_e points (95% interval) and did not meet the condition for adoption. It was computed by one program only and was not checked independently. In a pilot we also fed 2,000 genes directly into a network. The scores were clearly lower than with principal components, so we did not continue.</p>
+
+<h3>3.3 Changing only the scaling also improves another logistic regression (post hoc)</h3>
+<p>After seeing these results, we examined the logistic regression that ships with our software. Like A, it standardizes each dimension, but it is trained on individual early cells and then averages the predictions within a clone. Replacing only its scaling with one shared scale, and leaving every other step unchanged, raised the score in all four datasets (Table 3). This comparison was not registered in advance, so it is weaker evidence than the main tests.</p>
+<figure>
+<figcaption><b>Table 3.</b> Post hoc comparison in which only the scaling changes, in points, with 95% intervals in brackets.</figcaption>
+<table>
+<thead><tr><th>Dataset</th><th>Clones</th><th>Shipped logistic regression</th><th>With one shared scale</th><th>Shared scale − shipped</th><th>E − shipped</th></tr></thead>
+<tbody>
+<tr><td>LARRY (development)</td><td>$larry_n</td><td>$larry_builtin</td><td>$larry_shared</td><td class="interval">$larry_shared_builtin</td><td class="interval">$larry_e_builtin</td></tr>
+<tr><td>CellTag-multi</td><td>$celltag_n</td><td>$celltag_builtin</td><td>$celltag_shared</td><td class="interval">$celltag_shared_builtin</td><td class="interval">$celltag_e_builtin</td></tr>
+<tr><td>STRACK</td><td>$strack_n</td><td>$strack_builtin</td><td>$strack_shared</td><td class="interval">$strack_shared_builtin</td><td class="interval">$strack_e_builtin</td></tr>
+<tr><td>iEP</td><td>$iep_n</td><td>$iep_builtin</td><td>$iep_shared</td><td class="interval">$iep_shared_builtin</td><td class="interval">$iep_e_builtin</td></tr>
+</tbody>
+</table>
+</figure>
+
+<h3>3.4 Predictions remain well below the ceiling</h3>
+<p>On clones with an outcome in both wells, B was $larry_gap_b, $celltag_gap_b and $strack_gap_b points below the ceiling in LARRY, CellTag-multi and STRACK (Figure 2).</p>
+<figure>
+<figcaption><b>Figure 2.</b> The prediction ceiling and the score of B on clones with an outcome in both wells. In each pair the upper line is the ceiling and the lower line is B. Lines are 95% intervals, in points. The numbers of clones are $larry_pairs, $celltag_pairs and $strack_pairs. iEP has a single outcome, so its ceiling cannot be estimated.</figcaption>
+$figure_ceiling
+</figure>
+<p>Other models did not close this gap. In an earlier study we used a different small network, which differed from the shipped logistic regression by $larry_network, $celltag_network and $strack_network points in these three datasets (95% intervals). After calibration on training clones, CellRank 2 [9], CoSpar [10] and optimal transport [11] were compared with logistic regression $peer_count times in total on LARRY and CellTag-multi, and scored higher in $peer_wins of these comparisons. The comparisons come from five subsamples of cells evaluated on the same clones and are not independent evidence.</p>
+
+<h3>3.5 Measuring one more early cell improves prediction</h3>
+<p>Replacing one early cell with the average of two raised the score in all three discovery datasets, and the result was reproduced in Watermelon (Table 4). With one shared scale the gain remained positive in all four datasets, which is a post hoc check. Two cells were also better than one cell at the same total sequencing depth, a control available only for CellTag-multi and STRACK.</p>
+<figure>
+<figcaption><b>Table 4.</b> One early cell compared with two, in points. Gains in the first three datasets have 98.33% intervals. Watermelon and the last two columns have 95% intervals. The last column compares two cells with halved counts against one cell with full counts.</figcaption>
+<table>
+<thead><tr><th>Dataset</th><th>Clones</th><th>One</th><th>Two</th><th>Gain</th><th>Gain with one shared scale (post hoc)</th><th>Gain at equal total depth</th></tr></thead>
+<tbody>
+<tr><td>LARRY</td><td>$larry_second_n</td><td>$larry_one</td><td>$larry_two</td><td class="interval">$larry_gain</td><td class="interval">$larry_gain_shared</td><td>—</td></tr>
+<tr><td>CellTag-multi</td><td>$celltag_second_n</td><td>$celltag_one</td><td>$celltag_two</td><td class="interval">$celltag_gain</td><td class="interval">$celltag_gain_shared</td><td class="interval">$celltag_split</td></tr>
+<tr><td>STRACK</td><td>$strack_second_n</td><td>$strack_one</td><td>$strack_two</td><td class="interval">$strack_gain</td><td class="interval">$strack_gain_shared</td><td class="interval">$strack_split</td></tr>
+<tr><td>Watermelon (validation)</td><td>$watermelon_second_n</td><td>$watermelon_one</td><td>$watermelon_two</td><td class="interval">$watermelon_gain</td><td class="interval">$watermelon_gain_shared</td><td>—</td></tr>
+</tbody>
+</table>
+<p class="note">Only clones with at least two early cells are used here and the regularization strength is fixed, so scores are lower than in Table 2. The two tables cannot be compared directly.</p>
+</figure>
+<p>On clones with an outcome in both wells, the second cell recovered $larry_share%, $celltag_share% and $strack_share% of the gap between the ceiling and the one-cell score in LARRY, CellTag-multi and STRACK. This share should not be read as the part of the gap caused by measurement error, because the average of two cells still contains error, and the model and the number of training clones also limit the score.</p>
+
+<h2>4 Discussion</h2>
+<p><b>Main conclusion.</b> On unseen clones, we found no evidence that the sister-cell network studied here is better than logistic regression with one shared scale. Its improvement over the per-dimension standardized baseline was reproduced in all three datasets, but a different scaling alone gave the same improvement. Validating a new model against a single conventional baseline is therefore not enough. Even a result that is reproduced in several datasets can be attributed to the wrong cause.</p>
+<p><b>Why scaling may help.</b> Principal components are ordered by the variation they explain. Standardizing each of them enlarges the late components, which vary little, until they matter as much as the first ones, and noise may make up a larger part of them. Sister directions also reduce unstable directions of this kind, so the two effects may overlap. We did not test either explanation separately. One shared scale suits coordinates with a common unit, such as principal components. Columns with different units should still be standardized separately.</p>
+<p><b>More early information.</b> Unlike the change of model, the gain from measuring one more early cell was reproduced in data whose outcomes had not been seen. At a fixed total sequencing depth, dividing the reads between two cells was also better. When designing an experiment, increasing the number of early cells measured per clone deserves priority.</p>
+<p><b>Where the remaining gap comes from.</b> The gap may come from measurement error, too few training clones or relationships that the models did not learn, but also from information outside the transcriptome. We ran simulations with the noise observed between real sister cells. Even when fate was determined entirely by early expression, a similar gap and a similar gain from a second cell appeared. The present data therefore can neither prove nor rule out that some fate information lies outside the transcriptome.</p>
+<p><b>Limitations.</b> First, the network was selected on a single dataset from a small set of candidates. We did not test larger networks or pretrained models, and the conclusions do not extend to them. Second, only clones whose descendants were measured can be evaluated, and these are biased towards clones that expanded more [12]. Third, the ceiling relies on the assumption that the two wells do not influence each other, and culture conditions shared before and after the split would raise it. Fourth, the intervals do not include variation from retraining. Fifth, the locked rules said that C would be adopted if the third test did not pass. The results showed that C was not better than B either, so we departed from the rules and adopted neither C nor E.</p>
+
+<h2>5 Data and code</h2>
+<p>Expression data for CellTag-multi, iEP, STRACK and Watermelon come from GEO series GSE216606, GSE216518, GSE266232 and GSE150949, and the LARRY data were released by the original authors [1]. The splitfate repository keeps fingerprints of the original files, the programs for table preparation and analysis, the locked rules and all summary results. It contains no raw data and no data on individual cells. All numbers and figures in this paper are generated from the summaries in the repository. The program of the contrastive network F is not kept in the repository, only its summary.</p>
+
+<h2>References</h2>
+$references
+</body>
+</html>

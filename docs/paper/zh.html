@@ -1,0 +1,143 @@
+<!doctype html>
+<!-- 论文中文版。实验结果写成占位符，由 tools/paper.py 从仓库汇总填入，规则见 docs/research/manuscript.md。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>姐妹细胞信息和神经网络能否更准地预测细胞命运比例</title>
+<style>$style</style>
+<style>@page { @bottom-left { content: "未发表初稿"; font: 8.5pt Arial, "PingFang SC", sans-serif; color: #555; } }</style>
+</head>
+<body>
+<h1>姐妹细胞信息和神经网络能否更准地预测细胞命运比例？在没见过的克隆上的锁定验证</h1>
+<p class="draft">未发表初稿 · 作者待确认</p>
+
+<section class="abstract">
+<p><b>摘要</b>　早期测到的基因表达，能在多大程度上预测一个细胞的后代由哪些类型组成？我们检验了两种改进办法：利用同一克隆早期细胞之间的相似性，以及用神经网络代替线性模型。方法先在一套小鼠造血数据上选定，再连同判断规则一起锁定，在另外三套数据上各运行一次。每个克隆的预测都来自没见过该克隆的模型。以满分 100 计，整套方法在三套验证数据上都优于逐维标准化的逻辑回归，分别高 $celltag_e_a、$strack_e_a 和 $iep_e_a 分。但是，只要让逻辑回归的所有主成分共用一个尺度，就能达到同样的水平：整套方法与它的分差为 $celltag_e_b、$strack_e_b 和 $iep_e_b 分，98.33% 区间的上界都不超过 $max_e_b 分。另一组比较显示，每个克隆多测一个早期细胞能提高预测，这一点在一套事先没看过结局的肺癌细胞数据上重现。因此，评价新的命运预测模型时，应当同时比较缩放方式经过调整的简单基线，否则会把缩放带来的提高算作模型的功劳。</p>
+</section>
+
+<h2>1　引言</h2>
+<p>一个祖细胞的后代会变成哪些类型，是研究造血、重编程和肿瘤耐药时共同面对的问题。可遗传的条码能标记来自同一祖先的细胞，这样的一组细胞称为一个克隆。早期取出克隆中的一部分细胞测量基因表达，让其余的继续生长，就能把早期状态和后来的结局对应起来 [1–4]，并训练模型从早期表达预测各类后代的比例。</p>
+<p>近来的一类方法把谱系关系本身用作训练信号。LCL [5] 用对比学习让同一克隆的细胞在表示空间中靠近，再预测克隆后来的细胞组成。Deep Lineage [6] 用循环神经网络学习同一克隆在多个时间点的表达。这些方法报告的提高有多少来自谱系信息或网络，取决于两个容易忽略的设置。</p>
+<p>第一是怎样划分训练和测试。同一克隆的细胞共享同一个结局，如果按细胞划分，它们会同时出现在两边，答案就可能泄漏 [7]。LCL 的正文按细胞划分，附录另有其他划分方式。第二是和什么比较。Huang [8] 在三套谱系数据上比较了 18 种推断细胞动态的方法，48 项比较中没有一项超过不含方向信息的随机游走。如果简单的对照已经很强，或者对照的设置没有调整好，看到的提高就很难解释。</p>
+<p>本文回答三个问题。换成没见过的克隆以后，姐妹细胞信息和神经网络能提高多少？这些提高中有多少只是来自输入的缩放？预测离数据所允许的上限还有多远，多测一个早期细胞能否缩小这个差距？</p>
+
+<h2>2　数据与方法</h2>
+<h3>2.1　数据</h3>
+<p>表 1 列出五套公开数据。每套数据都在早期测量一部分细胞的表达，后来再测量同一克隆后代的类型。LARRY、CellTag-multi 和 STRACK 把每个克隆分到两个培养孔，因此同一克隆有两份各自生长的结局。iEP 只有一份晚期结局。Watermelon 只用于第二个早期细胞的比较。</p>
+<figure>
+<figcaption><b>表 1</b>　数据和它们在本文中的用途。“克隆”指早期和晚期都测到、可以评估的克隆。“没有结局的克隆”至少有两个早期细胞，只用来学习姐妹细胞的相似性。</figcaption>
+<table>
+<thead><tr><th>数据</th><th class="text">细胞</th><th>早期</th><th>结局</th><th>类别</th><th>克隆</th><th>其中两孔都有结局</th><th>没有结局的克隆</th><th class="text">用途</th></tr></thead>
+<tbody>
+<tr><td>LARRY [1]</td><td class="text">小鼠造血祖细胞</td><td>第 2 天</td><td>第 4、6 天</td><td>$larry_classes</td><td>$larry_n</td><td>$larry_pairs</td><td>$larry_unlinked</td><td class="text">开发</td></tr>
+<tr><td>CellTag-multi [2]</td><td class="text">小鼠造血干细胞和祖细胞</td><td>第 2.5 天</td><td>第 5 天</td><td>$celltag_classes</td><td>$celltag_n</td><td>$celltag_pairs</td><td>$celltag_unlinked</td><td class="text">验证</td></tr>
+<tr><td>STRACK [3]</td><td class="text">小鼠造血干细胞</td><td>第 7 天</td><td>第 14 天</td><td>$strack_classes</td><td>$strack_n</td><td>$strack_pairs</td><td>$strack_unlinked</td><td class="text">验证</td></tr>
+<tr><td>iEP [2]</td><td class="text">小鼠成纤维细胞重编程</td><td>第 3 天</td><td>第 21 天</td><td>3</td><td>$iep_n</td><td>只有一份</td><td>$iep_unlinked</td><td class="text">验证，结局事先未看过</td></tr>
+<tr><td>Watermelon [4]</td><td class="text">人肺癌细胞系 PC9 用药</td><td>第 0 天</td><td>第 14 天</td><td>3</td><td>$watermelon_second_n</td><td>不使用</td><td>不使用</td><td class="text">第二个细胞的验证</td></tr>
+</tbody>
+</table>
+</figure>
+<p>每个细胞的计数按总量缩放到 10,000 后取对数，选 2,000 个高变基因，标准化后取 50 个主成分。选基因、标准化和主成分只用没有条码的早期细胞拟合，带条码的早期细胞再投影到这些坐标上。带条码的晚期细胞只用来计算答案。</p>
+
+<h3>2.2　评分和上限</h3>
+<p>一个克隆的答案 <i>Z</i> 是各类后代的比例。有两个孔时，先算每孔的比例，再取平均。设模型给出的比例为 <i>f</i>，从该克隆随机取一个后代，用平方误差衡量预测，期望损失为</p>
+<p class="formula"><i>L</i> = ‖<i>f</i> − <i>Z</i>‖² + 1 − ‖<i>Z</i>‖²。</p>
+<p>设 <i>T</i> 为从两个不同克隆各取一个后代、类型不同的概率，它也是始终预测总体比例时的期望损失。得分为 100 × (1 − <i>L</i> 的平均值 / <i>T</i>)，每个克隆权重相同。0 分相当于始终预测总体比例，100 分表示每个后代的类型都预测正确，预测很差时可以为负。得分不是命中率。</p>
+<p>同一克隆的两个孔给出预测的上限。假设给定分孔时的状态后，两孔互不影响、分布相同，那么即使完全知道这个状态，也无法预测两孔之间的分歧。设两孔的比例为 <i>p</i>₁ 和 <i>p</i>₂，上限为 100 × [1 − (1 − <i>p</i>₁·<i>p</i>₂) 的平均值 / <i>T</i>]。上限和得分只在两孔都有结局的同一批克隆上比较。比较两种模型时不需要两孔，因为结局的抽样误差在相减时抵消。</p>
+<p>区间由按克隆有放回地重抽 10,000 次得到，每次重新计算 <i>T</i>。区间反映克隆的抽样波动，不包含重新训练的波动。</p>
+
+<h3>2.3　参加比较的方法</h3>
+<p>所有方法先对同一克隆的早期细胞取平均，再预测各类比例。它们只在坐标处理和预测模型上不同（表 2）。A 对每个主成分分别标准化，这是常见的做法。B 让全部主成分共用一个尺度，保留主成分之间原有的大小差别。C 和 E 使用姐妹方向。</p>
+<p>姐妹方向的思路是，同一克隆的早期细胞共有的表达更可能属于整个克隆，彼此不同的部分更可能是测量误差或单个细胞的波动。先用至少有两个早期细胞的克隆估计克隆内协方差 Σ<sub>w</sub> 和克隆间协方差 Σ<sub>b</sub>，Σ<sub>w</sub> 向单位矩阵收缩 0.1。再求 Σ<sub>b</sub> 相对 Σ<sub>w</sub> 的广义特征向量，把特征值为 <i>g</i> 的方向乘以 √(<i>g</i> / (1 + <i>g</i>))，负特征值取零。姐妹一致的方向得以保留，不一致的方向被压低。没有结局的克隆也参与这一步，因此 C、E、F 比 A、B、D 多用了一些早期表达。</p>
+<p>D 和 E 的网络有一层 32 个 tanh 单元，最终预测取三个训练种子的平均。F 是端到端的对比学习网络，有 256 个 GELU 单元和 64 维表示，训练时同时拟合结局并让姐妹细胞靠近。</p>
+<p>评估用五折，按克隆划分，留出克隆的结局和早期细胞都不参与学习方向、缩放、训练和选参数。每个训练折内再分三折，从六组候选中选正则强度等参数。五折划分重复五次，先对每个克隆的损失取平均。iEP 的两个生物重复分别训练和预测，再合并所有克隆的损失。</p>
+
+<h3>2.4　先开发，再锁定验证</h3>
+<p>我们在 LARRY 上比较全部方法，选定一种网络。对比学习网络 F 更复杂，事先规定只有比 E 至少高 1 分才采用。随后锁定方法、程序和判断规则，在三套验证数据上各运行一次，三套都结束前不查看任何一份结果。</p>
+<p>每套验证数据依次检验三个问题，前一个通过才检验下一个。第一，E 是否优于 A，即整套方法是否有效。第二，E 是否优于 B，即去掉缩放的作用后是否仍然有效。第三，E 是否优于 C，即网络本身是否有额外贡献。三套数据分摊 5% 的错误率，各用 98.33% 区间，下界大于 0 为通过。其他比较用 95% 区间，只作描述。</p>
+<p>CellTag-multi 和 STRACK 的结局在我们以前的研究中用过，但没有试过这里的方法。iEP 的结局在锁定之前没有看过。正式结果由另一份独立编写的程序在相同分折下重算，每个克隆的预测相差不超过 10⁻⁸。两份程序遵循同一份规则，因此这项核对能发现程序错误，不能发现规则本身的问题。</p>
+
+<h3>2.5　多测一个早期细胞</h3>
+<p>这项比较只用至少有两个早期细胞的克隆。同一批克隆分别用一个细胞和两个细胞的平均作输入，各自训练和预测，模型都是逐维标准化的逻辑回归，正则强度固定为 100。细胞随机抽取，五种分折各抽 20 次。规则在运行前登记。前三套数据的结局以前用过，用于发现。Watermelon 的结局没有看过，锁定后运行一次，用于验证。在有原始计数的两套数据上，另把每个细胞的计数随机减半，比较总测序量相同时测两个细胞和测一个细胞。</p>
+
+<h2>3　结果</h2>
+<h3>3.1　整套方法优于常见基线，但不优于换了缩放的基线</h3>
+<p>E 在三套验证数据上都优于 A，第一项检验全部通过（图 1）。与 B 相比，分差接近零，第二项检验全部没有通过，因此按规则不再检验第三项。B 与 A 的唯一区别是缩放。如果只与 A 比较，这里会得出“姐妹网络在三套数据上都有效”的结论。</p>
+<figure>
+<figcaption><b>图 1</b>　E 与三种对照的分差。圆点为估计值，横线为 98.33% 区间，右侧为对应的数字，单位为分。LARRY 用空心圆点，表示它是选方法时用过的开发数据，不作为证据。验证数据上 E − C 按规则没有检验，只作描述。</figcaption>
+$figure_main
+</figure>
+<p>单看各个成分，也没有稳定的收益。姐妹方向的作用 C − B 在 CellTag-multi、STRACK 和 iEP 上依次为 $celltag_c_b、$strack_c_b 和 $iep_c_b 分。没有姐妹信息时网络的作用 D − B 依次为 $celltag_d_b、$strack_d_b 和 $iep_d_b 分，方向不一致。最大类别的命中率也没有显示 E 比 B 有明显优势，A、B、E 在 CellTag-multi 上为 $celltag_hit_a%、$celltag_hit_b%、$celltag_hit_e%，在 STRACK 上为 $strack_hit_a%、$strack_hit_b%、$strack_hit_e%，在 iEP 上为 $iep_hit_a%、$iep_hit_b%、$iep_hit_e%。</p>
+
+<h3>3.2　开发数据上的优势没有重现</h3>
+<p>在 LARRY 上，姐妹方向和网络看起来都有用（表 2）。E 比 B 高 $larry_e_b 分，C 比 B 高 $larry_c_b 分。到了验证数据上，这两项优势都没有重现。开发数据参与了方法的选择，它的结果容易偏高。数据之间本来也有差异，这里分不清两种原因各占多少。</p>
+<figure>
+<figcaption><b>表 2</b>　六种方法和它们的得分，单位为分。LARRY 为开发数据，后三列为锁定验证。F 只在 LARRY 上试过。各列的参照不同，只能在同一列内比较。</figcaption>
+<table>
+<thead><tr><th>方法</th><th class="text">坐标处理</th><th class="text">预测模型</th><th>LARRY</th><th>CellTag-multi</th><th>STRACK</th><th>iEP</th></tr></thead>
+<tbody>
+<tr><td>A</td><td class="text">逐维标准化</td><td class="text">逻辑回归</td><td>$larry_a</td><td>$celltag_a</td><td>$strack_a</td><td>$iep_a</td></tr>
+<tr><td>B</td><td class="text">共用尺度</td><td class="text">逻辑回归</td><td>$larry_b</td><td>$celltag_b</td><td>$strack_b</td><td>$iep_b</td></tr>
+<tr><td>C</td><td class="text">姐妹方向</td><td class="text">逻辑回归</td><td>$larry_c</td><td>$celltag_c</td><td>$strack_c</td><td>$iep_c</td></tr>
+<tr><td>D</td><td class="text">共用尺度</td><td class="text">小网络</td><td>$larry_d</td><td>$celltag_d</td><td>$strack_d</td><td>$iep_d</td></tr>
+<tr><td>E</td><td class="text">姐妹方向</td><td class="text">小网络</td><td>$larry_e</td><td>$celltag_e</td><td>$strack_e</td><td>$iep_e</td></tr>
+<tr><td>F</td><td class="text">网络自己学习</td><td class="text">对比学习网络</td><td>$larry_f</td><td>—</td><td>—</td><td>—</td></tr>
+</tbody>
+</table>
+</figure>
+<p>对比学习网络 F 与 E 的分差为 $larry_f_e 分（95% 区间），没有达到采用的条件。它只由一份程序计算，没有独立核对。我们还在小试中把 2,000 个基因直接输入网络，得分明显低于使用主成分，因此没有继续。</p>
+
+<h3>3.3　只换缩放也能提高另一种逻辑回归（事后比较）</h3>
+<p>看过上述结果后，我们又检查了软件自带的逻辑回归。它与 A 都逐维标准化，但用每个早期细胞训练，再平均同一克隆的预测。只把它的缩放换成共用尺度，其余步骤不变，四套数据的得分都有提高（表 3）。这项比较没有事先登记，证据弱于主要检验。</p>
+<figure>
+<figcaption><b>表 3</b>　只改变缩放的事后比较，单位为分，方括号内为 95% 区间。</figcaption>
+<table>
+<thead><tr><th>数据</th><th>克隆</th><th>自带的逻辑回归</th><th>换成共用尺度</th><th>共用尺度 − 自带</th><th>E − 自带</th></tr></thead>
+<tbody>
+<tr><td>LARRY（开发）</td><td>$larry_n</td><td>$larry_builtin</td><td>$larry_shared</td><td class="interval">$larry_shared_builtin</td><td class="interval">$larry_e_builtin</td></tr>
+<tr><td>CellTag-multi</td><td>$celltag_n</td><td>$celltag_builtin</td><td>$celltag_shared</td><td class="interval">$celltag_shared_builtin</td><td class="interval">$celltag_e_builtin</td></tr>
+<tr><td>STRACK</td><td>$strack_n</td><td>$strack_builtin</td><td>$strack_shared</td><td class="interval">$strack_shared_builtin</td><td class="interval">$strack_e_builtin</td></tr>
+<tr><td>iEP</td><td>$iep_n</td><td>$iep_builtin</td><td>$iep_shared</td><td class="interval">$iep_shared_builtin</td><td class="interval">$iep_e_builtin</td></tr>
+</tbody>
+</table>
+</figure>
+
+<h3>3.4　预测离上限还有明显的差距</h3>
+<p>在两孔都有结局的克隆上，B 离上限还差 $larry_gap_b、$celltag_gap_b 和 $strack_gap_b 分，依次为 LARRY、CellTag-multi 和 STRACK（图 2）。</p>
+<figure>
+<figcaption><b>图 2</b>　两孔都有结局的克隆上，预测上限和 B 的得分。每组上行为上限，下行为 B，横线为 95% 区间，单位为分。克隆数依次为 $larry_pairs、$celltag_pairs 和 $strack_pairs。iEP 只有一份结局，不能估计上限。</figcaption>
+$figure_ceiling
+</figure>
+<p>换用其他模型也没有缩小这个差距。我们更早的一项研究用另一种小网络，在这三套数据上与自带逻辑回归的分差为 $larry_network、$celltag_network 和 $strack_network 分（95% 区间）。CellRank 2 [9]、CoSpar [10] 和最优传输 [11] 在用训练克隆校准之后，与逻辑回归在 LARRY 和 CellTag-multi 上共比较 $peer_count 次，其中得分更高的有 $peer_wins 次。这些次数来自五次细胞抽样，共用同一批评估克隆，不是相互独立的证据。</p>
+
+<h3>3.5　多测一个早期细胞能提高预测</h3>
+<p>用两个早期细胞的平均代替一个细胞，三套发现数据的得分都有提高，在 Watermelon 上重现（表 4）。换成共用尺度后，四套数据的收益仍然为正，这是事后检查。总测序量相同时，测两个细胞也优于测一个细胞，这项对照只在 CellTag-multi 和 STRACK 上做过。</p>
+<figure>
+<figcaption><b>表 4</b>　一个和两个早期细胞的比较，单位为分。前三套的收益用 98.33% 区间，Watermelon 和后两列用 95% 区间。最后一列比较计数减半的两个细胞和计数完整的一个细胞。</figcaption>
+<table>
+<thead><tr><th>数据</th><th>克隆</th><th>一个</th><th>两个</th><th>收益</th><th>共用尺度下的收益（事后）</th><th>总测序量相同时的收益</th></tr></thead>
+<tbody>
+<tr><td>LARRY</td><td>$larry_second_n</td><td>$larry_one</td><td>$larry_two</td><td class="interval">$larry_gain</td><td class="interval">$larry_gain_shared</td><td>—</td></tr>
+<tr><td>CellTag-multi</td><td>$celltag_second_n</td><td>$celltag_one</td><td>$celltag_two</td><td class="interval">$celltag_gain</td><td class="interval">$celltag_gain_shared</td><td class="interval">$celltag_split</td></tr>
+<tr><td>STRACK</td><td>$strack_second_n</td><td>$strack_one</td><td>$strack_two</td><td class="interval">$strack_gain</td><td class="interval">$strack_gain_shared</td><td class="interval">$strack_split</td></tr>
+<tr><td>Watermelon（验证）</td><td>$watermelon_second_n</td><td>$watermelon_one</td><td>$watermelon_two</td><td class="interval">$watermelon_gain</td><td class="interval">$watermelon_gain_shared</td><td>—</td></tr>
+</tbody>
+</table>
+<p class="note">这里只用至少有两个早期细胞的克隆，且正则强度固定，因此得分低于表 2，两张表不能直接比较。</p>
+</figure>
+<p>在两孔都有结局的克隆上，第二个细胞补回了上限与单细胞得分之间差距的 $larry_share%、$celltag_share% 和 $strack_share%，依次为 LARRY、CellTag-multi 和 STRACK。这个比例不能读成测量误差在差距中所占的份额，因为两个细胞的平均仍然有误差，模型和训练克隆数也限制了得分。</p>
+
+<h2>4　讨论</h2>
+<p><b>主要结论。</b>在没见过的克隆上，没有证据说明本文的姐妹网络优于共用尺度的逻辑回归。它相对逐维标准化基线的提高在三套数据上都能重现，但换一种缩放就能得到同样的提高。这说明只用一种常规基线验证新模型是不够的，即使结果能在多套数据上重现，也可能把提高归给错误的原因。</p>
+<p><b>缩放为什么有用。</b>主成分按能解释的差异从大到小排列。逐维标准化把靠后、差异很小的主成分放大到与前面同样重要，而它们之中噪声的占比可能更高。姐妹方向也会压低这类不稳定的方向，两者的作用可能重叠。本文没有单独检验这两种解释。共用尺度适合主成分这类单位相同的坐标，各列单位不同时仍应分别标准化。</p>
+<p><b>更多的早期信息。</b>与更换模型相比，多测一个早期细胞的收益能在没看过结局的数据上重现。总测序量固定时，把测序量分给两个细胞也更好。设计实验时，可以优先增加每个克隆测到的早期细胞数。</p>
+<p><b>剩余的差距来自哪里。</b>差距可能来自测量误差、训练克隆不足、模型没有学到的关系，也可能来自转录组之外的信息。我们按真实姐妹细胞的噪声做过模拟，即使命运完全由早期表达决定，也会出现类似的差距和类似的第二个细胞的收益。因此，现有数据既不能证明有命运信息藏在转录组之外，也不能排除它。</p>
+<p><b>局限。</b>第一，网络只在一套数据上选定，候选较少，没有检验更大的网络和预训练模型，结论不能推广到它们。第二，只有后代被测到的克隆才能评估，它们偏向扩增较多的克隆 [12]。第三，上限依赖两孔互不影响的假设，分孔前后共同的培养条件会抬高它。第四，区间没有计入重新训练的波动。第五，锁定的规则原本规定，第三项检验没有通过时采用 C。结果显示 C 也不优于 B，我们因此偏离规则，两种方法都没有采用。</p>
+
+<h2>5　数据与代码</h2>
+<p>CellTag-multi、iEP、STRACK 和 Watermelon 的表达数据来自 GEO 的 GSE216606、GSE216518、GSE266232 和 GSE150949，LARRY 的数据由原作者公开 [1]。splitfate 仓库保留原始文件的指纹、制表和分析程序、锁定的规则和全部汇总结果，不包含原始数据和逐细胞数据。本文的数字和图都由仓库中的汇总自动生成。对比学习网络 F 的程序没有保留在仓库中，只有它的汇总。</p>
+
+<h2>参考文献</h2>
+$references
+</body>
+</html>

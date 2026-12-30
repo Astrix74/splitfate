@@ -1,0 +1,30 @@
+/* 中英文论文共用的 A4 版式。黑白为主，表格用三线，图和表不跨页。 */
+@page {
+  size: A4;
+  margin: 22mm 21mm 20mm;
+  @bottom-right { content: counter(page) " / " counter(pages); font: 8.5pt Arial, sans-serif; color: #555; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: #1a1a1a; font: 10.5pt/1.62 "Times New Roman", "Songti SC", "Noto Serif CJK SC", serif; }
+h1, h2, h3 { font-family: Arial, "PingFang SC", "Noto Sans CJK SC", sans-serif; line-height: 1.35; break-after: avoid; }
+h1 { font-size: 18pt; margin: 0 0 3mm; }
+h2 { font-size: 13pt; margin: 7mm 0 2mm; }
+h3 { font-size: 11pt; margin: 5mm 0 1.5mm; }
+p { margin: 0 0 2.4mm; text-align: justify; orphans: 2; widows: 2; }
+.draft { font: 9pt Arial, "PingFang SC", "Noto Sans CJK SC", sans-serif; color: #555; margin-bottom: 5mm; }
+.abstract { border-block: 0.6pt solid #333; padding: 3mm 0 1mm; margin: 0 0 4mm; }
+.formula { text-align: center; margin: 2mm 0 3mm; }
+figure { margin: 4mm 0 5mm; break-inside: avoid; }
+figcaption { font: 9pt/1.5 Arial, "PingFang SC", "Noto Sans CJK SC", sans-serif; margin: 0 0 1.8mm; }
+.note { font: 8.5pt/1.5 Arial, "PingFang SC", "Noto Sans CJK SC", sans-serif; color: #444; margin: 1.5mm 0 0; text-align: left; }
+svg { display: block; width: 100%; height: auto; font-family: Arial, sans-serif; }
+table { width: 100%; border-collapse: collapse; border-block: 0.9pt solid #1a1a1a; font: 8.8pt/1.45 Arial, "PingFang SC", "Noto Sans CJK SC", sans-serif; font-variant-numeric: tabular-nums; }
+thead { border-bottom: 0.5pt solid #1a1a1a; }
+th, td { padding: 1.1mm 1.2mm; text-align: right; vertical-align: top; font-weight: 400; }
+th { font-weight: 600; vertical-align: bottom; }
+th:first-child, td:first-child, .text { text-align: left; }
+td.interval { white-space: nowrap; }
+.references { font-size: 9pt; line-height: 1.45; padding-left: 6mm; }
+.references li { margin-bottom: 1mm; overflow-wrap: anywhere; }
+a { color: #1f3f66; text-decoration: none; }
+@media screen { body { max-width: 210mm; margin: 0 auto; padding: 15mm 21mm; } }
