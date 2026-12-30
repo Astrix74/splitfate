@@ -48,6 +48,7 @@
 | [`test_reliability.py`](../../tests/benches/test_reliability.py) | 用显式配对、精确零假设和三分类反例核对分孔残差分析。 |
 | [`test_repeated_trials.py`](../../tests/benches/test_repeated_trials.py) | 用解析解、直接枚举与留出反例检验模拟生成器及统计验证入口。 |
 | [`test_sampling.py`](../../tests/benches/test_sampling.py) | 用模拟答卷验证五次判卷，再从两份汇总逐行核对研究记录。 |
+| [`test_scaling.py`](../../tests/benches/test_scaling.py) | 用合成克隆核对加权缩放、内外层训练隔离和历史损失的配对。 |
 | [`test_sisseq.py`](../../tests/benches/test_sisseq.py) | 用合成的 SOFT 记录、混池表达和珠校准计数检验 SIS-seq 技术核验及单独的制表。 |
 | [`test_sister.py`](../../tests/benches/test_sister.py) | 以合成姐妹和手算重抽检验嵌套留出、复合计分与独立重复的隔离。 |
 | [`test_strack_prepare.py`](../../tests/benches/test_strack_prepare.py) | 用手工 RDS 字节和四个微型表达矩阵核对 STRACK 读表、筛选、坐标与信息隔离。 |

@@ -17,6 +17,7 @@ from benches import expression
 from benches.celltag import prepare as celltag
 from benches.cohort import Cohort, aligned, cohort
 from benches.contrasts import band, clone_fit
+from benches.contrasts import shared as shared_scale
 from benches.frozen import study_pair
 from benches.reliability import disagreement, draw_weights, interval, total_variation_scale
 from benches.research import checked_config, write_report
@@ -40,7 +41,7 @@ def donors(b, owner, batches, folds, rng):
     return np.array(result)
 
 
-def predict(x, y, folds, *, alpha=100, extra=None, sister=None):
+def predict(x, y, folds, *, alpha=100, extra=None, sister=None, shared=False):
     """每折只见其余折和可选的单早训练克隆，同一模型可同时预测两姐妹。"""
     tests = x[None] if sister is None else np.stack((x, sister))
     result = np.empty((*tests.shape[:2], y.shape[1]))
@@ -49,7 +50,10 @@ def predict(x, y, folds, *, alpha=100, extra=None, sister=None):
         train, labels = x[~mask], y[~mask]
         if extra is not None:
             train, labels = np.vstack((train, extra[0])), np.vstack((labels, extra[1]))
-        f = clone_fit(train, labels, np.vstack(tests[:, mask]), alpha=alpha)
+        test = np.vstack(tests[:, mask])
+        if shared:
+            train, test = shared_scale(train, test)
+        f = clone_fit(train, labels, test, alpha=alpha, standardize=not shared)
         result[:, mask] = f.reshape(len(tests), -1, y.shape[1])
     return result[0] if sister is None else result
 
@@ -71,14 +75,24 @@ def draws(sizes, seed, repeats, width=2):
 
 
 def compare(
-    c: Cohort, out: Path, *, singles=None, depth=None, curve=0, repeats=20, primary_only=False
+    c: Cohort,
+    out: Path,
+    *,
+    singles=None,
+    depth=None,
+    curve=0,
+    repeats=20,
+    primary_only=False,
+    shared=False,
 ):
     """各设置共享分折和有序抽样。逐克隆先在每个种子内平均，再在五个种子间平均。"""
     x, z, sizes = np.concatenate(c.xs), c.targets, c.sizes
     n = len(z)
     owner = np.repeat(np.arange(n), sizes)
     batches = np.concatenate(c.batches)
-    mode = "curve" if curve else "depth" if depth else "main"
+    if shared and (curve or depth or singles is not None):
+        raise ValueError("共用尺度只比较一个和两个细胞。")
+    mode = "shared" if shared else "curve" if curve else "depth" if depth else "main"
     losses = defaultdict(lambda: np.zeros((5, n)))
     base = disagreement(z, z)
     for seed in range(5):
@@ -86,9 +100,15 @@ def compare(
         for folds, rows in draws(sizes, seed, repeats, curve or 2):
             a, b = x[rows[:2]]
             answers = {}
-            if mode != "main" or primary_only:
+            if not shared and (primary_only or depth or curve):
                 answers["one"] = predict(a, z, folds)
-            if primary_only:
+            if shared:
+                for strength in (30, 100):
+                    for key, values in (("one", a), ("two", (a + b) / 2)):
+                        answers[f"{key}_{strength}"] = predict(
+                            values, z, folds, alpha=strength, shared=True
+                        )
+            elif primary_only:
                 answers["two"] = predict((a + b) / 2, z, folds)
             elif depth:
                 u, v = depth(rows, thinning)
@@ -112,7 +132,7 @@ def compare(
             for key, pred in answers.items():
                 losses[key][seed] += ((pred - z) ** 2).sum(1) + base
     means = {k: v.mean(0) / repeats for k, v in losses.items()}
-    (out / "private").mkdir(exist_ok=True, mode=0o700)
+    (out / "private").mkdir(parents=True, exist_ok=True, mode=0o700)
     np.savez(out / "private" / f"{mode}.npz", ids=c.ids, Z=z, **means)
     w = draw_weights(n, 0, 10_000)
     t = total_variation_scale(z, w)
@@ -120,6 +140,14 @@ def compare(
     points = 100 / np.where(valid, t, 1)
     scores = {k: 100 - points * (w @ v) for k, v in means.items() if k != "V"}
     result = {"n": n, "scores": {k: interval(v, valid) for k, v in scores.items()}}
+    if shared:
+        gains, by_seed = {}, {}
+        for strength in ("30", "100"):
+            a, b = "one_" + strength, "two_" + strength
+            gain = scores[b] - scores[a]
+            gains[strength] = interval(gain, valid) if primary_only else band(gain, valid, 3)
+            by_seed[strength] = ((losses[a] - losses[b]).mean(1) * points[0] / repeats).tolist()
+        return dict(result, post_hoc=True, gains=gains, by_seed=by_seed)
     one = scores["one"]
     if curve or depth:
         for k in sorted(scores.keys() - {"one"}):
@@ -234,7 +262,7 @@ def projection(name: str, raw: Path, study: Study, c: Cohort):
     return project
 
 
-def watermelon(folder: Path, out: Path) -> None:
+def watermelon(folder: Path, out: Path, *, shared=False) -> None:
     """用制表时的早期坐标，标准体检通过后只比较一个和两个细胞。候选数只作记录。"""
     config = checked_config(Path(__file__).with_name("watermelon"), folder, "study.toml")
     study = load_study(config)
@@ -246,7 +274,7 @@ def watermelon(folder: Path, out: Path) -> None:
     print(
         f"早晚均观测 {len(full.ids)}，其中至少两早 {len(c.ids)}，较候选减少 {candidates - len(c.ids)}。"
     )
-    write_report(compare(c, out, primary_only=True), out / "summary.json")
+    write_report(compare(c, out, primary_only=True, shared=shared), out / "summary.json")
 
 
 def main() -> None:
@@ -255,18 +283,23 @@ def main() -> None:
     parser.add_argument("name", choices=["larry", "celltag", "strack", "watermelon"])
     parser.add_argument("culture", type=Path)
     parser.add_argument("out", type=Path)
-    parser.add_argument("--raw", type=Path, help="仅运行等测序量对照")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--shared", action="store_true", help="事后比较共用尺度下的一个和两个细胞")
+    modes.add_argument("--raw", type=Path, help="仅运行等测序量对照")
     args = parser.parse_args()
     if args.name == "watermelon":
         if args.raw:
             parser.error("Watermelon 只做独立验证。")
-        watermelon(args.culture, args.out)
+        watermelon(args.culture, args.out, shared=args.shared)
         return
     study, _, full = study_pair(args.name, args.culture)
     c = full.take(full.sizes >= 2)
     expected = {"larry": (445, 114), "celltag": (295, 113), "strack": (618, 128)}
     if (len(c.ids), c.paired.sum()) != expected[args.name] or c.xs[0].shape[1] != 50:
         raise ValueError("主比较人数或坐标维数与登记不符。")
+    if args.shared:
+        write_report(compare(c, args.out, shared=True), args.out / "summary.json")
+        return
     if args.raw:
         if args.name == "larry":
             parser.error("LARRY 无原始计数。")

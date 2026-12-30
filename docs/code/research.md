@@ -32,6 +32,7 @@
 | ↳ `Scenario` | 一项合成试验的固定参数。每孔 m 个细胞，s 和 a 分别控制起点和观测信号。 |
 | [`research.py`](../../benches/research.py) | 公开研究共用的题目选择、体检停止、配置核对和汇总写出。 |
 | [`sampling.py`](../../benches/sampling.py) | 固定培养主问题的克隆与分折，逐次比较五批细胞上的三种方法和随机游走。 |
+| [`scaling.py`](../../benches/scaling.py) | 事后比较逐细胞逻辑回归的两种缩放，并与已锁定的姐妹网络损失配对。 |
 | [`sister.py`](../../benches/sister.py) | 在内外两层克隆留出中，比较缩放、姐妹方向和小网络对命运比例预测的影响。 |
 
 ## benches/celltag/

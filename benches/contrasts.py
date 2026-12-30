@@ -22,6 +22,18 @@ from benches.reliability import (
 )
 
 
+def shared(train, test, weights=None):
+    """各列减训练均值，除以各列方差均值的平方根。逐细胞训练时按克隆等权。"""
+    if weights is None:
+        mean = train.mean(0)
+        scale = np.sqrt(np.mean((train - mean) ** 2)) or 1.0
+    else:
+        mean = np.average(train, axis=0, weights=weights)
+        variance = np.average((train - mean) ** 2, axis=0, weights=weights)
+        scale = np.sqrt(variance.mean()) or 1.0
+    return (train - mean) / scale, (test - mean) / scale
+
+
 def clone_fit(
     train: np.ndarray,
     y: np.ndarray,

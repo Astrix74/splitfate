@@ -16,7 +16,7 @@ from sklearn.exceptions import ConvergenceWarning
 from sklearn.neural_network import MLPClassifier
 
 from benches.cohort import Cohort, aligned
-from benches.contrasts import band, clone_fit
+from benches.contrasts import band, clone_fit, shared
 from benches.frozen import study_pair
 from benches.hidden import covariance
 from benches.iep import keys, prepare
@@ -87,13 +87,6 @@ def direction(rows):
     g, v = eigh(s, 0.9 * e + 0.1 * np.eye(len(sd)))
     g = np.maximum(g, 0)
     return (v * np.sqrt(g / (1 + g))) / sd[:, None]
-
-
-def shared(train, test):
-    """各列分别减训练均值，再除以整个训练矩阵的均方根。常数输入只做中心化。"""
-    mean = train.mean(0)
-    scale = np.sqrt(np.mean((train - mean) ** 2)) or 1.0
-    return (train - mean) / scale, (test - mean) / scale
 
 
 def predict(train, y, test, param, seeds, standardize=False):
@@ -268,6 +261,13 @@ def run(data, out, jobs):
     return report
 
 
+def load(name, folder):
+    """按正式制表顺序读取培养队列，iEP 保留两个独立重复。"""
+    if name == "iep":
+        return [iep(folder / rep) for rep in keys.REPLICATES]
+    return [culture(name, folder)]
+
+
 def main():
     """读入指定研究的培养目录或两个独立重复，仅将不含编号的结果写入汇总。"""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -276,11 +276,7 @@ def main():
     parser.add_argument("out", type=Path)
     parser.add_argument("--jobs", type=int, choices=(1, 2), default=1)
     args = parser.parse_args()
-    data = (
-        [iep(args.folder / rep) for rep in keys.REPLICATES]
-        if args.name == "iep"
-        else [culture(args.name, args.folder)]
-    )
+    data = load(args.name, args.folder)
     write_report(run(data, args.out, args.jobs), args.out / "summary.json")
 
 

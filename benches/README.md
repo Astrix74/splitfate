@@ -11,3 +11,10 @@
 | [FateMap](fatemap/README.md) | [耐药状态](../docs/research/fatemap.md) |
 
 [换成自己的数据](../docs/guides/data.md) · [添加数据集](../docs/guides/dataset.md) · [提交答卷](../docs/guides/submit.md)
+
+## 共用尺度的两项事后比较
+
+- `python -m benches.scaling 数据名 制表目录 姐妹预测文件 输出目录`。在 LARRY、CellTag-multi、STRACK 和 iEP 上，按自带逻辑回归的规则逐细胞拟合，每个克隆等权，克隆内平均预测。两种缩放共用拟合和选参函数。内层按种子 0 打乱克隆，按位置轮流分三折，按克隆平方误差从 1000、100、10、1 中选正则强度，同分取靠前的一项。对照只把内外层训练折的逐维标准差换成各维加权方差均值的平方根。沿用姐妹网络的五种分折和配对重抽，从同一队列的 `SISTER-*-01/outputs/private/predictions.npz` 读取 A、B、E 的损失。双孔子集沿用全部克隆的留出预测。iEP 两个重复各自训练、重抽，再按克隆数合并。
+- `python -m benches.dose 数据名 制表目录 输出目录 --shared`。沿用姐妹抽样和分折，在 LARRY、CellTag-multi、STRACK 和 Watermelon 的 component 群体中，用共用尺度分别在正则强度 30、100 下比较一个和两个细胞。
+
+两项的 `summary.json` 都标记 `post_hoc: true`，逐克隆明细仅存入 `private/`。

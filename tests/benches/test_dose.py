@@ -208,3 +208,67 @@ def test_watermelon_entry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     assert report["primary"]["valid"] == 10_000
     with np.load(out / "private/main.npz") as data:
         assert set(data["ids"]) == {f"private-{i}" for i in range(1, 31)}
+
+
+def test_shared_and_original(tmp_path):
+    """在量纲不同的两维上直接重建旧版留出预测和共用尺度的两种正则，核对每个克隆。"""
+    from dataclasses import replace
+
+    from benches.dose import draws
+
+    c = example(1.5)
+    rng = np.random.default_rng(23)
+    c = replace(c, xs=tuple(np.column_stack((x, rng.normal(0, 30, len(x)))) for x in c.xs))
+    x, y = np.concatenate(c.xs), c.targets
+    original = compare(c, tmp_path, repeats=1, primary_only=True)
+    report = compare(c, tmp_path, repeats=1, shared=True)
+    assert "post_hoc" not in original and report["post_hoc"] is True
+    assert set(report["gains"]) == {"30", "100"}
+    assert set(report["scores"]) == {"one_30", "one_100", "two_30", "two_100"}
+    assert "private-" not in json.dumps(report)
+    with (
+        np.load(tmp_path / "private/main.npz") as old,
+        np.load(tmp_path / "private/shared.npz") as new,
+    ):
+        for alpha in (None, 30, 100):
+            for key in ("one", "two"):
+                losses = []
+                for seed in range(5):
+                    folds, rows = next(draws(c.sizes, seed, 1))
+                    a, b = x[rows]
+                    values = a if key == "one" else (a + b) / 2
+                    f = np.empty_like(y)
+                    for k in range(5):
+                        test = folds == k
+                        train = values[~test]
+                        if alpha is None:
+                            f[test] = clone_fit(train, y[~test], values[test])
+                        else:
+                            mean = train.mean(0)
+                            sd = np.sqrt(train.var(0).mean())
+                            f[test] = clone_fit(
+                                (train - mean) / sd,
+                                y[~test],
+                                (values[test] - mean) / sd,
+                                alpha=alpha,
+                                standardize=False,
+                            )
+                    losses.append(np.square(f - y).sum(1))
+                if alpha is None:
+                    np.testing.assert_array_equal(old[key], np.mean(losses, 0))
+                else:
+                    np.testing.assert_allclose(
+                        new[f"{key}_{alpha}"], np.mean(losses, 0), atol=1e-12
+                    )
+            if alpha:
+                gain = report["gains"][str(alpha)]
+                assert gain["valid"] == 10000 and gain["low"] <= gain["high"]
+                assert gain["estimate"] == pytest.approx(
+                    report["scores"][f"two_{alpha}"]["estimate"]
+                    - report["scores"][f"one_{alpha}"]["estimate"]
+                )
+    changed = y.copy()
+    changed[test] = changed[test, ::-1]
+    np.testing.assert_array_equal(
+        predict(a, y, folds, shared=True)[test], predict(a, changed, folds, shared=True)[test]
+    )
