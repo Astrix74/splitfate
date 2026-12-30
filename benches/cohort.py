@@ -150,37 +150,3 @@ def cohort(study: Study, classes: tuple[str, ...]) -> Cohort:
         "early_batches": dict(Counter(cells.columns[study.batch][early])),
     }
     return Cohort(ids, xs, batches, counts[usable], classes, branches, flow)
-
-
-def describe(data: Cohort) -> dict[str, Any]:
-    """按可训练、可配对及双早子集统计人数、每支记录数和各类型支持克隆数。"""
-    pair = data.paired
-    double = data.sizes >= 2
-    mixed = np.array([len(set(b)) > 1 for b in data.batches])
-    info = {
-        **data.flow,
-        "classes": data.classes,
-        "branches": data.branches,
-        "training": len(data.ids),
-        "graded": int(pair.sum()),
-        "single": int((~pair).sum()),
-        "double_training": int(double.sum()),
-        "double_graded": int((pair & double).sum()),
-        "double_mixed": int((double & mixed).sum()),
-        "double_graded_mixed": int((double & pair & mixed).sum()),
-    }
-    for key, mask in (
-        ("training", np.ones_like(pair)),
-        ("graded", pair),
-        ("double", double & pair),
-    ):
-        counts = data.counts[mask]
-        info[key + "_support"] = counts.any(1).sum(0).tolist()
-        info[key + "_observations"] = counts.sum((0, 2)).tolist()
-        info[key + "_batches"] = dict(
-            Counter("/".join(sorted(set(b))) for b, m in zip(data.batches, mask, strict=True) if m)
-        )
-        info[key + "_sizes"] = dict(
-            Counter(str(len(x)) for x, m in zip(data.xs, mask, strict=True) if m)
-        )
-    return info

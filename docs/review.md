@@ -1,6 +1,6 @@
 # 开源前工程审查
 
-[读一次判卷](code/README.md) · [四层依赖](architecture.md) · [研究证据](research/README.md) · [下一项实验](roadmap.md)
+[读一次判卷](code/README.md) · [四层依赖](architecture.md) · [研究证据](research/README.md) · [后续计划](roadmap.md)
 
 需要持续把控三件事。模型训练时能看到什么，比较时是否用了同一批克隆，报告上的结论能否从固定输入复算。
 

@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from benches.cohort import Cohort, aligned, cohort, describe
+from benches.cohort import Cohort, aligned, cohort
 from splitfate import Cells, Check, Question, Study
 
 
@@ -36,11 +36,7 @@ def test_cohort_counts() -> None:
     assert c.xs[0].tolist() == [[2, 3], [0, 1]]
     assert c.paired.tolist() == [True, True, False]
     assert c.take(c.sizes >= 2).ids.tolist() == ["a"]
-    info = describe(c)
-    assert (info["all_pairs"], info["graded"], info["single"], info["early_only"]) == (3, 2, 1, 1)
-    assert info["without_early"] == 1 and info["double_graded"] == 1
-    assert info["graded_support"] == [2, 2]
-    assert info["double_mixed"] == 1
+    assert (c.flow["all_pairs"], c.flow["early_only"], c.flow["without_early"]) == (3, 1, 1)
 
 
 def test_cohort_guard(monkeypatch: pytest.MonkeyPatch) -> None:

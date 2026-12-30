@@ -65,3 +65,12 @@ def test_missing_classes() -> None:
     one = replace(r, clones=r.clones[:2])
     entry = peer_metrics(one, seed=0)["entries"]["other"]
     assert entry["macro_auc"] is None and entry["versus_walk"] is None and entry["brier"] > 0
+
+
+def test_prediction_alignment():
+    """直接传入概率表时，拒绝缺少克隆的答卷。"""
+    from benches.metrics import prediction_metrics
+
+    targets = np.eye(2)
+    with pytest.raises(ValueError, match="错位"):
+        prediction_metrics(("A", "B"), targets, {"logistic": targets[:-1]}, 0)

@@ -16,7 +16,7 @@ uv run python benches/watermelon/quality.py --data "$WM_DIR"
 
 ## 正式制表
 
-新验证应在分析方案锁定后才执行本节。制表程序再次验证完整记录，以发布矩阵每列的实际总和归一化。只用第 0 天 1,691 个未检出标签的细胞选基因和拟合 50 维主成分。第 14 天的投影只供体检，不能交给方法。
+制表程序再次验证完整记录，以发布矩阵每列的实际总和归一化。只用第 0 天 1,691 个未检出标签的细胞选基因和拟合 50 维主成分。第 14 天的投影只供体检，不能交给方法。
 
 ```bash
 uv run python benches/watermelon/prepare.py --data "$WM_DIR"
@@ -29,4 +29,4 @@ uv run python benches/watermelon/prepare.py --data "$WM_DIR"
 | strict 排除有过共现的标签 | 287 | 137 | 143 | 81 |
 | component 每个共现分量最多留一个独立标签 | 554 | 289 | 268 | 163 |
 
-上述为按索引计算的候选上限，仍需通过正式体检。
+[独立验证](../../docs/research/dose.md)已完成。至少两早且有任一孔结局的克隆全部入选，主分析 [component](results/dose.json) 有 268 个，敏感性分析 [strict](results/dose_strict.json) 有 143 个。strict 的文库 9 有体检警告。

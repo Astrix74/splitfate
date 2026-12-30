@@ -1,11 +1,11 @@
-"""用显式配对、精确零假设和三分类反例核对分孔残差分析。"""
+"""用显式配对和极端类别比例核对总变异、配对重抽和区间。"""
 
-from itertools import permutations, product
+from itertools import permutations
 
 import numpy as np
 import pytest
 
-from benches.reliability import audit, directional, e_value, lower_limit, residuals
+from benches.reliability import disagreement, draw_weights, interval, total_variation_scale
 from splitfate import split_shares
 
 
@@ -33,87 +33,44 @@ def test_observed_identity() -> None:
         * 2
     )
     d = np.mean([1 - a @ b for a, b in p])
-    result = audit(p, {"logistic": f}, seed=0)
-    model = result["models"]["logistic"]
-    assert result["T"]["estimate"] == pytest.approx(t)
-    assert result["R"]["estimate"] == pytest.approx(1 - d / t)
-    assert result["U"]["estimate"] == pytest.approx(1 - (1 - (z * z).sum(1)).mean() / t)
-    assert model["loss"]["estimate"] == pytest.approx(loss)
-    assert model["threshold"]["estimate"] == pytest.approx(1 - d / loss)
+    assert total_variation_scale(z, draw_weights(len(z), 0, 0))[0] == pytest.approx(t)
+    assert disagreement(p[:, 0], p[:, 1]).mean() == pytest.approx(d)
     score, gap, _ = split_shares(list(p), f)
-    assert model["score"]["estimate"] == pytest.approx(score)
-    assert model["gap"]["estimate"] == pytest.approx(gap)
-    assert model["sensitivity"]["0.00"]["estimate"] == pytest.approx(gap)
-    assert model["sensitivity"]["0.40"]["estimate"] == pytest.approx(
-        max(0, (1 - d / t - 0.4) / 0.6 - score)
-    )
+    assert 1 - loss / t == pytest.approx(score)
+    assert (loss - d) / t == pytest.approx(gap)
 
 
-def test_bad_pairs() -> None:
-    """拒收无变异、非概率、错位、缺答和单孔表格。"""
-    p, f = _toy()
-    for x, y in [
-        (p[:, :1], f),
-        (p[1:], f),
-        (p, -f),
-        (p, f * np.nan),
-        (p * 0.5, f),
-        (np.tile([1.0, 0.0], (4, 2, 1)), f),
-        (p, f[:, 0]),
-    ]:
-        with pytest.raises(ValueError):
-            audit(x, {"logistic": y}, seed=1)
-    with pytest.raises(ValueError):
-        audit(p, {}, seed=1)
+@pytest.mark.parametrize("exponent", [15, 40, 53, 60])
+@pytest.mark.parametrize("n", [2, 300])
+def test_rare_probabilities(exponent: int, n: int) -> None:
+    """极小的非零异类概率不会因先计算同类概率再相减而消失。"""
+    d = 2.0 ** (-exponent)
+    p = np.tile([[1 - d, d], [1, 0]], (n, 1, 1))
+    for x in (p, p[:, ::-1], p[:, :, ::-1]):
+        np.testing.assert_array_equal(disagreement(x[:, 0], x[:, 1]), d)
+        t = total_variation_scale(x.mean(1), draw_weights(n, 0, 0))
+        assert t[0] == pytest.approx(d * (1 - d / 2), rel=1e-10, abs=0)
 
 
-def test_perfect_prediction() -> None:
-    """全对时阈值无定义，丢弃单一类型重抽并记录次数。"""
-    p = np.repeat(np.eye(2)[:, None, :], 2, axis=1)
-    result = audit(p, {"logistic": np.eye(2)}, seed=0)
-    assert result["models"]["logistic"]["threshold"] is None
-    assert 0 < result["R"]["valid"] < 2000
-    assert result["models"]["logistic"]["gap"]["estimate"] == 0
-
-
-def test_betting_null() -> None:
-    """枚举最优预测的全部小样本，两类平衡时零阈值 e 值的期望恰为一。"""
-    values = []
-    for signs in product([0.0, 1.0], repeat=6):
-        y = np.array(signs).reshape(3, 2)
-        p = np.stack((y, 1 - y), axis=2)
-        n, l = residuals(p, np.full((3, 2), 0.5))
-        values.append(e_value(n, l, 0.0))
-        assert e_value(n, l, 0.0) >= e_value(n, l, 0.2) >= e_value(n, l, 0.9)
-    assert np.mean(values) == pytest.approx(1.0)
-    assert lower_limit(np.zeros(10), np.ones(10), 0.05) is None
-    bound = lower_limit(np.full(300, 0.25), np.full(300, 0.5), 0.05)
-    assert 0.3 < bound < 0.5
-    assert e_value(np.full(300, 0.25), np.full(300, 0.5), bound) == pytest.approx(20)
-    with pytest.raises(ValueError):
-        e_value(np.ones(2), np.ones(2), 1.1)
-
-
-def test_directional_refutation() -> None:
-    """分支边际相同、总重复性为正，负对比仍能拒绝共同均值加条件独立。"""
-    p = np.eye(3)[np.array([[0, 1], [1, 0]] + [[2, 2]] * 6) * 1]
-    p = np.tile(p, (80, 1, 1))
-    f = np.tile([0.125, 0.125, 0.75], (len(p), 1))
-    assert residuals(p, f)[0].mean() > 0
-    result = directional(p, f, 314)
-    assert result["e"] > 20
-    assert max(result["test_means"]) < 0
-    assert directional(p[:, ::-1], f, 314)["e"] == pytest.approx(result["e"])
+def test_single_class_draw():
+    """原样本无变异则停止，只有部分重抽无变异时从区间中剔除并报告有效数。"""
+    w = draw_weights(2, 0)
+    with pytest.raises(ValueError, match="总变异"):
+        total_variation_scale(np.array([[1, 0], [1, 0]]), w)
+    t = total_variation_scale(np.eye(2), w)
+    assert interval(t, t > 0)["valid"] == (w[1:, 0] == 0.5).sum()
 
 
 def test_paired_bootstrap() -> None:
     """按同一抽样顺序显式重算分母和差值，禁止用两个区间端点相减。"""
     p, f = _toy()
     other = np.full_like(f, 0.5)
-    r = audit(p, {"logistic": f, "other": other}, seed=43)
-    delta = r["models"]["other"]["versus_logistic"]
-    draws = np.random.default_rng(43).integers(len(p), size=(2000, len(p)))
     z = p.mean(1)
+    w = draw_weights(len(z), 43)
+    scale = total_variation_scale(z, w)
+    diff = ((z - f) ** 2 - (z - other) ** 2).sum(1)
+    delta = interval((w @ diff) / scale, scale > 0)
+    draws = np.random.default_rng(43).integers(len(p), size=(2000, len(p)))
     gaps = []
     for ids in draws:
         t = np.mean([1 - z[i] @ z[j] for i, j in permutations(ids, 2)])

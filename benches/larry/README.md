@@ -56,3 +56,7 @@ uv run python benches/larry/run.py --study methods
 ```
 
 三份表合计约 4 MB，不含独立环境。若命运表保存在其他位置，给判卷命令加 `--fates 目录`。不指定 `--study` 时，程序依次判三项研究，只有三份命运表齐全才重算 `methods.json`。缺表时，已有的这份文件仍是上一次的成绩。
+
+## 培养实验的备用来源
+
+[数据适配器](geo.py)可从 [GSM4185642](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM4185642) 读取培养表、克隆矩阵、基因名和归一化表达矩阵。运行 `python -m benches.larry.geo --download --data out/geo/raw --out out/geo`。程序核对四份压缩文件、细胞表及两套坐标的 SHA-256。此来源没有拟时序列，只生成前四道类别题。见 `test_geo_categories`、`test_geo_seal`。

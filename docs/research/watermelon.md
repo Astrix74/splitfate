@@ -6,13 +6,11 @@
 
 问题是同一克隆多看一个早期细胞，能否更准确地预测第 14 天两次实验内观测到的三种分选层占比。高、中、低分别指 mCherry 荧光强度，与增殖历史相关。目标仅限幸存、分选、测到表达且能链接的细胞。不同分选层可能有不同的捕获率。不能把未经逆概率校正的构成当作整皿的构成，不能把末次未见的条码当作死亡，也不能估计绝对存活率。只有一个细胞系和一套带条码群体，无法分开估计供体或实验室间的变异。两次培养并不能证明给定完整起点后分支独立且可交换。
 
-候选筛查已知文件名、文库设计、克隆共现结构和可配对数量。没有读取留出成绩或按克隆查看结局。先完成下面的技术检查和合成测试，分析方案另由主研究锁定。本地快照不等于公开预注册。
+[独立验证](dose.md)已完成。主分析有 268 个克隆，敏感性分析有 143 个。两组有重叠，不能当作两次独立验证。敏感性分析的文库 9 有体检警告。详见[制表与复算](../../benches/watermelon/README.md)。
 
 ## 公开来源和技术检查
 
-[GEO 原文件](https://ftp.ncbi.nlm.nih.gov/geo/series/GSE150nnn/GSE150949/suppl/)只取 `GSE150949_metaData_with_lineage.txt.gz` 和 `GSE150949_pc9_count_matrix.csv.gz`。不使用 pooled 系列。公开记录可按 [GEO 说明](https://www.ncbi.nlm.nih.gov/geo/info/disclaimer.html)在本地研究，未见特定的再分发授权。不将原文件和真实细胞或克隆明细放入分发包。元数据初取指纹为 `91da44b34714a1bcbb7f37b92aa371d55e53b09df42be7c89191223ebab6b1f4`。表达文件首次下载前仅核对过压缩文件前 524,288 字节，指纹为 `1e6c55dd6efb2c90c9c3e2d6012f1cf7afe5f6287e17f61c47d24070adb36871`。完整输入在检查后另记指纹。
-
-本轮只核验文件和资格，禁止实际建坐标、制表、建模、逐类汇总或计分。下载和检查合计磁盘不超过 1 GiB，允许同址断点续传，至多三次下载。先用合成数据检验读取器和拒绝条件，锁定入口、规格、环境与指纹，才运行完整元数据及计数矩阵核验。只报告指纹、规模、结构一致性和资格计数，不输出任何细胞编号、结局、单个表达值或类别分布。技术检查没有检验假设、调参或随机步骤。既有留出模型仍不可见。
+[GEO 原文件](https://ftp.ncbi.nlm.nih.gov/geo/series/GSE150nnn/GSE150949/suppl/)只取 `GSE150949_metaData_with_lineage.txt.gz` 和 `GSE150949_pc9_count_matrix.csv.gz`。不使用 pooled 系列。公开记录可按 [GEO 说明](https://www.ncbi.nlm.nih.gov/geo/info/disclaimer.html)在本地研究，未见特定的再分发授权。不将原文件和真实细胞或克隆明细放入分发包。两份原文件的完整指纹和核查结果见[技术记录](../../benches/watermelon/review.json)。独立技术检查只报告文件结构和资格计数，不按分选类别汇总。
 
 - **WM-01** 按元数据隐含的首列行名和计数表细胞列名一一配对，允许重排行列但拒绝重复、空白、缺列、多列或形状不符。元数据编号后缀须等于 sample_id，采样日须与文库相符。不能用不唯一的 full_cell_barcode 定位。 `test_watermelon_quality`、`test_watermelon_bad_input`
 - **WM-02** 计数表每行一个唯一基因，矩阵必须非负、有限且为整数。逐列核对总和与 nUMI、非零基因数与 nGene，分别列出相同、较低、较高的数量。若所有合计一致，记为通过。论文 Methods 写明过滤少于三个细胞表达的基因，故若仅存在向下差异，不修改矩阵，单列为“合计偏低，需核查来源”，不得称为全量原始 UMI。总计超过元数据、非整数、零总计或结构不符时停止。任何非完全一致情形均回报后再决定制表，不能通过重新筛细胞凑齐。 `test_watermelon_quality`、`test_watermelon_bad_input`、`test_watermelon_disagreement`
@@ -32,14 +30,14 @@
 
 主分析使用全部四天标签共现这项研究设计元数据来定义候选群体。它不等于只拿到一个早期样本就能运行的前瞻性筛选。漏检标签可能让参考细胞中混入亲缘个体。技术筛选无法证明每个标签唯一标识一个共同祖先。
 
-## 交接前的文库核对
+## 文库与输出核对
 
 - **WM-09** 只有正式制表阶段才检查第 14 天的 sample_name 分选名和 GEO 列号定义是否一致。遇到不一致时先停止，不推断修正，保留未评分状态。技术检查不依赖该列。 `test_watermelon_library_conflict`
 - **WM-10** 两套输入共用同一批次、参考细胞和坐标变换。每套目录记录入选数量，禁止覆盖已有目录。 `test_watermelon_prepare`、`test_watermelon_isolation`
 
-## 技术核验后的限定处置
+## 发布矩阵与元数据的差异
 
-首轮在未查看模型结果和分层构成时遇到 WM-02 的单向缺额。检查退出 3。后续核验沿用输入和首轮脚本，只计算全表技术缺额，不按任何类别或克隆分组。证据写在 [review.json](../../benches/watermelon/review.json)。原检查的 review 状态不变。
+发布矩阵存在 WM-02 所述的单向缺额。独立技术检查保留 `review` 状态和退出码 3。缺额按全表核对，不按类别或克隆分组。
 
 [作者 README 第 15 行](https://github.com/yaaraore/Watermelon/blob/dae4c04a2f9c60403e4e1ffe03696196ce5add1a/README.md#L15)的 PC9 对象维度与本表一致。[原文](https://pmc.ncbi.nlm.nih.gov/articles/PMC9209846/)在 Methods 的 Read alignment and data processing 中描述了另算 TPM/10、去除部分细胞和最后过滤在少于三个细胞中检出的基因。[GEO 样本说明](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM5381329)和仓库的谱系示例均不足以确认两项元数据与计数表的确切生成顺序。本文的输入是 GEO 发布的非负整数计数表。不能把它等同于作者分析中的 TPM/10，也不能称为未过滤的完整 UMI。
 

@@ -7,17 +7,15 @@
 | 文件和类 | 在哪一步做什么 |
 |---|---|
 | [`benchmark_table.py`](../../benches/benchmark_table.py) | 从两份培养主问题的抽样成绩单生成双语首页总表。运行 python benches/benchmark_table.py 更新。 |
-| [`bridge.py`](../../benches/bridge.py) | 校验五次抽样账目，在同一抽样的克隆上保留原始方法、校准与全部配对指标。 |
 | [`cohort.py`](../../benches/cohort.py) | 把体检通过的类别题拆成只含早期观测的克隆表和按分支计数的答案。 |
 | ↳ `Cohort` | 按克隆对齐训练与评估材料，单支辅助任务没有可估计的分孔重复性。 |
-| [`contrasts.py`](../../benches/contrasts.py) | 以单支训练、双支留出检验分差，并直接分解同孔配对和按记录加权的影响。 |
+| [`contrasts.py`](../../benches/contrasts.py) | 姐妹细胞研究共用的训练折缩放、逻辑回归和多重比较区间。 |
 | [`coordinates.py`](../../benches/coordinates.py) | 在原评估克隆上更换坐标，复用原种子与同一套配对计分。 |
 | [`dose.py`](../../benches/dose.py) | 在同一批留出克隆上，比较不同早期姐妹细胞数和测序深度的预测损失。 |
 | [`downloads.py`](../../benches/downloads.py) | 真实数据共用的下载和指纹检查。只有完整且指纹一致的文件才能替换已有文件。 |
-| [`exchange.py`](../../benches/exchange.py) | 在克隆和采样日固定边际下分解异孔不一致率，并用条件随机分配检验额外差异。 |
 | [`expression.py`](../../benches/expression.py) | 为各培养实验分别从表达量建立主成分坐标，拟合只使用指定的无条码细胞。 |
 | ↳ `SelectedGenes` | 一套坐标选中的基因。保留所有细胞的表达量，均值和标准差只来自用于建坐标的无条码细胞。 |
-| [`frozen.py`](../../benches/frozen.py) | 锁定同一批培养克隆，复算历史表、单支训练估计和分孔单位对照。 |
+| [`frozen.py`](../../benches/frozen.py) | 按已公布的培养实验配置和指纹核对全日及早期坐标的克隆队列。 |
 | [`hidden.py`](../../benches/hidden.py) | 按姐妹细胞量出的协方差模拟命运，检验不同隐藏份额能否重现既有观测。 |
 | ↳ `Experiment` | 仅保留模拟所需的总体参数和样本量，双早在前，补充训练用的单早在后。 |
 | [`method_comparison.py`](../../benches/method_comparison.py) | 两套小鼠培养实验共用的判卷和汇总步骤，确保游走与三种已发表的方法使用同一批细胞。 |
@@ -26,10 +24,7 @@
 | ↳ `Params` | 一层隐藏单元的数量、L2 正则强度和全批次更新次数。 |
 | ↳ `_Ensemble` | 在同一训练折上用五个种子各拟合一次，保留原始类别顺序。 |
 | ↳ `Submission` | 每折创建新答卷，选择平均概率或其中一个种子的概率。 |
-| [`reference.py`](../../benches/reference.py) | 只从两支比例和已锁定预测重建经验孔参照，检验两种参照是否改变相对位置。 |
-| [`reliability.py`](../../benches/reliability.py) | 把两孔比例和留出概率变成可配对的误差、相关性敏感阈值和独立评估检验。 |
-| [`repeated_trials.py`](../../benches/repeated_trials.py) | 对照枚举真值，测量分孔重复性、留出概率分差及有限样本检验的失效范围。 |
-| ↳ `Scenario` | 一项合成试验的固定参数。每孔 m 个细胞，s 和 a 分别控制起点和观测信号。 |
+| [`reliability.py`](../../benches/reliability.py) | 按克隆配对重抽，为每次抽样计算异类概率、总变异和区间。 |
 | [`research.py`](../../benches/research.py) | 公开研究共用的题目选择、体检停止、配置核对和汇总写出。 |
 | [`sampling.py`](../../benches/sampling.py) | 固定培养主问题的克隆与分折，逐次比较五批细胞上的三种方法和随机游走。 |
 | [`scaling.py`](../../benches/scaling.py) | 事后比较逐细胞逻辑回归的两种缩放，并与已锁定的姐妹网络损失配对。 |
@@ -88,15 +83,6 @@
 | 文件和类 | 在哪一步做什么 |
 |---|---|
 | [`prepare.py`](../../benches/quickstart/prepare.py) | 用同一份模拟谱系重建入门研究、通用试卷和一份只看早期表达的预测表。 |
-
-## benches/sisseq/
-
-| 文件和类 | 在哪一步做什么 |
-|---|---|
-| [`fetch.py`](../../benches/sisseq/fetch.py) | 按已核对的公开记录下载 SIS-seq 的两份原文件。小鼠参考注释只用于复核行名。 |
-| [`prepare.py`](../../benches/sisseq/prepare.py) | 把每克隆一份的早期合池表达与独立计量的晚期孔分开写表，不拟合跨克隆的变换。 |
-| [`quality.py`](../../benches/sisseq/quality.py) | 只按技术条件核对 SIS-seq 早期池和末期两孔的可用性，不汇总任何亚型或模型结果。 |
-| ↳ `Record` | 一份早期 RNA 文库和它的两个孔位。盲检阶段不保留实测值。 |
 
 ## benches/strack/
 

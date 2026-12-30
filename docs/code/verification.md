@@ -21,18 +21,16 @@
 | 文件和类 | 在哪一步做什么 |
 |---|---|
 | [`test_benchmark_table.py`](../../tests/benches/test_benchmark_table.py) | 检查中英文首页与自动生成的总表逐字一致，并独立逐项核对两列的来源、顺序和区间。 |
-| [`test_bridge.py`](../../tests/benches/test_bridge.py) | 用同一合成抽样的命运表核验公平配对，并用历史汇总验证旧表账目。 |
 | [`test_celltag.py`](../../tests/benches/test_celltag.py) | 离线模拟九个 10x 文库和作者注释，核对 CellTag-multi 制表、筛选与信息隔离。 |
 | [`test_celltag_run.py`](../../tests/benches/test_celltag_run.py) | 用已提交的汇总核对 CellTag-multi 的体检、两种筛法、与 LARRY 的对照及双语首页。 |
 | [`test_cohort.py`](../../tests/benches/test_cohort.py) | 核验按克隆保留早期观测、分孔计数和两种坐标对齐的规则。 |
 | [`test_dose.py`](../../tests/benches/test_dose.py) | 用已知信号与独立噪声核对姐妹抽样、留出预测、深度和汇总边界。 |
-| [`test_exchange.py`](../../tests/benches/test_exchange.py) | 独立逐项枚举固定日边际与孔样本量的所有分配，核验分解和超几何抽样。 |
 | [`test_fatemap.py`](../../tests/benches/test_fatemap.py) | 用虚构的条码和稀疏表达矩阵，离线核对 FateMap 的配对、质控、分类和汇总。 |
 | [`test_fatemap_diagnostics.py`](../../tests/benches/test_fatemap_diagnostics.py) | 用不等大的成对克隆手算培养差异，核对位置对照、分类比例和不同种子的上限。 |
 | [`test_fatemap_fetch.py`](../../tests/benches/test_fatemap_fetch.py) | 模拟 ZIP 分段传输和内容损坏，确认不接受整包、错位或未经校验的条码数据。 |
 | ↳ `Response` | 只返回测试请求的区间，保留响应状态码和服务端声明的范围。 |
 | [`test_fatemap_results.py`](../../tests/benches/test_fatemap_results.py) | 离线核对公开成绩单、输入指纹和中英文首页，防止误发逐细胞或逐克隆记录。 |
-| [`test_frozen.py`](../../tests/benches/test_frozen.py) | 通过手算、明确的独立训练集和原始明细错位来挑战分孔分析。 |
+| [`test_frozen.py`](../../tests/benches/test_frozen.py) | 以独立拟合核对姐妹细胞预测使用的克隆等权逻辑回归。 |
 | [`test_hidden.py`](../../tests/benches/test_hidden.py) | 用已知噪声和命运分布检验协方差、上限校准、模拟计分与判断表。 |
 | [`test_iep.py`](../../tests/benches/test_iep.py) | 只用人工标记、文库和计数验证 iEP 的盲筛、早期体检和单支制表。 |
 | ↳ `Reply` | 只为测试提供 HTTP 状态和范围。 |
@@ -43,18 +41,13 @@
 | [`test_methods.py`](../../tests/benches/test_methods.py) | 只检查独立方法的公共入口。用可核对输入的预测函数代替三个外部包。 |
 | [`test_metrics.py`](../../tests/benches/test_metrics.py) | 独立枚举排序、分支误差和比例距离，核对同行指标的纳入范围。 |
 | [`test_network.py`](../../tests/benches/test_network.py) | 用小型模拟克隆核对网络的选参、留出预测和配对汇总。 |
-| [`test_rare_probabilities.py`](../../tests/benches/test_rare_probabilities.py) | 用可精确表示的极不平衡类别触发分母消去，防止修正时替换最初的锁定测试。 |
-| [`test_reference.py`](../../tests/benches/test_reference.py) | 按单个后代显式求平方误差，核对把一孔比例当参照时损失增加多少。 |
-| [`test_reliability.py`](../../tests/benches/test_reliability.py) | 用显式配对、精确零假设和三分类反例核对分孔残差分析。 |
-| [`test_repeated_trials.py`](../../tests/benches/test_repeated_trials.py) | 用解析解、直接枚举与留出反例检验模拟生成器及统计验证入口。 |
+| [`test_reliability.py`](../../tests/benches/test_reliability.py) | 用显式配对和极端类别比例核对总变异、配对重抽和区间。 |
 | [`test_sampling.py`](../../tests/benches/test_sampling.py) | 用模拟答卷验证五次判卷，再从两份汇总逐行核对研究记录。 |
 | [`test_scaling.py`](../../tests/benches/test_scaling.py) | 用合成克隆核对加权缩放、内外层训练隔离和历史损失的配对。 |
-| [`test_sisseq.py`](../../tests/benches/test_sisseq.py) | 用合成的 SOFT 记录、混池表达和珠校准计数检验 SIS-seq 技术核验及单独的制表。 |
 | [`test_sister.py`](../../tests/benches/test_sister.py) | 以合成姐妹和手算重抽检验嵌套留出、复合计分与独立重复的隔离。 |
 | [`test_strack_prepare.py`](../../tests/benches/test_strack_prepare.py) | 用手工 RDS 字节和四个微型表达矩阵核对 STRACK 读表、筛选、坐标与信息隔离。 |
 | [`test_strack_results.py`](../../tests/benches/test_strack_results.py) | 从 STRACK 汇总复核正式题、配对对照、探索性指标与研究记录。 |
 | [`test_strack_run.py`](../../tests/benches/test_strack_run.py) | 用模拟谱系检查 STRACK 的体检、题目、对照以及评分门槛。 |
-| [`test_trial_agreement.py`](../../tests/benches/test_trial_agreement.py) | 首个试验通过不能代表其余试验，要求公开公式检查覆盖每个可估的点估计。 |
 | [`test_watermelon.py`](../../tests/benches/test_watermelon.py) | 用离线虚构索引和压缩计数表核对 Watermelon 资格、技术检查和留出隔离。 |
 | [`test_wot.py`](../../tests/benches/test_wot.py) | 用可手算的稀疏运输矩阵核对 WOT 的输入隔离、回传次序和拒绝条件。 |
 | ↳ `_NoDense` | 拒绝把稀疏运输矩阵整体转为稠密，避免对结果重复分配大矩阵。 |
