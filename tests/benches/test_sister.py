@@ -184,6 +184,7 @@ def test_report(tmp_path, monkeypatch):
     z = c.targets
     mask = np.diff(np.sort(z)[:, -2:], axis=1).ravel() > 1e-12
     assert report["ties"] == sum(~mask)
+    assert set(report["secondary"]) == {"C-A", "C-B", "D-B", "E-E_only"}
     with np.load(tmp_path / "private/predictions.npz") as d:
         for name in ("A", "B", "C", "D", "E", "E_only"):
             f = d[name]

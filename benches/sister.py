@@ -242,7 +242,7 @@ def run(data, out, jobs):
         primary[key]["passed"] = passed
     secondary = {
         a + "-" + b: interval(scores[a] - scores[b], valid)
-        for a, b in (("C", "A"), ("D", "B"), ("E", "E_only"))
+        for a, b in (("C", "A"), ("C", "B"), ("D", "B"), ("E", "E_only"))
     }
     report = {
         "n": len(z),
