@@ -26,6 +26,6 @@
 - **IE-05** 第 3 天表达列没有出现在该文库 RNA 克隆表的细胞称为未分配。不能断言这些细胞不带标签或与被评估克隆无关。各重复分别以未分配细胞为参考，复用项目的每细胞归一至一万后 log1p、平均表达分 20 箱选 2,000 个高变基因、标准化截断和 50 维主成分。只投影第 3 天，带标签细胞不能参与拟合。 `test_iep_early`、`test_iep_isolation`
 - **IE-06** 第 21 天仅使用 RNA 逐细胞的 cell_type。去除两端空白、忽略大小写，按原文和作者代码只承认 reprogramming、reprogrammed、dead-end、transition，前两个合为 reprogramming。未知或空白先停止，不按观察到的值补写映射。完全忽略 state/fate、most_dominant_fate、比例及任何按克隆汇总的字段。 `test_iep_late`、`test_iep_unknown`
 - **IE-07** 不伪造第 21 天表达，不使用依赖双支的通用上限体检。每个重复分别用所有分配到克隆的第 3 天细胞检查姐妹相似性。每克隆最多选一对同文库细胞，至少 100 对。固定随机种子 20261229，在满足条件的文库内等概率选一个，再无放回选两个细胞。比对平均欧氏距离和 999 次文库内细胞索引置换，按小于等于真实距离的次数加一除以 1,000。单侧 p 大于 0.01 或对数不足即停止。该检查仅支持早期链接质量，不验证晚期标签或跨重复碰撞。 `test_iep_check`、`test_iep_prepare`
-- **IE-08** 通过体检后，每重复分别保存 early.npz（cell、clone、library、values），late.csv.gz（cell、clone、outcome）和 checks.json。仅写早晚均有观测的克隆，两表单独存放。方法只接收允许的早期行，晚期逐细胞标签由独立判卷过程按克隆归一化，训练仅用折内聚合目标。拒绝覆盖。 `test_iep_prepare`、`test_iep_isolation`
+- **IE-08** 通过体检后，每重复分别保存 early.npz（cell、clone、library、values）、late.csv.gz（cell、clone、outcome）和 checks.json。早晚两表只写均有观测的克隆。另存与 early.npz 同字段、同坐标的 sisters.npz，仅含第 3 天已分配至少两个细胞且第 21 天没有链接的克隆，仅用于估计姐妹方向。方法只接收允许的早期行，晚期逐细胞标签由独立判卷过程按克隆归一化，训练仅用折内聚合目标。拒绝覆盖。 `test_iep_prepare`、`test_iep_isolation`、`test_iep_sisters`
 
 - **IE-09** 正式制表先完成两个重复的早期体检，再在同一次受控流程内读取标签。若任一早期体检失败，不解读任意一份晚期类别，不留下部分制表结果。 `test_iep_failure_before_late`

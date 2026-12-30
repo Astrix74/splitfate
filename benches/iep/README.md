@@ -37,5 +37,6 @@ uv run python benches/iep/prepare.py --data "$IEP_DIR"
 `r1` 和 `r2` 各自包含以下文件。
 
 - `early.npz` 的 cell、clone、library 是一维字符串数组，values 为按细胞排列的 50 维表达坐标。预计分别为 675 和 810 行，均为早晚链接的第 3 天细胞。
+- `sisters.npz` 与 `early.npz` 的字段、坐标相同，只收录第 3 天至少分配到两个细胞且第 21 天没有链接的克隆。它们只用于[估计姐妹方向](../../docs/research/sister-network.md)，不参与命运判卷。
 - `late.csv.gz` 的 cell、clone、outcome 为同一批克隆的第 21 天记录。预计分别为 2,194 和 1,626 行。晚期单细胞不得传给方法，训练仅使用允许的训练克隆聚合标签。
 - `checks.json` 保留来源指纹、索引数量和早期姐妹检验结果。不能用早期检验推断晚期质量或跨重复条码碰撞率。

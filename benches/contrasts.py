@@ -29,8 +29,9 @@ def clone_fit(
     weights: np.ndarray | None = None,
     *,
     alpha: float = 100,
+    standardize: bool = True,
 ) -> np.ndarray:
-    """只在训练克隆上标准化，按软标签展开非零质量，各克隆总权重由抽样次数决定。"""
+    """按软标签展开非零质量。默认逐维标准化；已在训练折内共用尺度的输入保持原样。"""
     if (
         train.ndim != 2
         or test.ndim != 2
@@ -59,8 +60,9 @@ def clone_fit(
         raise ValueError("每个训练克隆需要合法的重抽权重。")
     use = weights > 0
     train, weights, y = train[use], weights[use], y[use]
-    scaler = StandardScaler().fit(train, sample_weight=weights)
-    x = scaler.transform(train)
+    if standardize:
+        scaler = StandardScaler().fit(train, sample_weight=weights)
+        train, test = scaler.transform(train), scaler.transform(test)
     i, j = y.nonzero()
     classes = np.unique(j)
     out = np.zeros((len(test), y.shape[1]))
@@ -70,9 +72,9 @@ def clone_fit(
     with warnings.catch_warnings():
         warnings.simplefilter("error", ConvergenceWarning)
         fit = LogisticRegression(alpha=alpha, max_iter=1000).fit(
-            x[i], j, sample_weight=y[i, j] * weights[i]
+            train[i], j, sample_weight=y[i, j] * weights[i]
         )
-    out[:, fit.classes_] = fit.predict_proba(scaler.transform(test))
+    out[:, fit.classes_] = fit.predict_proba(test)
     return out
 
 

@@ -49,6 +49,7 @@
 | [`test_repeated_trials.py`](../../tests/benches/test_repeated_trials.py) | 用解析解、直接枚举与留出反例检验模拟生成器及统计验证入口。 |
 | [`test_sampling.py`](../../tests/benches/test_sampling.py) | 用模拟答卷验证五次判卷，再从两份汇总逐行核对研究记录。 |
 | [`test_sisseq.py`](../../tests/benches/test_sisseq.py) | 用合成的 SOFT 记录、混池表达和珠校准计数检验 SIS-seq 技术核验及单独的制表。 |
+| [`test_sister.py`](../../tests/benches/test_sister.py) | 以合成姐妹和手算重抽检验嵌套留出、复合计分与独立重复的隔离。 |
 | [`test_strack_prepare.py`](../../tests/benches/test_strack_prepare.py) | 用手工 RDS 字节和四个微型表达矩阵核对 STRACK 读表、筛选、坐标与信息隔离。 |
 | [`test_strack_results.py`](../../tests/benches/test_strack_results.py) | 从 STRACK 汇总复核正式题、配对对照、探索性指标与研究记录。 |
 | [`test_strack_run.py`](../../tests/benches/test_strack_run.py) | 用模拟谱系检查 STRACK 的体检、题目、对照以及评分门槛。 |

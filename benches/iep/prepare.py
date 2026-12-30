@@ -8,7 +8,7 @@ import json
 import os
 import sys
 import tempfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 if __name__ == "__main__":
@@ -142,13 +142,18 @@ def _write(
 ) -> None:
     """分开存放预测输入和末期判卷表，避免给预测方法接触单细胞晚期答案的机会。"""
     folder.mkdir()
-    np.savez_compressed(
-        folder / "early.npz",
-        cell=np.array([c.cell for c in cells]),
-        clone=np.array([c.clone for c in cells]),
-        library=np.array([c.library for c in cells]),
-        values=values,
-    )
+    linked = {clone for _, clone, _ in late}
+    sizes = Counter(c.clone for c in cells)
+    sisters = {name for name, n in sizes.items() if n >= 2} - linked
+    for filename, keep in (("early.npz", linked), ("sisters.npz", sisters)):
+        mask = np.array([c.clone in keep for c in cells])
+        np.savez_compressed(
+            folder / filename,
+            cell=np.array([c.cell for c in cells])[mask],
+            clone=np.array([c.clone for c in cells])[mask],
+            library=np.array([c.library for c in cells])[mask],
+            values=values[mask],
+        )
     with (
         gzip.GzipFile(folder / "late.csv.gz", "wb", mtime=0) as zipped,
         io.TextIOWrapper(zipped, encoding="utf-8", newline="") as stream,
@@ -175,8 +180,7 @@ def prepare(folder: Path) -> None:
             "sha256": sources,
             "sisters": sister_check(cells, values),
         }
-        use = np.array([c.clone in group.linked for c in cells])
-        checked[rep] = (group, [c for c in cells if c.clone in group.linked], values[use], report)
+        checked[rep] = (group, cells, values, report)
     with tempfile.TemporaryDirectory(dir=folder) as temp:
         for rep, (group, cells, values, report) in checked.items():
             late = targets(raw / fetch.TABLE, group)
