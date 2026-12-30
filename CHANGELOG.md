@@ -23,5 +23,5 @@
 
 - 收录 LARRY、CellTag-multi、STRACK、iEP 重编程、Watermelon 肺癌细胞和 FateMap 黑色素瘤细胞的汇总结果与复算步骤，见[数据集说明](benches/README.md)。
 - 提供 CellRank、CoSpar 和最优传输的[独立脚本](methods/README.md)。
-- 完成[神经网络与逻辑回归的比较](docs/research/network.md)、[姐妹网络](docs/research/sister-network.md)、[多测一个早期细胞](docs/research/dose.md)和[剩余差距来源](docs/research/hidden.md)四项研究。每页写明哪些规则先于结果定下，以及结果怎样核对。
+- 完成[神经网络与逻辑回归的比较](docs/research/network.md)、[姐妹网络](docs/research/sister-network.md)、[多测一个早期细胞](docs/research/dose.md)和[剩余差距来源](docs/research/hidden.md)四项研究。每页写明哪些规则先于结果定下。
 - [中英文论文初稿](docs/research/manuscript.md)的数字和图由结果文件生成。
