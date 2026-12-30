@@ -76,7 +76,7 @@ def _comparison(point: Result, zh: bool) -> str:
     rows = []
     for name, entry in point.entries.items():
         row: tuple[str, ...] = (
-            f'<span data-entry="{escape(name)}" tabindex="0">{escape(name)}</span>',
+            f'<span data-entry="{escape(name)}" tabindex="0">{escape(wording.entry_name(name, zh))}</span>',
             points(entry.score.estimate),
             reference if name == baseline else estimate(entry.versus_baseline),
         )
@@ -105,7 +105,7 @@ def _learning(point: Result, zh: bool) -> str:
     slide = ' data-slide="learning"'
     text = [
         f"<section{slide}><h2>{title}</h2>",
-        line_chart(title, fractions, series),
+        line_chart(title, fractions, series, zh),
         "</section>",
     ]
     main = point.settings.get("repeats")
@@ -125,7 +125,7 @@ def _learning(point: Result, zh: bool) -> str:
         detail = "查看各档成绩" if zh else "Scores by training size"
         rows = [(f"{p.fraction:.0%}", f"{p.clones:,.1f}", estimate(p.score)) for p in curve.points]
         text.append(
-            f'<h3 data-entry="{escape(name)}" tabindex="0">{escape(name)}</h3>'
+            f'<h3 data-entry="{escape(name)}" tabindex="0">{escape(wording.entry_name(name, zh))}</h3>'
             f"<p>{gain} · {estimate(curve.gain)}</p><p>{note}</p>"
             f"<details><summary>{detail}</summary>{table(labels, rows)}</details>"
         )
@@ -186,7 +186,7 @@ def _clues(point: Result, zh: bool) -> str:
             for g in ranked[:count]
         ]
         text.append(
-            f'<details><summary data-entry="{escape(name)}">{escape(name)}</summary>'
+            f'<details><summary data-entry="{escape(name)}">{escape(wording.entry_name(name, zh))}</summary>'
             f"{table(labels, rows)}</details>"
         )
     return "".join(text)
@@ -206,7 +206,7 @@ def _classes(rules: ScoreRules, point: Result, zh: bool) -> str:
         if point.entries:
             best = max(item.scores, key=lambda name: item.scores[name].estimate, default=None)
             row += (
-                f'<span tabindex="0" data-entry="{escape(best)}">{escape(best)} · {estimate(item.scores[best])}</span>'
+                f'<span tabindex="0" data-entry="{escape(best)}">{escape(wording.entry_name(best, zh))} · {estimate(item.scores[best])}</span>'
                 if best
                 else "—",
             )
@@ -251,7 +251,7 @@ def _strata(question: QuestionResult, zh: bool, *, early: bool) -> str:
         rows = []
         for name, score in layer.scores.items():
             row: tuple[str, ...] = (
-                f'<span tabindex="0" data-entry="{escape(name)}">{escape(name)}</span>',
+                f'<span tabindex="0" data-entry="{escape(name)}">{escape(wording.entry_name(name, zh))}</span>',
                 estimate(score),
             )
             if early:

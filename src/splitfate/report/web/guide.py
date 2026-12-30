@@ -104,7 +104,7 @@ def score_notes(rules: ScoreRules, point: Result, zh: bool) -> str:
         label = "得分" if zh else "Score"
         gap = "差距" if zh else "Gap"
         text.append(
-            f'<article><h3><span data-entry="{escape(name)}" tabindex="0">{escape(name)}</span></h3>'
+            f'<article><h3><span data-entry="{escape(name)}" tabindex="0">{escape(wording.entry_name(name, zh))}</span></h3>'
             f"<small>{wording.text(_SOURCES[entry.source], zh)}</small>"
             f"<p>{label} {estimate(entry.score)} · {gap} {estimate(entry.missed)}</p>{note}</article>"
         )

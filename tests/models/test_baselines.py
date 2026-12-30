@@ -8,7 +8,12 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.preprocessing import StandardScaler
 
-from splitfate.models.baselines import CLASSIFIERS, REGRESSORS
+from splitfate.models.baselines import (
+    CLASSIFIERS,
+    REGRESSORS,
+    SHARED_CLASSIFIERS,
+    SHARED_REGRESSORS,
+)
 from splitfate.models.fitting import cross_fit
 from splitfate.models.folds import fold_numbers
 from splitfate.types import Array, Exam
@@ -224,12 +229,13 @@ def test_single_class_and_missing_column(name: str) -> None:
     np.testing.assert_allclose(probabilities, [[0.25, 0, 0.75]], atol=0.05)
 
 
-def test_two_clones_tie() -> None:
+@pytest.mark.parametrize("shared", [False, True])
+def test_two_clones_tie(shared: bool) -> None:
     """两个克隆各有一类，内层每次只能常量预测，所有候选同分。用最小的 C 手工核对最终拟合。"""
     x = np.array([[0.0], [2.0], [4.0]])
     y = np.eye(2)[[0, 1, 1]]
     weights = np.array([1, 0.5, 0.5])
-    model = CLASSIFIERS["logistic"]()
+    model = SHARED_CLASSIFIERS["logistic_shared"]() if shared else CLASSIFIERS["logistic"]()
     model.fit(x, y, weights)
     scaled = StandardScaler().fit_transform(x, sample_weight=weights)
     expected = LogisticRegression(alpha=1000).fit(scaled, [0, 1, 1], sample_weight=weights)
@@ -264,6 +270,78 @@ def test_scaling_without_constants() -> None:
     reference = StandardScaler().fit(x, sample_weight=weight)
     for features in (x, held):
         assert model.scaler.transform(features).tobytes() == reference.transform(features).tobytes()
+
+
+@pytest.mark.parametrize("numeric", [False, True])
+def test_shared_scale_fit(numeric: bool) -> None:
+    """独立按克隆分组、缩放和选参，核对不等行数且含常数列的留出预测。"""
+    # 两个反例中，内层若误用逐列标准化，都会选中另一档正则强度。
+    rng = np.random.default_rng(11 if numeric else 6)
+    sizes = np.arange(1, 13)
+    clones = np.arange(len(sizes))
+    rows = np.repeat(clones, sizes)
+    x = rng.normal(size=(len(rows), 3)) * [0.1, 8, 0]
+    x[:, 1] += rows
+    x[:, 2] = np.log(1e-6)
+    y = clones > 5
+    target = clones.astype(float) if numeric else np.eye(2)[y.astype(int)]
+    weight = 1 / sizes[rows]
+    factory = (
+        SHARED_REGRESSORS["ridge_shared"] if numeric else SHARED_CLASSIFIERS["logistic_shared"]
+    )
+
+    def predict(train: Array, test: Array, alpha: float) -> Array:
+        """用各克隆的一阶矩和中心二阶矩算共用尺度，直接以原标签拟合。"""
+        mean = np.mean([x[rows == i].mean(0) for i in train], axis=0)
+        scale = np.sqrt(np.mean([np.mean((x[rows == i] - mean) ** 2) for i in train]))
+        use = np.isin(rows, train)
+        estimator = Ridge(alpha=alpha) if numeric else LogisticRegression(alpha=alpha)
+        labels = target if numeric else y
+        estimator.fit((x[use] - mean) / scale, labels[rows[use]], sample_weight=weight[use])
+        features = (test - mean) / scale
+        return estimator.predict(features) if numeric else estimator.predict_proba(features)
+
+    def loss(alpha: float) -> float:
+        """逐折平均每个验证克隆的预测，用平方误差之和比较候选。"""
+        total = 0.0
+        order = np.random.default_rng(0).permutation(clones)
+        for fold in range(3):
+            held = order[fold::3]
+            train = np.setdiff1d(clones, held)
+            fitted = predict(train, x, alpha)
+            for i in held:
+                total += np.sum((fitted[rows == i].mean(0) - target[i]) ** 2)
+        return total
+
+    best = min((1000, 100, 10, 1), key=loss)
+    held = rng.normal(size=(6, 3))
+    model = factory()
+    model.fit(x, target[rows], weight)
+    np.testing.assert_allclose(model.predict(held), predict(clones, held, best), atol=1e-10, rtol=0)
+    constant = np.full_like(x, np.log(1e-6))
+    model.fit(constant, target[rows], weight)
+    np.testing.assert_array_equal(model.scaler.scale_, 1)
+    np.testing.assert_array_equal(model.scaler.transform(constant), 0)
+
+
+@pytest.mark.parametrize("numeric", [False, True])
+def test_shared_scale_holdout(numeric: bool) -> None:
+    """改掉一个留出克隆的结局和特征，同折其他克隆的预测不能改变。"""
+    rng = np.random.default_rng(73)
+    x = rng.normal(size=(24, 2)) * [1, 10]
+    y = rng.normal(size=(24, 2))
+    exam = _exam(x, y if numeric else np.eye(2)[(y > 0).astype(int)])
+    folds = fold_numbers(exam.clones, 3, 1, 9)
+    factory = (
+        SHARED_REGRESSORS["ridge_shared"] if numeric else SHARED_CLASSIFIERS["logistic_shared"]
+    )
+    before = cross_fit(exam, factory, folds, 9)
+    changed = replace(exam, branches=(1 - exam.branches[0], *exam.branches[1:]))
+    held = folds[0] == folds[0, 0]
+    np.testing.assert_array_equal(before[held], cross_fit(changed, factory, folds, 9)[held])
+    x[0] = 1e6
+    held[0] = False
+    np.testing.assert_array_equal(before[held], cross_fit(changed, factory, folds, 9)[held])
 
 
 def test_scaling_stays_inside_each_fold(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -363,12 +441,13 @@ def test_regression_holdout_and_noise(name: str) -> None:
     assert not np.array_equal(predicted[~held], alternative[~held])
 
 
-def test_ridge_two_clone_tie() -> None:
+@pytest.mark.parametrize("shared", [False, True])
+def test_ridge_two_clone_tie(shared: bool) -> None:
     """内层只有一个训练克隆时，每档都猜同一常数。手工按克隆等权标准化、用最强正则重新拟合。"""
     x = np.array([[0.0], [2.0], [4.0]])
     y = np.array([-3.0, 2.0, 2.0])
     weights = np.array([1, 0.5, 0.5])
-    model = REGRESSORS["ridge"]()
+    model = SHARED_REGRESSORS["ridge_shared"]() if shared else REGRESSORS["ridge"]()
     model.fit(x, y, weights)
     scaled = StandardScaler().fit_transform(x, sample_weight=weights)
     expected = Ridge(alpha=1000).fit(scaled, y, sample_weight=weights)

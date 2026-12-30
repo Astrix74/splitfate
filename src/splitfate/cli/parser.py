@@ -256,6 +256,13 @@ def _score_options(sub: argparse.ArgumentParser, name: str, zh: bool) -> None:
                 help=purpose + ("，可多次使用" if zh else " (repeatable)"),
             )
         sub.add_argument(
+            "--shared-scale",
+            action="store_true",
+            help="另加一份各列共用尺度的线性模型，适合主成分等同单位特征"
+            if zh
+            else "Add a linear model with one shared scale for features in the same units",
+        )
+        sub.add_argument(
             "--no-learning-curve",
             action="store_true",
             help="不计算学习曲线" if zh else "Skip the learning curve",

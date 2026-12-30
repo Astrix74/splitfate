@@ -12,6 +12,7 @@ from time import monotonic
 from unicodedata import category, east_asian_width
 
 from ...types import Interval, Language
+from ..wording import entry_name
 
 # 先清除成串的颜色、光标和窗口标题指令，余下的单个控制字符再按 Unicode 类别过滤。
 _ESCAPE = re.compile(
@@ -138,7 +139,9 @@ class Page:
             text = text.encode("ascii", "replace").decode()
         return " ".join(text.split())
 
-    def names(self, keys: Iterable[str], limit: int | None = None) -> dict[str, str]:
+    def names(
+        self, keys: Iterable[str], limit: int | None = None, *, entries: bool = False
+    ) -> dict[str, str]:
         """清洗后重名时补序号。给定列宽时保留长名称的首尾，方阵则等排版时再折行。"""
 
         def shorten(name: str, size: int) -> str:
@@ -150,8 +153,15 @@ class Page:
             return left + sep + take_columns(name[::-1], size - 1 - display_width(left))[::-1]
 
         result = {}
-        for i, key in enumerate(keys, 1):
-            name = self.clean(key)
+        labels = {key: entry_name(key, self.zh) if entries else key for key in keys}
+        if entries:
+            # 给翻译后的方法名留足空间，其他成绩单沿用原列宽。
+            translated = [display_width(v) for k, v in labels.items() if k != v]
+            limit = max(
+                9, min(20, self.width // 5), min(self.width // 3, max(translated, default=0))
+            )
+        for i, (key, label) in enumerate(labels.items(), 1):
+            name = self.clean(label)
             if not name or (self.ascii and not name.strip("? ")):
                 name = f"#{i}"
             result[key] = name if limit is None else shorten(name, limit)

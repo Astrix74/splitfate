@@ -16,7 +16,35 @@ from splitfate import Array, load_bench, load_study, run
 from splitfate.cli.main import main
 from splitfate.simulation import write_study
 from tests.cli.examples import read_csv, write_tiny_bench
-from tests.data.paths import QUICKSTART
+from tests.data.paths import HAND, QUICKSTART
+
+
+@pytest.mark.parametrize("study", [False, True])
+def test_shared_scale_command(
+    study: bool,
+    study_path: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    small_forest: None,
+) -> None:
+    """两种配置都能启用共用尺度，终端和网页显示本地化名称，文件保留原键名。"""
+    monkeypatch.setenv("COLUMNS", "80")
+    config = study_path if study else HAND.parent / "numeric/bench.toml"
+    key = "logistic_shared" if study else "ridge_shared"
+    label = "逻辑回归（共用尺度）" if study else "Ridge (shared scale)"
+    args = ["run", str(config), "--shared-scale", "--no-learning-curve", "--no-walk"]
+    args += ["--lang", "zh" if study else "en", "--out", str(tmp_path), "--view", "both"]
+    assert main(args) == 0
+    assert label in capsys.readouterr().out
+    html = (tmp_path / "report.html").read_text()
+    assert label in html and f'data-entry="{key}"' in html
+    path = tmp_path / ("study.json" if study else "result.json")
+    result = json.loads(path.read_text())
+    if study:
+        assert not result["questions"][1]["result"]["entries"]
+        result = result["questions"][0]["result"]
+    assert result["entries"][key]["source"] == "builtin"
 
 
 class _Frequency:

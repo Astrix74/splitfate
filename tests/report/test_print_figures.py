@@ -41,6 +41,30 @@ def _rows(path: Path, numeric: bool) -> None:
             writer.writerow([i, json.dumps(branches), 1 if i == 401 else 0, "{}", "{}"])
 
 
+@pytest.mark.parametrize(
+    "key,zh,en",
+    [
+        ("logistic_shared", "逻辑回归（共用尺度）", "Logistic (shared scale)"),
+        ("ridge_shared", "岭回归（共用尺度）", "Ridge (shared scale)"),
+    ],
+)
+def test_shared_scale_figure(
+    key: str, zh: str, en: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """论文插图在两种语言中使用可读名称，保留新答卷的位置。"""
+    from splitfate.report.print.data import read_results
+    from splitfate.report.print.figures import score_figure
+
+    path = tmp_path / "result.json"
+    data = _single(path)
+    data["entries"][key] = data["entries"].pop("trial")
+    path.write_text(json.dumps(data))
+    (q,) = read_results(path)
+    monkeypatch.setattr("splitfate.report.print.figures._width", lambda s: len(s) * 5)
+    for chinese, label in ((True, zh), (False, en)):
+        assert score_figure(q, chinese).axes[0].get_yticklabels()[-1].get_text() == label
+
+
 def test_print_scores(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """逐行核对点、区间、上限带和零线，连估计值不在区间内的情况也保留原值。"""
     from splitfate.report.print.data import read_results

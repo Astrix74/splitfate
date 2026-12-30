@@ -31,6 +31,7 @@ def _answer(point: Result, zh: bool) -> str:
             else f"The estimated ceiling is {points(point.ceiling.estimate)}. No predictions were submitted."
         )
     name, best = max(point.entries.items(), key=lambda item: item[1].score.estimate)
+    name = wording.entry_name(name, zh)
     lead = (
         f"起点上限估计为 {points(point.ceiling.estimate)} 分。「{escape(name)}」得分最高，拿到 {points(best.score.estimate)} 分。"
         if zh
@@ -107,7 +108,7 @@ def _detail(
     if errors := point.typical_errors:
         items = wording.errors(
             errors.mean_guess,
-            ((name, e.typical_error) for name, e in point.entries.items()),
+            ((wording.entry_name(name, zh), e.typical_error) for name, e in point.entries.items()),
             errors.full_start,
             zh,
         )
@@ -156,7 +157,7 @@ def _navigation_link(
         if point.entries:
             best = max(point.entries, key=lambda s: point.entries[s].score.estimate)
             values[2] = (
-                f"{points(point.entries[best].score.estimate)} <small>{escape(best)}</small>"
+                f"{points(point.entries[best].score.estimate)} <small>{escape(wording.entry_name(best, zh))}</small>"
             )
     else:
         values[1] = "条件对照" if zh else "Conditions"

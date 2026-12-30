@@ -107,7 +107,7 @@ def _overview(rules: ScoreRules, page: Page, study: StudyResult) -> None:
             row.extend(["-", "-"])
         else:
             has_entries = True
-            names = page.names(point.entries, max(9, min(20, page.width // 5)))
+            names = page.names(point.entries, entries=True)
             row.extend([points(point.entries[best].score.estimate), names[best]])
         rows.append(row)
     if not rows:

@@ -12,7 +12,7 @@ import numpy as np
 
 from ..data.tables import read_exam
 from ..errors import InputError
-from ..models.baselines import CLASSIFIERS, REGRESSORS
+from ..models.baselines import CLASSIFIERS, REGRESSORS, SHARED_CLASSIFIERS, SHARED_REGRESSORS
 from ..scoring.breakdown import by_class, split_undecided
 from ..scoring.controls import SHUFFLES, agreement, branch_order_p, shuffled
 from ..scoring.rules import classify_score
@@ -46,7 +46,9 @@ from .inputs import count_clones, input_warnings, selected_branches
 
 # 抽样次数、学习曲线的训练比例与重复次数由判卷规则固定，随成绩一起保存。
 DRAWS = 2000
-_RESERVED = CLASSIFIERS.keys() | REGRESSORS.keys()
+_RESERVED = (
+    CLASSIFIERS.keys() | REGRESSORS.keys() | SHARED_CLASSIFIERS.keys() | SHARED_REGRESSORS.keys()
+)
 
 
 def _clones(
@@ -196,6 +198,7 @@ def run(
     models: Mapping[str, ModelFactory] | None = None,
     predictions: Mapping[str, Table] | None = None,
     learning_curve: bool = True,
+    shared_scale: bool = False,
 ) -> Result:
     """有观测时自动加入内置模型，没有答卷时只算起点上限。"""
     models = models or {}
@@ -207,7 +210,7 @@ def run(
         )
     check_names((*models, *predictions))
     exam, inputs = read_exam(bench, predictions)
-    return grade_exam(bench, exam, inputs, models, learning_curve, {})
+    return grade_exam(bench, exam, inputs, models, learning_curve, {}, shared_scale=shared_scale)
 
 
 def grade_exam(
@@ -217,6 +220,8 @@ def grade_exam(
     models: Mapping[str, ModelFactory],
     learning_curve: bool,
     sources: Mapping[str, Source],
+    *,
+    shared_scale: bool = False,
 ) -> Result:
     """使用一份已对齐的试卷。只有研究内部生成的校准游走可作为第二参照。"""
     walk = "walk_fit" if sources.get("walk_fit") == "walk" else None
@@ -232,8 +237,12 @@ def grade_exam(
             ),
         )
     )
-    builtins = CLASSIFIERS if exam.classes else REGRESSORS
-    factories = {**builtins, **fresh_models(models)} if bench.observations is not None else {}
+    factories: dict[str, ModelFactory] = {}
+    if bench.observations is not None:
+        factories.update(CLASSIFIERS if exam.classes else REGRESSORS)
+        if shared_scale:
+            factories.update(SHARED_CLASSIFIERS if exam.classes else SHARED_REGRESSORS)
+        factories.update(fresh_models(models))
     counts = count_clones(exam)
     graded = np.flatnonzero(exam.graded)
     branches, spreads = selected_branches(exam, graded)

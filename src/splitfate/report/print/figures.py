@@ -17,7 +17,7 @@ from matplotlib.ticker import MultipleLocator
 from ...errors import InputError
 from ...types import Language
 from ..order import branch_labels
-from ..wording import points
+from ..wording import entry_name, points
 from .data import PlotData, read_results
 
 # 排版长度统一用磅，保存时才换算为像素。印刷配色取网页浅色主题。
@@ -87,7 +87,7 @@ def _check_text(families: list[str], questions: list[PlotData], zh: bool) -> Non
         "答卷得分起点上限每个克隆都猜总体比例平均值分支（），按两边一致程度排序" if zh else "",
     ]
     for q in questions:
-        labels.extend(q.scores)
+        labels.extend(entry_name(key, zh) for key in q.scores)
         labels.extend(q.classes)
         if q.clones:
             labels.extend(branch_labels(q.clones, None, len(q.clones), zh)[0])
@@ -125,7 +125,7 @@ def _wrap(text: str, limit: float) -> str:
 
 def score_figure(q: PlotData, zh: bool) -> Figure:
     """用原始分数定位点、区间和上限，刻度和旁注才换成百分制。"""
-    names = [_wrap(s, 120) for s in q.scores]
+    names = [_wrap(entry_name(s, zh), 120) for s in q.scores]
     scores = list(q.scores.values())
     limit = q.ceiling
     values = [0.0, *(x for s in [limit, *scores] for x in (s.estimate, s.low, s.high))]

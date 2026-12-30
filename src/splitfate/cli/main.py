@@ -110,6 +110,7 @@ def _grade(
         task = _load(args)
         answers = _submissions("--predictions", args.predictions)
     curve = not demo and not args.no_learning_curve
+    shared_scale = not demo and args.shared_scale
     if isinstance(task, Study):
         status.update(1, "正在进行数据体检" if zh else "Checking the study data")
         result = run_study(
@@ -119,13 +120,20 @@ def _grade(
             fates=None if demo else _submissions("--fates", args.fates),
             walk=not args.no_walk,
             learning_curve=curve,
+            shared_scale=shared_scale,
             progress=question,
         )
         if not result.questions:
             result = replace(result, checks=named_checks(task, result.checks))
     else:
         status.update(2, "正在判卷" if zh else "Scoring")
-        result = run(task, models=models, predictions=answers, learning_curve=curve)
+        result = run(
+            task,
+            models=models,
+            predictions=answers,
+            learning_curve=curve,
+            shared_scale=shared_scale,
+        )
     return result, answers
 
 

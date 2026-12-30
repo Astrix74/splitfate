@@ -66,10 +66,10 @@ def _score_strips(
             + "".join(f'<line x1="{v}%" x2="{v}%" y1="7%" y2="31%"/>' for v in (a, b))
             + f'<circle cx="{x(estimate)}%" cy="19%" r="3"/>'
         )
-        label = escape(name)
+        label = escape(wording.entry_name(name, zh))
         tip = f"{label} · {labels[1]} {_range(value)} · {labels[2]} {_range(entry.missed)}"
         rows.append(
-            f'{title}<div class="entry" data-entry="{label}" data-tip="{tip}" tabindex="0">'
+            f'{title}<div class="entry" data-entry="{escape(name)}" data-tip="{tip}" tabindex="0">'
             f'<b>{label}</b><svg role="img" aria-label="{tip}"><title>{tip}</title>{shapes}{whisker}</svg>'
             f"<strong>{points(estimate)}</strong><span>{points(entry.missed.estimate)}</span></div>"
         )
@@ -238,7 +238,9 @@ def _axes(
     return grid, axis
 
 
-def line_chart(title: str, fractions: list[float], series: list[tuple[str, list[float]]]) -> str:
+def line_chart(
+    title: str, fractions: list[float], series: list[tuple[str, list[float]]], zh: bool = True
+) -> str:
     """学习曲线按训练量画折线，横坐标按实际间距排列。读屏说明逐点列出每条线的值。"""
     values = [v * 100 for _, row in series for v in row]
     ticks = _ticks(min(values), max(values))
@@ -270,8 +272,9 @@ def line_chart(title: str, fractions: list[float], series: list[tuple[str, list[
             )
         coords = " ".join(f"{x},{height(y * 100)}" for x, y in zip(xs, row, strict=True))
         link = f' data-entry="{escape(name)}"'
+        display = escape(wording.entry_name(name, zh))
         for x, label, value in zip(xs, labels, row, strict=True):
-            tip = f"{escape(name)} · {label} · {points(value)}"
+            tip = f"{display} · {label} · {points(value)}"
             dots.append(
                 f'<circle cx="{x}%" cy="{height(value * 100)}%" r="3.5" fill="var(--{color})" tabindex="0" data-tip="{tip}" aria-label="{tip}"{link}/>'
             )
@@ -279,11 +282,11 @@ def line_chart(title: str, fractions: list[float], series: list[tuple[str, list[
             f'<polyline points="{coords}"{link} {style} fill="none" vector-effect="non-scaling-stroke"/>'
         )
         legend.append(
-            f'<li{link} tabindex="0" data-tip="{escape(name)}"><svg aria-hidden="true"><line x2="100%" y1="50%" y2="50%" {style}/></svg>'
-            f"{marker}{escape(name)}</li>"
+            f'<li{link} tabindex="0" data-tip="{display}"><svg aria-hidden="true"><line x2="100%" y1="50%" y2="50%" {style}/></svg>'
+            f"{marker}{display}</li>"
         )
         data = ", ".join(f"{x}: {points(y)}" for x, y in zip(labels, row, strict=True))
-        description.append(f"{escape(name)} ({data})")
+        description.append(f"{display} ({data})")
     return (
         f'<figure class="chart"><ul>{"".join(legend)}</ul>'
         f'<div class="plot"><div class="grid" aria-hidden="true">{grid}</div>'

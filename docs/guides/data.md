@@ -44,6 +44,8 @@ uv run splitfate check data/study.toml
 uv run splitfate run data/study.toml --view both --out out/culture
 ```
 
+主成分等特征的单位相同时，给 `run` 加 `--shared-scale`，可以多比较一份各列共用尺度的逻辑回归（数值题为岭回归）。这样能保留各列原有的大小差别，单位不同时不适用。用 Python 时给 `run` 或 `run_study` 传 `shared_scale=True`。
+
 研究汇总保存在 `study.json`。预测题的逐克隆结果在 `clones-<key>.csv`，加 `--view web` 或 `--view both` 会把所有题的成绩和条件对照写进同一份离线网页 `report.html`，打开后按 `P` 即可演示。多道题中只算一道时用 `--question` 选取它的 `key`。提交预测表、逐细胞命运表或导出分组时一次只选一道题。
 
 ## 两张通用表

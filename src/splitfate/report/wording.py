@@ -190,6 +190,15 @@ def text(pair: tuple[str, str], zh: bool) -> str:
     return pair[0] if zh else pair[1]
 
 
+def entry_name(key: str, zh: bool) -> str:
+    """把共用尺度的答卷键转为可读名称，其他答卷沿用原名。"""
+    if key == "logistic_shared":
+        return "逻辑回归（共用尺度）" if zh else "Logistic (shared scale)"
+    if key == "ridge_shared":
+        return "岭回归（共用尺度）" if zh else "Ridge (shared scale)"
+    return key
+
+
 def conclusion(code: str, zh: bool) -> str:
     """将已判定的结论代码译成给读者的完整解释。"""
     return text(_CONCLUSIONS[code], zh)

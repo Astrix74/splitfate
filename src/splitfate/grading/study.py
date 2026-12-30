@@ -128,6 +128,7 @@ def _score(
     fates: Mapping[str, Table],
     walk: bool,
     learning_curve: bool,
+    shared_scale: bool,
 ) -> QuestionResult:
     """把游走和逐细胞命运转成普通预测表，连同其他答卷交给同一道题判分。"""
     exam, files = read_exam(bench, predictions)
@@ -140,7 +141,9 @@ def _score(
         predictions={**answers, **exam.predictions},
         ignored_predictions={**dict.fromkeys(answers, 0), **exam.ignored_predictions},
     )
-    result = grade_exam(bench, exam, files, models, learning_curve, sources)
+    result = grade_exam(
+        bench, exam, files, models, learning_curve, sources, shared_scale=shared_scale
+    )
     warnings = list(result.warnings)
     if warn_coordinates(study, question):
         warnings.append("coordinate_leakage")
@@ -225,6 +228,8 @@ def run_study(
     walk: bool = True,
     learning_curve: bool = True,
     progress: Callable[[int, int, str], None] | None = None,
+    *,
+    shared_scale: bool = False,
 ) -> StudyResult:
     """先体检再依次计算选中的题。未放行的停止项只返回体检结果，不训练任何模型。"""
     models, predictions, fates = models or {}, predictions or {}, fates or {}
@@ -257,6 +262,7 @@ def run_study(
                     fates,
                     walk,
                     learning_curve,
+                    shared_scale,
                 )
                 assert answer.result is not None
                 inputs.extend(answer.result.inputs)

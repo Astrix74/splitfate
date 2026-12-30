@@ -16,6 +16,34 @@ from tests.data.paths import HAND, QUICKSTART
 from tests.grading.examples import two_clones
 
 
+@pytest.mark.parametrize("numeric", [False, True])
+def test_shared_scale_default(numeric: bool, small_forest: None) -> None:
+    """只在显式启用且有观测时增加内置线性模型，原有答卷的预测和成绩逐一相同。"""
+    config = HAND.parent / "numeric" if numeric else QUICKSTART
+    bench = replace(load_bench(config / "bench.toml"), folds=2, repeats=1)
+    first = "ridge" if numeric else "logistic"
+    extra = first + "_shared"
+    default = run(bench, learning_curve=False)
+    enabled = run(bench, learning_curve=False, shared_scale=True)
+    assert list(default.entries) == [first, "forest"]
+    assert list(enabled.entries) == [first, "forest", extra]
+    assert enabled.entries[extra].source == "builtin"
+    for name, entry in default.entries.items():
+        assert enabled.entries[name] == entry
+        for a, b in zip(default.clones, enabled.clones, strict=True):
+            assert a.forecasts[name] == b.forecasts[name]
+    assert not run(replace(bench, observations=None), shared_scale=True).entries
+
+
+@pytest.mark.parametrize("name", ["logistic_shared", "ridge_shared"])
+def test_shared_scale_names(name: str) -> None:
+    """两种共用尺度名称始终保留，模型和预测表都不能冒用。"""
+    with pytest.raises(InputError, match=name):
+        run(two_clones(), models={name: Mock})
+    with pytest.raises(InputError, match=name):
+        run(two_clones(), predictions={name: "missing.csv"}, shared_scale=True)
+
+
 def test_no_observations() -> None:
     """无观测时可只求上限，也可给手算答卷判分，第一份外部答卷是固定基准。"""
     bench = load_bench(HAND / "bench.toml")

@@ -210,7 +210,7 @@ def question(
     rules: ScoreRules, page: Page, result: Result, *, study: bool, branch: str | None = None
 ) -> dict[str, str]:
     """先画上限和成绩条，再解释差距与训练量。后续分层与对照沿用同一份答卷简称。"""
-    names = page.names(result.entries, max(9, min(20, page.width // 5)))
+    names = page.names(result.entries, entries=True)
     _header(page, result, study, branch)
     _single(rules, page, result, names, study)
     if errors := result.typical_errors:

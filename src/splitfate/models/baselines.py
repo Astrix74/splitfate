@@ -84,20 +84,22 @@ def _clone_sizes(weight: Array) -> Array:
     return np.array(sizes)
 
 
-def _fit_scaler(x: Array, weight: Array) -> StandardScaler:
-    """常数列的方差已知为零。先精确居中再拟合，避免加权求和把方差算成负数。"""
+def _fit_scaler(x: Array, weight: Array, shared_scale: bool) -> StandardScaler:
+    """按克隆等权拟合训练折的均值和方差，再决定各列是否共用一个尺度。"""
     constant = (x == x[0]).all(axis=0)
-    if not constant.any():
-        return StandardScaler().fit(x, sample_weight=weight)
-    centered = x.copy()
-    centered[:, constant] = 0
+    # 常数列先精确居中，避免加权求和算出负方差。变换时仍减去原始常量。
+    centered = x
+    if constant.any():
+        centered = x.copy()
+        centered[:, constant] = 0
     scaler = StandardScaler().fit(centered, sample_weight=weight)
-    # 变换仍接收原始特征。常数列按训练常量居中，零方差对应的尺度已是 1。
     scaler.mean_[constant] = x[0, constant]
+    if shared_scale:
+        scaler.scale_.fill(np.sqrt(scaler.var_.mean()) or 1.0)
     return scaler
 
 
-def _choose_alpha(x: Array, y: Array, weight: Array) -> float:
+def _choose_alpha(x: Array, y: Array, weight: Array, shared_scale: bool) -> float:
     """只在当前训练克隆内再分三折，按所有验证克隆的平均预测损失选正则强度。两个克隆时互相验证。"""
     candidates = (1000.0, 100.0, 10.0, 1.0)
     numeric = y.ndim == 1
@@ -112,7 +114,7 @@ def _choose_alpha(x: Array, y: Array, weight: Array) -> float:
         held = assignment == fold
         test = np.repeat(held, sizes)
         train = ~test
-        scaler = _fit_scaler(x[train], weight[train])
+        scaler = _fit_scaler(x[train], weight[train], shared_scale)
         x_train = scaler.transform(x[train])
         x_test = scaler.transform(x[test])
         # 标签在同一克隆内相同，预测则要先将该克隆各行取平均，再计算损失。
@@ -133,14 +135,18 @@ def _choose_alpha(x: Array, y: Array, weight: Array) -> float:
 class _Linear:
     """先用内层验证选正则强度，再用整份训练折重新标准化并拟合。"""
 
+    def __init__(self, *, shared_scale: bool = False) -> None:
+        """内外层采用同一缩放规则，各自只在训练数据上估计尺度。"""
+        self.shared_scale = shared_scale
+
     def fit(self, x: Array, y: Array, weight: Array) -> None:
         """标准化和训练都按克隆等权，避免观测较多的克隆主导结果。"""
-        self.model = _linear(_choose_alpha(x, y, weight), y.ndim == 1)
-        self.scaler = _fit_scaler(x, weight)
+        self.model = _linear(_choose_alpha(x, y, weight, self.shared_scale), y.ndim == 1)
+        self.scaler = _fit_scaler(x, weight, self.shared_scale)
         self.model.fit(self.scaler.transform(x), y, weight)
 
     def predict(self, x: Array) -> Array:
-        """留出观测只用训练折的均值和标准差变换。"""
+        """留出观测只用训练折的均值和尺度变换。"""
         return self.model.predict(self.scaler.transform(x))
 
 
@@ -154,3 +160,7 @@ REGRESSORS: Mapping[str, ModelFactory] = {
     "ridge": _Linear,
     "forest": lambda: _Regressor(RandomForestRegressor(**_FOREST)),
 }
+SHARED_CLASSIFIERS: Mapping[str, ModelFactory] = {
+    "logistic_shared": lambda: _Linear(shared_scale=True),
+}
+SHARED_REGRESSORS: Mapping[str, ModelFactory] = {"ridge_shared": lambda: _Linear(shared_scale=True)}

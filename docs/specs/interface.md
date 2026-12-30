@@ -16,7 +16,7 @@
 | export | 研究配置、`--out 目录` | 标准格式 |
 | check | 两种配置之一 | 体检、克隆数和提醒 |
 | split | 一道题、`--out 文件`，可加 `--folds 目录` | `clone,graded,repeat,fold` 和可选的逐折数组 |
-| run | 配置，可加 `--question 键`、`--model NAME=FILE.py:OBJECT`、`--predictions 名=文件`、`--fates 名=文件`、`--no-walk`、`--no-learning-curve` | 成绩单，用 `--out 目录` 指定保存位置 |
+| run | 配置，可加 `--question 键`、`--model NAME=FILE.py:OBJECT`、`--predictions 名=文件`、`--fates 名=文件`、`--shared-scale`、`--no-walk`、`--no-learning-curve` | 成绩单，用 `--out 目录` 指定保存位置 |
 | demo | 无需指定数据 | [模拟数据](demos.md)和成绩单 |
 | figure | `RESULT.json --out 目录`，研究可加 `--question KEY` | 每道预测题的[论文插图](report.md)，各存 PDF 和 300 dpi PNG |
 
@@ -45,7 +45,7 @@ result.clones[0].clone  # 第一条 CloneResult 的克隆编号
 
 `inspect_study(study)` 只体检，返回一组 `Check`。例如从中选择 `code == "collisions"` 的项，读取 `values` 里的跨批次同名率和假姐妹占比。它不放行异常，也不改变研究。
 
-`run_study(study, questions=None, models=None, predictions=None, fates=None, walk=True, learning_curve=True, progress=None)` 中，questions 是题目键的序列，progress 接收当前序号、总题数和名称。`run` 接受 Bench、模型工厂映射、预测表映射和学习曲线开关。表可用路径或列名到数组的映射。`split_shares` 的数组约定见[计分](scoring.md)。
+`run_study(study, questions=None, models=None, predictions=None, fates=None, walk=True, learning_curve=True, progress=None, *, shared_scale=False)` 中，questions 是题目键的序列，progress 接收当前序号、总题数和名称。`shared_scale=True` 等同命令行的 `--shared-scale`，多交一份[共用尺度的线性模型](models.md#内置方法)。`run` 接受 Bench、模型工厂映射、预测表映射，以及学习曲线和共用尺度的开关。表可用路径或列名到数组的映射。`split_shares` 的数组约定见[计分](scoring.md)。
 
 `summarize(result)` 只取内存中的汇总。`show(result, lang="zh")` 打印成绩，`save(result, folder, html=False, lang="zh")` 写文件。传 `html=True` 同时保存网页。
 
