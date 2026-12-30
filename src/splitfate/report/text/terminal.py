@@ -1,7 +1,8 @@
 """把已判好的成绩排成终端可直接打印的文本，分数、结论和提醒与网页共用。"""
 
-from ..types import Language, Result, ScoreRules, StudyResult
-from . import wording
+from ...types import Language, Result, ScoreRules, StudyResult
+from .. import wording
+from ..wording import span
 from .details import (
     controls,
     show_breakdown,
@@ -11,7 +12,6 @@ from .details import (
     show_gains,
 )
 from .layout import Page, display_width, pad
-from .wording import span
 
 
 def _notes(page: Page, messages: list[str]) -> None:

@@ -3,7 +3,7 @@
 import math
 from dataclasses import dataclass, field
 
-from ..errors import InputError, Location
+from ..errors import InputError, Location, ScaleError
 from .sheets import Sheet, check_spelling
 
 # 分支按类别或数值归集权重，保留每条记录供稳定求和和拆分使用。
@@ -82,7 +82,7 @@ def class_proportions(branch: _Branch, classes: tuple[str, ...]) -> list[float]:
 def check_magnitude(value: float, limit: float, where: Location) -> None:
     """结局和预测共用评估克隆的尺度，指出越界记录在原表中的位置。"""
     if abs(value) > limit:
-        raise InputError(
+        raise ScaleError(
             f"{where.zh}，value 列绝对值超过评估克隆变化幅度的 10 亿倍，差别太小，算不准。"
             "请先从所有结局和预测中减去同一个数。",
             f"In {where.en}, the magnitude in value exceeds a billion times the "
@@ -109,7 +109,7 @@ def numeric_limit(outcomes: Outcomes, eligible: set[str], low: float, high: floa
 
     # 有效重抽样的总变异可能只有原来的 1e-12 倍。这个下限让最大预测损失除以它后仍是有限数。
     if deviation < 1e-46:
-        raise InputError(
+        raise ScaleError(
             f"{outcomes.where.zh}，value 列的变化幅度太小，算不准。"
             "请给结局和预测换个单位，让数值的差别变大。",
             f"In {outcomes.where.en}, the variation in value is too small to score "

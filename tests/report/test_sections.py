@@ -9,7 +9,7 @@ from html.parser import HTMLParser
 
 import pytest
 
-from splitfate.report.html import render
+from splitfate.report.web.html import render
 from splitfate.scoring.rules import RULES
 from splitfate.types import InputFile, Language
 from tests.data.samples import negative_result, single_result, study_result

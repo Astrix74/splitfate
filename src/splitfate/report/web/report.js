@@ -288,33 +288,33 @@ document.addEventListener("keydown", e => {
   e.preventDefault();
 });
 
-// 屏幕左侧回看，右侧前进。滑动后忽略紧随其来的合成点击。
+// 横滑只取消本次触摸的默认点击。下一次操作可以来自触摸、键盘或鼠标。
 let start = null;
-let swiped = false;
 stage.addEventListener("touchstart", e => {
-  start = e.touches[0];
-  swiped = false;
+  start = e.touches.length === 1 ? e.touches[0] : null;
 }, {passive: true});
+stage.addEventListener("touchcancel", () => { start = null; });
 stage.addEventListener("touchend", e => {
   if (!start) return;
   const end = e.changedTouches[0];
   const dx = end.clientX - start.clientX;
-  swiped = Math.abs(dx) > Math.max(45, Math.abs(end.clientY - start.clientY));
-  if (swiped) go(index + (dx < 0 ? 1 : -1));
+  const dy = end.clientY - start.clientY;
   start = null;
-});
+  if (Math.abs(dx) > Math.max(45, Math.abs(dy))) {
+    if (e.cancelable) e.preventDefault();
+    go(index + (dx < 0 ? 1 : -1));
+  }
+}, {passive: false});
 stage.addEventListener("click", e => {
   const link = e.target.closest("nav a");
   if (link) {
     e.preventDefault();
-    if (!swiped) go(pages.findIndex(page => page.question?.id === link.hash.slice(1)));
-    swiped = false;
+    go(pages.findIndex(page => page.question?.id === link.hash.slice(1)));
     return;
   }
-  if (!swiped && !e.target.closest("summary") && !window.getSelection().toString()) {
+  if (!e.target.closest("summary") && !window.getSelection().toString()) {
     go(index + (e.clientX < innerWidth / 3 ? -1 : 1));
   }
-  swiped = false;
 });
 
 // 打印时展开折叠内容，打印结束恢复读者的原选择。

@@ -97,7 +97,22 @@ def test_study_files(tmp_path: Path) -> None:
     assert data["schema_version"] == 3
     assert data["checks"][1]["values"]["pairs"] == 120
     fate, compare = data["questions"]
-    assert set(fate) == {"name", "key", "result", "strata", "variants", "conditions"}
+    assert set(fate) == {
+        "name",
+        "key",
+        "result",
+        "strata",
+        "variants",
+        "conditions",
+        "branch",
+        "question",
+        "shared",
+        "unit",
+    }
+    original = study.questions[0]
+    assert fate["branch"] == original.branch
+    for field in ("question", "shared", "unit"):
+        assert fate[field] == getattr(original.result.bench, field)
     assert fate["strata"][1]["clones"] == 12 and fate["variants"][1]["ceiling"] is None
     point = fate["result"]
     assert not {"clones", "time", "bench", "inputs", "settings", "software"}.intersection(point)

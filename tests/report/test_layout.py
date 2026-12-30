@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from splitfate.report.layout import Progress
-from splitfate.report.terminal import render
+from splitfate.report.text.layout import Progress
+from splitfate.report.text.terminal import render
 from splitfate.scoring.rules import RULES
 from splitfate.types import Language
 from tests.data.samples import negative_result, single_result
@@ -47,7 +47,7 @@ def test_progress_clock_and_width(
     monkeypatch.setenv("COLUMNS", "80")
     monkeypatch.setattr(sys.stderr, "isatty", lambda: True)
     now = 10.0
-    monkeypatch.setattr("splitfate.report.layout.monotonic", lambda: now)
+    monkeypatch.setattr("splitfate.report.text.layout.monotonic", lambda: now)
     status = Progress(4, False)
     try:
         now += 65.9

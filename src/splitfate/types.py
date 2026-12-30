@@ -405,7 +405,7 @@ class QuestionResult:
     strata: tuple[Stratum, ...] = ()
     variants: tuple[Variant, ...] = ()
     conditions: tuple[ConditionPair, ...] = ()
-    branch: str | None = None  # 为成绩单提供分支名称，不改变逐克隆表或汇总格式。
+    branch: str | None = None  # 成绩单用它区分培养孔、小鼠等分支。
 
 
 @dataclass(frozen=True)

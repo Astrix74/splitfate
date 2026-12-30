@@ -281,3 +281,20 @@ def test_csv_aliases_and_days(tmp_path: Path) -> None:
     cells = load_study(path).cells
     assert cells.day[4] == 4 and cells.day[5] == 6
     assert cells.type[4] == "" and cells.columns["well"][4] == "a"
+
+
+@pytest.mark.parametrize("marker", ["NA", "nan", "-1"])
+def test_memory_missing(marker: str) -> None:
+    """直接交内存表时不能把未测到条码的细胞聚成一个大克隆。"""
+    from splitfate import Cells, Question, Study
+
+    c = Cells(
+        np.array(list("abcdef")),
+        np.repeat(["clone1", "clone2", marker], 2),
+        np.ones(6),
+        np.array(list("AABBAB")),
+        {"well": np.array(list("121212"))},
+    )
+    q = Question("fate", "类型", "观察什么", "两孔", (1,), "well")
+    with pytest.raises(InputError, match="空字符串"):
+        make_bench(Study("样例", c, (q,)), q)

@@ -273,3 +273,19 @@ def test_extreme_public_formula(small: bool) -> None:
             assert "单位" in str(exc)
         else:
             assert result == (1.0, 0.0, 0.0)
+
+
+def test_public_numeric_limits() -> None:
+    """分支内方差计入尺度，过大的整数偏移须在给出错误分数前拒绝。"""
+    y = np.array([[0, 1], [2, 3]], dtype=np.int64)
+    f = np.array([0, 2], dtype=np.int64)
+    assert split_shares(y, f)[0] == pytest.approx(7 / 9)
+    with pytest.raises(ValueError, match="减去"):
+        split_shares(y + 10**16, f + 10**16)
+    with pytest.raises(ValueError, match="单位"):
+        split_shares(y * 1e-50, f * 1e-50)
+    with pytest.raises(ValueError, match="减去"):
+        split_shares(y, f + 10**10)
+    assert split_shares(np.zeros_like(y), np.full(2, 1e9), np.ones_like(y))[0] == pytest.approx(
+        -1e18
+    )

@@ -8,9 +8,9 @@ from types import SimpleNamespace
 import pytest
 
 from splitfate import load_bench, run
-from splitfate.report import html as report
 from splitfate.report import wording
-from splitfate.report.terminal import render
+from splitfate.report.text.terminal import render
+from splitfate.report.web import html as report
 from splitfate.scoring.rules import RULES
 from splitfate.types import Interval, Language, WarningCode
 from tests.data.samples import negative_result, single_result, study_result

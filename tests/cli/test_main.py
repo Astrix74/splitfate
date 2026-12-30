@@ -190,7 +190,7 @@ def test_study_commands(
     assert "clones-pair.csv" not in output.out and "clones-<key>" not in output.out
     limit, pair = json.loads((out / "study.json").read_bytes())["questions"]
     assert limit["key"] == "limit" and len(read_csv(out / "clones-limit.csv")) == 89
-    assert "branch" not in limit
+    assert limit["branch"] == "well" and limit["question"] == "起点能决定多少？"
     assert pair["key"] == "pair" and pair["conditions"] and pair["result"] is None
 
     page = out / "report.html"

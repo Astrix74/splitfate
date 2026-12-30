@@ -71,6 +71,7 @@ def _bits(a: Array, b: Array) -> None:
 
 
 @pytest.mark.parametrize("numeric", [False, True])
+@pytest.mark.usefixtures("small_forest")
 def test_model_routes(tmp_path: Path, numeric: bool) -> None:
     """逐折对照实收数组，逆序交表后逐克隆比较三种入口的预测和得分。"""
     config = _bench(tmp_path, numeric)
@@ -280,6 +281,7 @@ def test_model_input_errors(tmp_path: Path, lang: str, capsys: pytest.CaptureFix
 
 
 @pytest.mark.parametrize("method", ["fit", "predict"])
+@pytest.mark.usefixtures("small_forest")
 def test_model_traceback(tmp_path: Path, method: str, capsys: pytest.CaptureFixture[str]) -> None:
     """模型自身抛错时保留用户文件、方法和原始异常。"""
     config = _bench(tmp_path)

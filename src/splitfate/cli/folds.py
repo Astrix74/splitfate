@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from ..errors import InputError
-from ..models.baselines import fold_numbers, iter_folds, training_targets
+from ..models.folds import fold_numbers, iter_folds, training_targets
 from ..types import Bench, Exam
 from .paths import printable
 

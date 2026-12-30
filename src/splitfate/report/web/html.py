@@ -5,7 +5,7 @@ from hashlib import sha256
 from html import escape
 from importlib.resources import files
 
-from ..types import (
+from ...types import (
     Language,
     QuestionResult,
     Result,
@@ -13,13 +13,13 @@ from ..types import (
     StudyResult,
     day_label,
 )
-from . import wording
+from .. import wording
+from ..wording import points, span
 from .figures import outcomes, ruler
 from .guide import limitations, reading_guide, score_notes
-from .web.layout import estimate
-from .web.metadata import checks, settings
-from .web.sections import analysis, conditions
-from .wording import points, span
+from .layout import estimate
+from .metadata import checks, settings
+from .sections import analysis, conditions
 
 
 def _answer(point: Result, zh: bool) -> str:

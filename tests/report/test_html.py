@@ -7,8 +7,9 @@ from pathlib import Path
 import pytest
 
 from splitfate import save
-from splitfate.report import overview, terminal, wording
-from splitfate.report.html import render
+from splitfate.report import wording
+from splitfate.report.text import overview, terminal
+from splitfate.report.web.html import render
 from splitfate.scoring.rules import RULES
 from splitfate.types import Check, Interval, Language
 from tests.data.samples import single_result, study_result

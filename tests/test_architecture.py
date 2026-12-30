@@ -64,7 +64,7 @@ def _dependency(source: str, target: str) -> str | None:
     root = target.partition(".")[0]
     if root in _SCRIPTS:
         return f"核心代码不能引用外部脚本 {root}"
-    if root == "matplotlib" and source == "splitfate.report.print_figures":
+    if root == "matplotlib" and source == "splitfate.report.print.figures":
         return None
     if root in sys.stdlib_module_names or root in {"numpy", "scipy", "sklearn", "h5py"}:
         return None
@@ -76,6 +76,18 @@ def _dependency(source: str, target: str) -> str | None:
         return None if target == "splitfate.cli.main" else f"启动文件不应引用 {target}"
     a, b = _unit(source), _unit(target)
     if a == b:
+        left = source.split(".")[2:3]
+        right = target.split(".")[2:3]
+        if a == "report":
+            channels = {"text", "web", "print"}
+            if right and right[0] in channels and left != right and left != ["output"]:
+                return f"展示渠道交叉引用 {source} -> {target}"
+        if (
+            a == "models"
+            and left != right
+            and (left == ["folds"] or (left == ["fitting"] and right == ["baselines"]))
+        ):
+            return f"分折或拟合依赖了具体模型 {source} -> {target}"
         return None
     if _LAYERS[b] >= _LAYERS[a]:
         reason = "同层引用" if _LAYERS[a] == _LAYERS[b] else "反向引用"
@@ -203,6 +215,17 @@ def _cycle(graph: dict[str, set[str]]) -> str | None:
     return None
 
 
+def test_responsibilities() -> None:
+    """分折和拟合相互独立于具体模型，三个输出渠道只共用上级的排序和措辞。"""
+    packages = ("text", "web", "print")
+    for name in ("folds", "fitting", "baselines"):
+        assert f"splitfate.models.{name}" in _MODULES
+    for package in packages:
+        assert f"splitfate.report.{package}" in _MODULES
+    assert _dependency("splitfate.models.folds", "splitfate.models.baselines")
+    assert _dependency("splitfate.report.web.html", "splitfate.report.print.figures")
+
+
 def test_layers() -> None:
     """检查所有核心模块和外部脚本，一次报告全部非法导入和发现的环。"""
     public = _public_names()
@@ -280,13 +303,13 @@ def test_package_cycle() -> None:
     """同包导入可单向使用，补上回边后要能指出跨子包的环。"""
     graph: dict[str, set[str]] = {}
     for file, code in [
-        ("html.py", "from .web import sections"),
-        ("web/sections.py", "def render():\n    from .. import figures as svg"),
-        ("figures.py", "import splitfate.report.html"),
+        ("web/html.py", "from . import sections"),
+        ("web/sections.py", "def render():\n    from . import figures as svg"),
+        ("web/figures.py", "import splitfate.report.web.html"),
     ]:
         assert _cycle(graph) is None
         assert not _check(Path("src/splitfate/report") / file, code, set(), graph)
     cycle = _cycle(graph)
     assert cycle and all(
-        name in cycle for name in ("report.html", "report.web.sections", "report.figures")
+        name in cycle for name in ("report.web.html", "report.web.sections", "report.web.figures")
     )

@@ -11,8 +11,9 @@ from typing import get_args
 
 import pytest
 
-from splitfate.report import html as report
-from splitfate.report import overview, terminal, wording
+from splitfate.report import wording
+from splitfate.report.text import overview, terminal
+from splitfate.report.web import html as report
 from splitfate.scoring.rules import RULES
 from splitfate.types import Language, WarningCode
 from tests.data.samples import single_result, study_result
@@ -113,7 +114,19 @@ window.onload = () => {
     if (next.disabled) break;
     next.click();
   }
-  document.body.textContent = JSON.stringify(pages);
+  // 浏览器不发合成点击时，横滑回上一页，下一次独立点击仍须能回到末页。
+  const stage = doc.getElementById("stage");
+  const gesture = (type, key, x) => {
+    const event = new Event(type, {cancelable: true});
+    Object.defineProperty(event, key, {value: [{clientX: x, clientY: 100}]});
+    return stage.dispatchEvent(event);
+  };
+  gesture("touchstart", "touches", 70);
+  const defaultAllowed = gesture("touchend", "changedTouches", 300);
+  const returned = !doc.getElementById("next").disabled;
+  stage.dispatchEvent(new MouseEvent("click", {clientX: 350, bubbles: true}));
+  const last = doc.getElementById("next").disabled;
+  document.body.textContent = JSON.stringify({pages, returned, last, defaultAllowed});
 };
 </script>""",
         encoding="utf-8",
@@ -147,7 +160,10 @@ window.onload = () => {
         limit.cancel()
         process.kill()
     dom = "".join(lines)
-    pages = json.loads(unescape(dom.split("<body>")[1].split("</body>")[0]))
+    assert "<body>" in dom, "Chrome 未返回完整测试页，请检查本机浏览器权限。"
+    output = json.loads(unescape(dom.split("<body>")[1].split("</body>")[0]))
+    assert output["returned"] and output["last"] and not output["defaultAllowed"]
+    pages = output["pages"]
     assert pages[-1][0] == "limits"
     target = "ceiling"
     assert sum(kind == target for kind, *_ in pages) > 1

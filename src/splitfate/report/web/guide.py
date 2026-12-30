@@ -2,13 +2,13 @@
 
 from html import escape
 
-from ..types import (
+from ...types import (
     Result,
     ScoreRules,
     Source,
 )
-from . import wording
-from .web.layout import estimate
+from .. import wording
+from .layout import estimate
 
 _SOURCES: dict[Source, tuple[str, str]] = {
     "builtin": ("内置模型", "Built-in model"),

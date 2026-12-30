@@ -9,14 +9,16 @@ from typing import cast
 import numpy as np
 
 from ..data.tables import read_exam
+from ..errors import ScaleError
 from ..scoring.controls import agreement
-from ..scoring.shares import grade
+from ..scoring.shares import check_scale, grade
 from ..types import (
     Array,
     Bench,
     ConditionPair,
     Exam,
     Grade,
+    Interval,
     Question,
     Result,
     Stratum,
@@ -53,8 +55,11 @@ def _subset(
     if spreads is None:
         if np.count_nonzero(values.sum(axis=0)) < 2:
             return None
-    elif np.ptp(values) == 0 and not np.any(np.concatenate(spreads)):
-        return None
+    else:
+        try:
+            check_scale(branches, list(forecasts.values()), spreads)
+        except ValueError:
+            return None
     return grade(branches, forecasts, DRAWS, seed, spreads)
 
 
@@ -113,7 +118,10 @@ def _by_batch(bench: Bench, outcomes: dict[str, Array]) -> Variant:
         "branch": outcomes["branch"][used],
         key: values,
     }
-    exam, _ = read_exam(replace(bench, observations=None, outcomes=data), {})
+    try:
+        exam, _ = read_exam(replace(bench, observations=None, outcomes=data), {})
+    except ScaleError:
+        return Variant("split_batch", n, None)
     scores = grade(exam.branches, {}, DRAWS, bench.seed, exam.spreads)
     return Variant("split_batch", n, scores.ceiling)
 
@@ -169,3 +177,30 @@ def compare_conditions(bench: Bench) -> tuple[ConditionPair, ...]:
                 _, score = agreement(totals, [(a, b)], DRAWS, bench.seed, least=20)
         result.append(ConditionPair(str(conditions[a]), str(conditions[b]), count, score))
     return tuple(result)
+
+
+def paired_scores(
+    reference: Result, baseline: str, candidate: Result, methods: Sequence[str]
+) -> dict[str, Interval]:
+    """类别题换参照时按克隆编号对齐已有留出预测。直接使用各孔比例，保留仅见于训练集的类别。"""
+    left = {row.clone: row for row in reference.clones}
+    right = {row.clone: row for row in candidate.clones}
+    if (
+        not reference.classes
+        or reference.classes != candidate.classes
+        or left.keys() != right.keys()
+        or len(left) != len(reference.clones)
+        or len(right) != len(candidate.clones)
+        or any(left[k].branches != right[k].branches for k in left)
+    ):
+        raise ValueError("评估克隆、类别或分支结局不一致，无法配对。")
+    keys = sorted(left)
+    branches = [np.array(list(left[k].branches.values())) for k in keys]
+    forecasts = {"0": np.array([left[k].forecasts[baseline] for k in keys])}
+    for i, name in enumerate(methods, 1):
+        forecasts[str(i)] = np.array([right[k].forecasts[name] for k in keys])
+    seed = reference.settings["seed"]
+    if not isinstance(seed, int):
+        raise TypeError("参照结果缺少用于配对的种子。")
+    result = grade(branches, forecasts, DRAWS, seed)
+    return {name: result.entries[str(i)].versus_baseline for i, name in enumerate(methods, 1)}

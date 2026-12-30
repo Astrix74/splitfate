@@ -43,8 +43,8 @@ def _rows(path: Path, numeric: bool) -> None:
 
 def test_print_scores(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """逐行核对点、区间、上限带和零线，连估计值不在区间内的情况也保留原值。"""
-    from splitfate.report.print_data import read_results
-    from splitfate.report.print_figures import score_figure
+    from splitfate.report.print.data import read_results
+    from splitfate.report.print.figures import score_figure
 
     path = tmp_path / "result.json"
     raw = _single(path)
@@ -71,7 +71,7 @@ def test_print_scores(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert {f"{s['estimate'] * 100:.1f}" for s in scores} <= {t.get_text() for t in ax.texts}
     assert ax.get_xlabel() == "Score (0 = predicting the overall proportions for every clone)"
     # 此处只检查中文文案，宽度按全角估算，测试机器无需安装中文字体。
-    monkeypatch.setattr("splitfate.report.print_figures._width", lambda s: len(s) * 8)
+    monkeypatch.setattr("splitfate.report.print.figures._width", lambda s: len(s) * 8)
     assert score_figure(q, True).axes[0].get_xlabel() == "得分（0 分 = 每个克隆都猜总体比例）"
     np.testing.assert_allclose(ax.get_xticks() * 5, np.round(ax.get_xticks() * 5))
     r, g, b = to_rgb(dots.get_color())
@@ -87,8 +87,8 @@ def test_print_scores(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.parametrize("numeric", [False, True])
 def test_print_outcomes(tmp_path: Path, numeric: bool) -> None:
     """两类题均保留全部克隆，分支比例或成对的点与排序后的明细逐行吻合。"""
-    from splitfate.report.print_data import read_results
-    from splitfate.report.print_figures import outcome_figure, score_figure
+    from splitfate.report.print.data import read_results
+    from splitfate.report.print.figures import outcome_figure, score_figure
 
     path = tmp_path / "result.json"
     raw = _single(path)
@@ -128,7 +128,7 @@ def test_print_outcomes(tmp_path: Path, numeric: bool) -> None:
 
 def test_print_palette() -> None:
     """模拟后只比较明度，避免依赖观察者分辨相近色相。15 是本项目的印刷下限。"""
-    from splitfate.report.print_figures import _COLORS
+    from splitfate.report.print.figures import _COLORS
 
     # Machado 等（2009）三种色觉缺陷的最高强度矩阵，在线性 RGB 上模拟红、绿、蓝色盲。
     # https://raw.githubusercontent.com/njsmith/colorspacious/master/colorspacious/cvd.py
@@ -166,8 +166,8 @@ def test_ceiling_label(tmp_path: Path, estimate: float, align: str) -> None:
     """上限标注锚定竖线，靠近左右端时向内对齐，避免撞上表头。"""
     from matplotlib.backends.backend_agg import FigureCanvasAgg
 
-    from splitfate.report.print_data import read_results
-    from splitfate.report.print_figures import score_figure
+    from splitfate.report.print.data import read_results
+    from splitfate.report.print.figures import score_figure
 
     path = tmp_path / "result.json"
     _single(path)
@@ -187,8 +187,8 @@ def test_ceiling_label(tmp_path: Path, estimate: float, align: str) -> None:
 
 def test_clone_height(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """覆盖少量、压缩到 90 mm、每行只剩一个像素的三档图高，数量取实际行数。"""
-    from splitfate.report.print_data import read_results
-    from splitfate.report.print_figures import outcome_figure
+    from splitfate.report.print.data import read_results
+    from splitfate.report.print.figures import outcome_figure
     from splitfate.types import CloneResult
 
     path = tmp_path / "result.json"
@@ -201,15 +201,15 @@ def test_clone_height(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         assert ax.get_position().height * fig.get_figheight() * 72 == pytest.approx(height)
         assert f"n = {n}" in ax.get_ylabel()
         assert len(ax.lines[0].get_xdata()) == n
-    monkeypatch.setattr("splitfate.report.print_figures._width", lambda s: len(s) * 8)
+    monkeypatch.setattr("splitfate.report.print.figures._width", lambda s: len(s) * 8)
     ax = outcome_figure(replace(q, classes=(), clones=[clone] * 89), True).axes[0]
     assert ax.get_ylabel() == "克隆（n = 89），按两边一致程度排序"
 
 
 def test_font_fallback(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """在没有系统字体的机器上也能验证回退顺序，两个字体可分担同一标签里的字。"""
-    from splitfate.report import print_figures
-    from splitfate.report.print_data import read_results
+    from splitfate.report.print import figures as print_figures
+    from splitfate.report.print.data import read_results
 
     def find(name: str, **kwargs: object) -> str:
         """依次模拟英文字体缺失，保留一款中文字体。"""
@@ -312,7 +312,7 @@ def test_figure_fonts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """模拟没有中文字体的系统，英文图的答卷名和类型名缺字时指出原字。"""
-    from splitfate.report import print_figures
+    from splitfate.report.print import figures as print_figures
 
     monkeypatch.setattr(print_figures, "CHINESE_FONTS", ())
     path = tmp_path / "result.json"
@@ -350,3 +350,46 @@ for lang in ("zh","en"):
     for msg in zh, en:
         assert "git+https://github.com/Astrix74/splitfate" in msg and "figures" in msg
     assert not zh.isascii() and en.isascii()
+
+
+def test_study_unit(tmp_path: Path) -> None:
+    """从新增的题面字段恢复单位，旧汇总仍然可以画图。"""
+    from splitfate.report.print.data import read_results
+
+    path = tmp_path / "study.json"
+    data = json.loads(_LARRY.read_text())
+    numeric = next(q for q in data["questions"] if not q["result"]["classes"])
+    assert read_results(_LARRY, numeric["key"])[0].unit is None
+    numeric["unit"] = "days"
+    path.write_text(json.dumps(data))
+    assert read_results(path, numeric["key"])[0].unit == "days"
+
+
+def test_overlapping_colors(tmp_path: Path) -> None:
+    """第十三类与第一类不能画成相同颜色。"""
+    from splitfate import InputError
+    from splitfate.report.print.data import read_results
+    from splitfate.report.print.figures import outcome_figure
+
+    path = tmp_path / "result.json"
+    data = _single(path)
+    data["classes"] = [str(i) for i in range(13)]
+    data["counts"]["graded"] = 1
+    path.write_text(json.dumps(data))
+    with (tmp_path / "clones.csv").open("w") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["clone", "branches", "agreement"])
+        writer.writerow(["c", json.dumps({"x": [1] + [0] * 12, "y": [0] * 12 + [1]}), 0])
+    with pytest.raises(InputError, match="12"):
+        outcome_figure(read_results(path)[0], False)
+
+
+def test_stale_outcomes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """无明细时不能让新成绩图和旧结局图混用，也不能删除用户已有的图。"""
+    path = tmp_path / "result.json"
+    _single(path)
+    old = tmp_path / "outcomes.pdf"
+    old.write_bytes(b"previous")
+    assert main(["figure", str(path), "--lang", "en", "--out", str(tmp_path)]) == 2
+    assert "outcomes.pdf" in capsys.readouterr().err
+    assert old.read_bytes() == b"previous" and not (tmp_path / "scores.pdf").exists()

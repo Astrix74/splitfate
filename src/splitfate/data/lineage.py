@@ -225,6 +225,12 @@ def check_cells(cells: Cells, columns: Sequence[str]) -> None:
                 row.number(key)
             else:
                 row.label(key)
+    if any(missing_label(name) for name in np.unique(cells.clone)):
+        raise input_error(
+            MEMORY_LOCATION,
+            "clone 列疑似用文字表示缺失，请核对条码并用空字符串标记未测到的条码。",
+            "Check clone labels. Use empty strings for missing barcodes in Cells.",
+        )
     _check_ids(cells.cell)
 
 

@@ -102,7 +102,7 @@ def test_spec_rules() -> None:
             assert match[1] not in seen, line
             seen.add(match[1])
     for path, body in _documents().items():
-        for name in re.findall(r"\btest_\w+", body):
+        for name in re.findall(r"\btest_\w+\b(?!\.py\b)", body):
             assert name in tests, (path, name)
 
 

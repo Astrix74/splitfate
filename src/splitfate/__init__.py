@@ -7,8 +7,10 @@ from .data.cells import cells_from_anndata, load_study
 from .data.config import load_bench
 from .errors import InputError
 from .grading.analysis import run
-from .grading.study import run_study
+from .grading.comparisons import paired_scores
+from .grading.study import inspect_study, run_study
 from .report import output
+from .report.output import summarize
 from .scoring.rules import RULES
 from .scoring.shares import split_shares
 from .simulation import write_study as write_clone_study
@@ -16,6 +18,7 @@ from .types import (
     Array,
     Bench,
     Cells,
+    Check,
     Entry,
     Interval,
     Language,
@@ -33,6 +36,7 @@ __all__ = [
     "Array",
     "Bench",
     "Cells",
+    "Check",
     "Entry",
     "InputError",
     "Interval",
@@ -45,14 +49,17 @@ __all__ = [
     "StudyResult",
     "Table",
     "cells_from_anndata",
+    "inspect_study",
     "load_bench",
     "load_study",
     "make_bench",
+    "paired_scores",
     "run",
     "run_study",
     "save",
     "show",
     "split_shares",
+    "summarize",
     "write_clone_study",
 ]
 

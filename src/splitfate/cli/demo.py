@@ -4,7 +4,7 @@ from pathlib import Path
 
 from .. import simulation
 from ..data.cells import load_study
-from ..report.layout import pad
+from ..report.text.layout import pad
 from ..report.wording import points
 from ..types import Language, Study, StudyResult, Table
 

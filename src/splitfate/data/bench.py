@@ -104,7 +104,7 @@ def validate_study(
     ]
 
 
-def _selected(study: Study, question: Question) -> Array:
+def study_masks(study: Study) -> dict[str, Array]:
     """在 Python 的直接入口重新核对研究，防止构造或修改数组时绕过文件检查。"""
     config = Config("Study", [])
     check_study_settings({f.name: getattr(study, f.name) for f in fields(Study)}, config)
@@ -123,14 +123,21 @@ def _selected(study: Study, question: Question) -> Array:
             if isinstance(data[key], tuple) and not data[key]:
                 del data[key]
         parse_question(data, section, keys)
+    return {
+        q.key: mask for q, mask in zip(study.questions, validate_study(study, configs), strict=True)
+    }
+
+
+def _selected(study: Study, question: Question) -> Array:
+    """单题直接调用时同样检查整项研究和题目归属。"""
+    masks = study_masks(study)
     if question not in study.questions:
         raise input_error(
-            config.where("questions"),
+            Config("Study", []).where("questions"),
             "请从这项研究的 questions 中选择题目。",
             "Choose a question listed in this study.",
         )
-    masks = validate_study(study, configs)
-    return masks[study.questions.index(question)]
+    return masks[question.key]
 
 
 def _start(cells: Cells, question: Question) -> Array:
@@ -155,7 +162,11 @@ class StudyObservations(dict[str, Array]):
 
 def make_bench(study: Study, question: Question) -> Bench:
     """把一道题转成通用试卷，合并结局日期，每个入选的细胞各占一行。"""
-    selected = _selected(study, question)
+    return assemble_bench(study, question, _selected(study, question))
+
+
+def assemble_bench(study: Study, question: Question, selected: Array) -> Bench:
+    """由已通过校验的结局行构造一道题，避免多题反复扫描全部细胞。"""
     cells = study.cells
     outcomes = {"clone": cells.clone[selected], "branch": cells.columns[question.branch][selected]}
     if question.outcome == "type":
@@ -191,7 +202,13 @@ def make_bench(study: Study, question: Question) -> Bench:
 
 def read_fates(table: Table, study: Study, question: Question, inputs: list[InputFile]) -> Array:
     """逐行检查命运概率，再按观测行和类别名对齐。只有观测而没有结局的克隆可不交卷，对应行留 NaN。"""
-    selected = _selected(study, question)
+    return align_fates(table, study, question, inputs, _selected(study, question))
+
+
+def align_fates(
+    table: Table, study: Study, question: Question, inputs: list[InputFile], selected: Array
+) -> Array:
+    """按同一题的结局和起点行检查外部逐细胞命运表。"""
     cells = study.cells
     if question.outcome != "type" or not question.start_days or question.repeat:
         raise InputError(

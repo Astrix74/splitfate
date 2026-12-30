@@ -7,7 +7,7 @@ import webbrowser
 from contextlib import suppress
 from pathlib import Path
 
-from ..report.layout import Page, diagnostic
+from ..report.text.layout import Page, diagnostic
 from ..types import Result, StudyResult
 
 

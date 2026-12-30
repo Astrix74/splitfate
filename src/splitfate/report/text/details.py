@@ -2,10 +2,10 @@
 
 from collections import defaultdict
 
-from ..types import Conclusion, Result, ScoreRules
-from . import wording
+from ...types import Conclusion, Result, ScoreRules
+from .. import wording
+from ..wording import span
 from .layout import Page, display_width, pad
-from .wording import span
 
 
 def show_conclusions(page: Page, point: Result, names: dict[str, str]) -> None:

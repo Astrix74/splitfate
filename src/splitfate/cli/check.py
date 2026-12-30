@@ -7,15 +7,15 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
-from ..data.bench import make_bench
+from ..data.bench import assemble_bench, study_masks
 from ..data.tables import read_exam
 from ..grading.checks import inspect
 from ..grading.forecasts import training_folds
 from ..grading.inputs import count_clones, input_warnings
 from ..grading.study import warn_coordinates
-from ..models.baselines import fold_numbers
-from ..report.layout import Page
-from ..report.overview import render_checks
+from ..models.folds import fold_numbers
+from ..report.text.layout import Page
+from ..report.text.overview import render_checks
 from ..report.wording import warning
 from ..types import Bench, Check, Exam, Language, Study, StudyResult
 from .paths import printable
@@ -95,12 +95,13 @@ def check_task(task: Bench | Study, lang: Language, zh: bool, *, initializing: b
     color = sys.stdout.isatty() and "NO_COLOR" not in os.environ
     page = Page(lang, width, color)
     if isinstance(task, Study):
+        masks = study_masks(task)
         checks = inspect(task)
         print(render_checks(named_checks(task, checks), task.accepted, lang, width, color))
         if any(c.status == "stop" and c.code not in task.accepted for c in checks):
             return 3
         for i, q in enumerate(task.questions, 1):
-            bench = make_bench(task, q)
+            bench = assemble_bench(task, q, masks[q.key])
             page.add()
             page.add(f"{i} / {len(task.questions)}  {page.clean(q.name)}  ({q.key})", bold=True)
             if q.repeat:

@@ -8,7 +8,8 @@ from weakref import WeakValueDictionary
 import numpy as np
 
 from ..errors import InputError, PredictionError
-from ..models.baselines import cross_fit, fold_numbers
+from ..models.fitting import cross_fit
+from ..models.folds import fold_numbers
 from ..types import (
     Array,
     Bench,

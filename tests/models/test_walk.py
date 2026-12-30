@@ -7,7 +7,9 @@ import pytest
 from scipy.spatial.distance import cdist
 
 from splitfate import split_shares
-from splitfate.models.baselines import CLASSIFIERS, cross_fit, fold_numbers
+from splitfate.models.baselines import CLASSIFIERS
+from splitfate.models.fitting import cross_fit
+from splitfate.models.folds import fold_numbers
 from splitfate.models.walk import fate_probabilities
 from splitfate.types import Array, Exam
 from tests.data.samples import example_exam
@@ -173,3 +175,15 @@ def test_held_out_clone() -> None:
     np.testing.assert_array_equal(raw, changed_raw)
     np.testing.assert_array_equal(fitted[0], changed_fitted[0])
     assert np.any(fitted[folds[0] != folds[0, 0]] != changed_fitted[folds[0] != folds[0, 0]])
+
+
+def test_close_neighbors() -> None:
+    """30 个近邻的边界差小于内积的舍入误差时，按坐标差和固定次序选取。"""
+    from splitfate.models.walk import _neighbors
+
+    x = np.r_[0.0, 1 + 2.0**-30 * np.arange(40)][:, None]
+    found, _ = _neighbors(x)
+    distances = cdist(x, x, "sqeuclidean")
+    np.fill_diagonal(distances, np.inf)
+    expected = distances.argsort(kind="stable")[:, :30]
+    np.testing.assert_array_equal(np.sort(found, axis=1), np.sort(expected, axis=1))

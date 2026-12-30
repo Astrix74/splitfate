@@ -19,9 +19,17 @@ def _neighbors(points: Array) -> tuple[Array, Array]:
     k = min(_NEIGHBORS, len(points) - 1)
     search = NearestNeighbors(n_neighbors=min(k + 1, len(points) - 1), algorithm="brute")
     distances, indices = search.fit(points).kneighbors()
-    # 并行搜索可能按不同次序遇到等距点。多查一个邻居，只对边界有平局的行重选。
+    # 并行搜索可能按不同次序遇到等距点。多查一个邻居，复核可能并列的行。
     if distances.shape[1] > k:
-        for i in np.flatnonzero(distances[:, k] == distances[:, k - 1]):
+        # 暴力查找用两端平方范数减内积。界内无法可靠区分第 k 与 k+1 名，
+        # 用最大平方范数和维度给两次内积估计保守舍入界，再按坐标差复查。
+        bound = (
+            16
+            * np.finfo(float).eps
+            * (points.shape[1] + 2)
+            * np.einsum("ij,ij->i", points, points).max()
+        )
+        for i in np.flatnonzero(distances[:, k] ** 2 - distances[:, k - 1] ** 2 <= bound):
             delta = points - points[i]
             squared = np.einsum("ij,ij->i", delta, delta)
             squared[i] = np.inf

@@ -10,7 +10,9 @@ import numpy as np
 import pytest
 
 from splitfate import Cells, InputError, Question, Study, load_study, run_study
-from splitfate.models.baselines import CLASSIFIERS, cross_fit, fold_numbers
+from splitfate.models.baselines import CLASSIFIERS
+from splitfate.models.fitting import cross_fit
+from splitfate.models.folds import fold_numbers
 from splitfate.models.walk import fate_probabilities
 from splitfate.simulation import exact_scores, write_study
 from splitfate.types import Check, InputFile
@@ -382,3 +384,69 @@ def test_walk_and_fit_stay_below_expression_limit(tmp_path: Path) -> None:
         )
     means = np.mean(scores, axis=0)
     assert (means > 0).all() and (means <= exact_scores()["seen_only"] + 0.04).all()
+
+
+def test_study_metadata() -> None:
+    """记录哪一批细胞用来建坐标；没有声明时不虚构来源。"""
+    study = _study([(k, b, k, "") for k in "AB" for b in "12"])
+    for coordinates in (None, "early", "unbarcoded"):
+        result = run_study(replace(study, coordinates=coordinates))
+        assert result.settings["coordinates"] == coordinates
+
+
+def test_prepare_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """三道预测题各自只筛一次结局，且复用已读试卷。"""
+    from splitfate.data import bench, tables
+    from splitfate.grading import analysis, study
+
+    task = _study([(k, b, k, "") for k in "AB" for b in "12"])
+    task = replace(task, questions=tuple(replace(_FATE, key=f"q{i}") for i in range(3)))
+    rows = Mock(wraps=bench._fate_rows)
+    read = Mock(wraps=tables.read_exam)
+    monkeypatch.setattr(bench, "_fate_rows", rows)
+    for module in (analysis, study):
+        monkeypatch.setattr(module, "read_exam", read)
+    assert len(run_study(task).questions) == 3
+    assert rows.call_count == read.call_count == 3
+
+
+def test_subset_scale(tmp_path: Path) -> None:
+    """主样本可计分，子集变化小于可计算范围时保留克隆数和有效主成绩。"""
+    from splitfate import save
+
+    rows = [
+        (str(i), b, "cell", str(j * 1e-200 if i < 20 else 1.0))
+        for i in range(40)
+        for j, b in enumerate("AB")
+    ]
+    task = _study(rows, replace(_FATE, outcome="other", strata=("stage",)))
+    cells = task.cells
+    task = replace(
+        task,
+        cells=replace(cells, columns={**cells.columns, "stage": np.repeat(["early", "late"], 40)}),
+    )
+    predictions = {"one": {"clone": [str(i) for i in range(40)], "value": np.ones(40)}}
+    result = run_study(task, predictions=predictions)
+    part = result.questions[0].strata[0]
+    assert part.clones == 20 and part.ceiling is None and not part.scores
+    save(result, tmp_path)
+
+
+def test_batch_scale() -> None:
+    """按批次拆开同名条码后样本变化过小时，不让辅助筛法中止主判卷。"""
+    rows = [
+        (str(i), b, "cell", str(j * 1e-200 if i < 20 else 1.0))
+        for i in range(40)
+        for j, b in enumerate("AB")
+    ]
+    task = _study(rows, replace(_FATE, outcome="other"))
+    cells = task.cells
+    batch = np.array(["a"] * 40 + ["a", "b"] * 20)
+    task = replace(
+        task,
+        cells=replace(cells, columns={**cells.columns, "batch": batch}),
+        batch="batch",
+        accepted={"collisions": "模拟数据已核对"},
+    )
+    variant = run_study(task).questions[0].variants[-1]
+    assert variant.rule == "split_batch" and variant.clones == 20 and variant.ceiling is None

@@ -1,32 +1,14 @@
-"""固定每个克隆的留出折，训练内置方法或提交的模型，汇总未见过该克隆的模型给出的预测。"""
+"""内置的线性模型和随机森林。只用当前训练集选择正则强度和拟合标准化变换。"""
 
-import math
-from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping
 
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor  # type: ignore[import-untyped]
 from sklearn.linear_model import LogisticRegression, Ridge  # type: ignore[import-untyped]
 from sklearn.preprocessing import StandardScaler  # type: ignore[import-untyped]
 
-from ..errors import PredictionError
-from ..types import Array, Exam, Model, ModelFactory, clone_means
-
-
-def _assign(order: Array, folds: int, rng: np.random.Generator) -> Array:
-    """把排好序的克隆打乱后轮流发给各折，按原克隆下标返回折号。"""
-    assignment = np.empty(len(order), dtype=int)
-    assignment[rng.permutation(order)] = np.arange(len(order)) % folds
-    return assignment
-
-
-def fold_numbers(clones: Sequence[str], folds: int, repeats: int, seed: int) -> Array:
-    """生成导出分组表和交叉拟合共用的折号。每行是一次重复，每列对应一个克隆。"""
-    if folds < 2 or repeats < 1:
-        raise ValueError("交叉拟合至少需要两折、一次重复。")
-    order = np.argsort(clones)
-    rng = np.random.default_rng(seed)
-    return np.stack([_assign(order, folds, rng) for _ in range(repeats)])
+from ..types import Array, Model, ModelFactory, clone_means
+from .folds import assign
 
 
 class _Classifier:
@@ -124,7 +106,7 @@ def _choose_alpha(x: Array, y: Array, weight: Array) -> float:
         return candidates[0]
 
     # 用固定种子划分内层，保证按公开分组表在外部训练也能选出相同的强度。
-    assignment = _assign(np.arange(len(sizes)), 3, np.random.default_rng(0))
+    assignment = assign(np.arange(len(sizes)), 3, np.random.default_rng(0))
     losses = np.zeros(len(candidates))
     for fold in np.unique(assignment):
         held = assignment == fold
@@ -172,146 +154,3 @@ REGRESSORS: Mapping[str, ModelFactory] = {
     "ridge": _Linear,
     "forest": lambda: _Regressor(RandomForestRegressor(**_FOREST)),
 }
-
-
-def _prediction_limit(exam: Exam, means: Array) -> float:
-    """按评估克隆还原未修正的总体方差。只将尺度用于检查输出，不向模型传递留出克隆的信息。"""
-    if exam.spreads is None:
-        return 0.0
-    center = math.fsum(means[exam.graded]) / exam.graded.sum()
-    variance = (
-        math.fsum(
-            math.fsum((exam.branches[i] - center) ** 2 + exam.spreads[i]) / len(exam.branches[i])
-            for i in np.flatnonzero(exam.graded)
-        )
-        / exam.graded.sum()
-    )
-    return 1e9 * math.sqrt(variance)
-
-
-def _predict(model: Model, x: Array, shape: tuple[int, ...], limit: float) -> Array:
-    """在克隆内平均之前逐行检查答卷，防止无效的预测被其他观测抵消。"""
-    prediction = model.predict(x)
-    try:
-        result = np.asarray(prediction)
-    except (ValueError, TypeError) as exc:
-        raise PredictionError(
-            f"请返回形状为 {shape} 的数值数组。", f"Return a numeric array of shape {shape}."
-        ) from exc
-    if result.shape != shape:
-        raise PredictionError(
-            f"返回的数组形状为 {result.shape}，应为 {shape}。",
-            f"Return an array of shape {shape} instead of {result.shape}.",
-        )
-    if result.dtype.kind not in "fiu":
-        raise PredictionError(
-            f"请返回实数，实际类型为 {result.dtype}。",
-            f"Return real numbers instead of {result.dtype}.",
-        )
-
-    def check(invalid: Array | np.bool_, zh: str, en: str) -> None:
-        """每项检查单独执行，发现错误就指出第一条不合格的观测。"""
-        if invalid.any():
-            row = np.flatnonzero(invalid)[0] + 1
-            raise PredictionError(f"第 {row} 行有误，{zh}。", f"Check row {row}. {en}.")
-
-    if result.ndim == 1:
-        check(~np.isfinite(result), "预测必须是有限数", "Use a finite prediction")
-        result = result.astype(float, copy=False)
-        check(
-            np.abs(result) > 1e100,
-            "预测绝对值不能超过 1e100",
-            "Keep the magnitude at or below 1e100",
-        )
-        check(
-            np.abs(result) > limit,
-            "预测绝对值超过评估克隆变化幅度的 10 亿倍。请核对预测，或先从结局和预测中减去同一个数",
-            "The prediction exceeds a billion times the variation of the scored clones. "
-            "Check it or subtract the same number from outcomes and predictions",
-        )
-        return result
-
-    check(~np.isfinite(result).all(axis=1), "概率必须是有限数", "Use finite probabilities")
-    check((result < 0).any(axis=1), "概率不能为负", "Use nonnegative probabilities")
-    # 先排除单项已超过总和上限的行，避免极大值相加时溢出。
-    sum_error = ("各类概率之和必须为 1，允许误差 1e-6", "Probabilities must sum to 1 within 1e-6")
-    check((result > 1 + 1e-6).any(axis=1), *sum_error)
-    result = result.astype(float, copy=False)
-    # 与预测表同样精确求和并比较闭区间。先减 1 会让下端点 0.999999 看似越界。
-    totals = np.fromiter(map(math.fsum, result), dtype=float, count=len(result))
-    check((totals < 1 - 1e-6) | (totals > 1 + 1e-6), *sum_error)
-    return result
-
-
-@dataclass(frozen=True)
-class Fold:
-    """一次模型调用的行下标和权重，训练和外部导出共用同一个顺序。"""
-
-    repeat: int
-    number: int
-    train: Array
-    test: Array
-    weight: Array
-    held: Array  # 本折参与计分的克隆掩码
-    sizes: Array  # 按留出克隆顺序排列的观测数
-
-
-def training_targets(exam: Exam) -> Array:
-    """按克隆取各分支的等权均值，分折后只交出训练行的标签。"""
-    # 数值用精确求和，交换分支名后送进回归树的标签也要逐位相同。
-    return np.array(
-        [p.mean(axis=0) if exam.classes else math.fsum(p) / len(p) for p in exam.branches]
-    )
-
-
-def iter_folds(exam: Exam, fold_numbers: Array, seed: int, fraction: float = 1.0) -> Iterator[Fold]:
-    """按轮次和折号留出评估克隆，只从其余折抽取整个克隆训练。"""
-    if not 0 < fraction <= 1:
-        raise ValueError("训练克隆比例必须大于 0 且不超过 1。")
-    n = len(exam.clones)
-    if fold_numbers.ndim != 2 or fold_numbers.shape[1] != n or len(fold_numbers) == 0:
-        raise ValueError(f"折号应为二维数组，每次重复一行，包含全部 {n} 个克隆。")
-
-    # lexsort 以最后一个键为主键。克隆编号本身已按名称排序，同一克隆内再按特征从左到右排。
-    order = np.lexsort((*exam.features.T[::-1], exam.rows))
-    rows = exam.rows[order]
-    counts = np.bincount(rows, minlength=n)
-    observed = counts > 0
-    graded = exam.graded & observed
-    rng = np.random.default_rng(seed)
-    for repeat, assignment in enumerate(fold_numbers):
-        for fold in np.unique(assignment[graded]):
-            held = graded & (assignment == fold)
-            available = np.flatnonzero(observed & (assignment != fold))
-            if len(available) == 0:
-                raise ValueError(f"留出第 {fold} 折后没有带观测的训练克隆，请调整折数或种子。")
-            if fraction < 1:
-                size = max(1, int(fraction * len(available)))
-                available = rng.permutation(available)[:size]
-            train = np.isin(rows, available)
-            yield Fold(
-                repeat,
-                int(fold),
-                order[train],
-                order[held[rows]],
-                1 / counts[rows[train]],
-                held,
-                counts[held],
-            )
-
-
-def cross_fit(
-    exam: Exam, make_model: ModelFactory, fold_numbers: Array, seed: int, fraction: float = 1.0
-) -> Array:
-    """每折先排除留出克隆，再抽取整个克隆训练。每个克隆先平均观测行的预测，再平均各次重复。"""
-    means = training_targets(exam)
-    limit = _prediction_limit(exam, means)
-    result = np.zeros_like(means, dtype=float)
-    result[~exam.graded | (np.bincount(exam.rows, minlength=len(means)) == 0)] = np.nan
-    for fold in iter_folds(exam, fold_numbers, seed, fraction):
-        model = make_model()
-        model.fit(exam.features[fold.train], means[exam.rows[fold.train]], fold.weight)
-        test = exam.features[fold.test]
-        predictions = _predict(model, test, (len(test), *means.shape[1:]), limit)
-        result[fold.held] += clone_means(predictions, fold.sizes)
-    return np.asarray(result / len(fold_numbers))

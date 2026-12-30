@@ -25,6 +25,7 @@ from ..types import (
     Entry,
     Exam,
     Grade,
+    InputFile,
     Interval,
     LearningCurve,
     ModelFactory,
@@ -195,8 +196,6 @@ def run(
     models: Mapping[str, ModelFactory] | None = None,
     predictions: Mapping[str, Table] | None = None,
     learning_curve: bool = True,
-    sources: Mapping[str, Source] | None = None,
-    walk: str | None = None,
 ) -> Result:
     """有观测时自动加入内置模型，没有答卷时只算起点上限。"""
     models = models or {}
@@ -206,15 +205,33 @@ def run(
             "没有观测表，模型无法训练和预测，请提供 observations 或直接提交预测表。",
             "Supply observations to train a model or submit a prediction table instead.",
         )
-    if walk is not None and walk not in predictions:
-        raise InputError(
-            f"缺少参照答卷「{walk}」，请提供对应预测表。",
-            f"Supply the missing reference prediction table {walk}.",
-        )
-    sources = sources or {}
-    check_names((*models, *(name for name in predictions if sources.get(name) != "walk")))
-
+    check_names((*models, *predictions))
     exam, inputs = read_exam(bench, predictions)
+    return grade_exam(bench, exam, inputs, models, learning_curve, {})
+
+
+def grade_exam(
+    bench: Bench,
+    exam: Exam,
+    inputs: tuple[InputFile, ...],
+    models: Mapping[str, ModelFactory],
+    learning_curve: bool,
+    sources: Mapping[str, Source],
+) -> Result:
+    """使用一份已对齐的试卷。只有研究内部生成的校准游走可作为第二参照。"""
+    walk = "walk_fit" if sources.get("walk_fit") == "walk" else None
+    if walk and walk not in exam.predictions:
+        raise InputError(f"缺少参照答卷「{walk}」。", f"Missing reference prediction {walk}.")
+    check_names(
+        (
+            *models,
+            *(
+                name
+                for name in exam.predictions
+                if not (name in ("walk", "walk_fit") and sources.get(name) == "walk")
+            ),
+        )
+    )
     builtins = CLASSIFIERS if exam.classes else REGRESSORS
     factories = {**builtins, **fresh_models(models)} if bench.observations is not None else {}
     counts = count_clones(exam)

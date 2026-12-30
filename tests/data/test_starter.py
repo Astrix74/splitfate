@@ -10,8 +10,8 @@ import pytest
 
 from splitfate import load_study, run_study
 from splitfate.cli.main import main
-from splitfate.report.layout import display_width
-from splitfate.report.overview import render
+from splitfate.report.text.layout import display_width
+from splitfate.report.text.overview import render
 from splitfate.report.wording import warning
 from splitfate.scoring.rules import RULES
 

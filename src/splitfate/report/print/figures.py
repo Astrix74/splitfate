@@ -14,11 +14,11 @@ from matplotlib.patches import Patch
 from matplotlib.textpath import TextToPath
 from matplotlib.ticker import MultipleLocator
 
-from ..errors import InputError
-from ..types import Language
-from .figures import branch_labels
-from .print_data import PlotData, read_results
-from .wording import points
+from ...errors import InputError
+from ...types import Language
+from ..order import branch_labels
+from ..wording import points
+from .data import PlotData, read_results
 
 # 排版长度统一用磅，保存时才换算为像素。印刷配色取网页浅色主题。
 _WIDTH = 180 / 25.4 * 72
@@ -222,8 +222,21 @@ def _legend_rows(labels: tuple[str, ...]) -> list[list[str]]:
     return rows
 
 
+def _check_palette(q: PlotData) -> None:
+    """印刷图只使用能够区分的颜色，避免两种结局共用一种图例。"""
+    limit = len(_COLORS)
+    if len(q.classes) > limit or (
+        not q.classes and any(len(row.branches) > limit for row in q.clones)
+    ):
+        raise InputError(
+            f"结局图最多区分 {limit} 个类别或数值分支，请改用明细表。",
+            f"Outcome figures support up to {limit} classes or numeric branches. Use the detail table.",
+        )
+
+
 def outcome_figure(q: PlotData, zh: bool) -> Figure:
     """按网页的降序逐行画出所有克隆。类别题各分支并列，数值题把同一克隆的点相连。"""
+    _check_palette(q)
     n = len(q.clones)
     branches = branch_labels(q.clones, None, n, zh)[0]
     legend = _legend_rows(q.classes or branches)
@@ -280,7 +293,7 @@ def outcome_figure(q: PlotData, zh: bool) -> Figure:
                 ]
             )
             for i, widths in enumerate(matrix.T):
-                color = _COLORS[i % len(_COLORS)]
+                color = _COLORS[i]
                 if not j:
                     handles.append(Patch(facecolor=color, lw=0))
                 ax.barh(
@@ -305,7 +318,7 @@ def outcome_figure(q: PlotData, zh: bool) -> Figure:
         ax.hlines(rows, [min(v) for v in values], [max(v) for v in values], color="#c6cece", lw=0.7)
         for i in range(len(branches)):
             marker = "os^D"[i % 4]
-            color = _COLORS[i % len(_COLORS)]
+            color = _COLORS[i]
             xs = [v[i] if i < len(v) else np.nan for v in values]
             ax.plot(xs, rows, marker, ms=min(4.0, body / n * 0.85), color=color)
             handles.append(Line2D([], [], marker=marker, ls="", color=color, ms=4))
@@ -341,6 +354,17 @@ def export_figures(path: Path, out: Path, key: str | None, lang: Language) -> li
     """固定字体、物理尺寸和 PDF 元数据，按题写出双格式并返回缺少的明细路径。"""
     questions = read_results(path, key)
     zh = lang == "zh"
+    for q in questions:
+        if q.clones:
+            _check_palette(q)
+        else:
+            for ext in ("png", "pdf"):
+                previous = out / f"outcomes{q.suffix}.{ext}"
+                if previous.exists():
+                    raise InputError(
+                        f"缺少明细，无法更新 {previous}。请改用新目录。",
+                        f"Missing clone table. Cannot update {previous}. Choose a new directory.",
+                    )
     families = _font(zh)
     _check_text(families, questions, zh)
     out.mkdir(parents=True, exist_ok=True)

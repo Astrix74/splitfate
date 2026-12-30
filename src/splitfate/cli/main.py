@@ -15,8 +15,8 @@ from ..data.export import export_study
 from ..errors import InputError
 from ..grading.analysis import run
 from ..grading.study import run_study
-from ..report.layout import Page, Progress
 from ..report.output import save, show
+from ..report.text.layout import Page, Progress
 from ..scoring.rules import RULES
 from ..types import Bench, ModelFactory, Result, Study, StudyResult, Table
 from .check import check_task, checked_exam, named_checks, show_alerts, write_splits
@@ -174,7 +174,7 @@ def _score(args: argparse.Namespace, zh: bool) -> int:
 def _figure(args: argparse.Namespace, zh: bool) -> int:
     """只在导出论文插图时加载绘图库，逐题指出缺少的原始明细。"""
     try:
-        from ..report.print_figures import export_figures
+        from ..report.print.figures import export_figures
     except ModuleNotFoundError as exc:
         if exc.name != "matplotlib":
             raise

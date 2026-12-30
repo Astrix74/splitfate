@@ -2,12 +2,13 @@
 
 from collections.abc import Mapping, Sequence
 
-from ..types import Check, Language, QuestionResult, ScoreRules, StudyResult, day_label
-from . import checks as labels
-from . import terminal, wording
+from ...types import Check, Language, QuestionResult, ScoreRules, StudyResult, day_label
+from .. import checks as labels
+from .. import wording
+from ..wording import points, span, text
+from . import terminal
 from .details import controls
 from .layout import Page, pad
-from .wording import points, span, text
 
 
 def _checks(

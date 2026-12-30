@@ -2,6 +2,7 @@
 
 import gzip
 import re
+import tomllib
 from dataclasses import replace
 from pathlib import Path
 
@@ -26,6 +27,25 @@ def test_readme_study(tmp_path: Path, name: str) -> None:
     assert report.study.clones == 4
     result = report.questions[0].result
     assert result and result.ceiling.estimate == pytest.approx(4 / 7)
+
+
+def test_quickstart_language() -> None:
+    """只替换英语读者看到的四项文字，不能改筛法、细胞表或特征。"""
+    translated = _QUICK / "study.en.toml"
+    assert "benches/quickstart/study.en.toml" in (_QUICK.parents[1] / "README.en.md").read_text()
+    actual = tomllib.loads(translated.read_text())
+    original = tomllib.loads((_QUICK / "study.toml").read_text())
+    for a, b, key in [
+        (actual, original, "name"),
+        *(
+            (actual["questions"][0], original["questions"][0], k)
+            for k in ("name", "question", "shared")
+        ),
+    ]:
+        assert a[key].isascii() and a[key] != b[key]
+        a[key] = b[key]
+    assert actual == original
+    assert load_study(translated).name == "Simulated clones"
 
 
 def test_rebuild_quickstart(tmp_path: Path) -> None:

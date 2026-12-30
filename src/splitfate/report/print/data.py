@@ -8,9 +8,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ..errors import InputError
-from ..types import CloneResult, Interval
-from .figures import ordered_clones
+from ...errors import InputError
+from ...types import CloneResult, Interval
+from ..order import ordered_clones
 
 
 @dataclass(frozen=True)
@@ -126,7 +126,11 @@ def read_results(path: Path, key: str | None = None) -> list[PlotData]:
                 raise ValueError
             keys.add(name)
             if (key is None or key == name) and q["result"] is not None:
-                questions.append(_question(path, q["result"], f"-{name}", f"{study} / {q['name']}"))
+                questions.append(
+                    _question(
+                        path, q["result"], f"-{name}", f"{study} / {q['name']}", q.get("unit")
+                    )
+                )
         if not questions:
             raise InputError(
                 f"{path} 中没有符合要求的预测题，请检查文件和 --question。",

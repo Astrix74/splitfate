@@ -4,8 +4,8 @@ from html import escape
 
 from ...types import QuestionResult, Result, ScoreRules
 from .. import wording
-from ..figures import line_chart
 from ..wording import points
+from .figures import line_chart
 from .layout import estimate, table
 
 

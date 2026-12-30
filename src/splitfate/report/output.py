@@ -10,9 +10,9 @@ from dataclasses import fields, is_dataclass
 from pathlib import Path
 
 from ..types import Language, QuestionResult, Result, ScoreRules, StudyResult
-from .html import render as render_html
-from .overview import render as render_study
-from .terminal import render as render_text
+from .text.overview import render as render_study
+from .text.terminal import render as render_text
+from .web.html import render as render_html
 
 
 def show(rules: ScoreRules, result: Result | StudyResult, lang: Language = "zh") -> None:
@@ -49,6 +49,16 @@ def _summary_fields(value: object) -> dict[str, object]:
         return {
             "key": value.key,
             "name": value.name,
+            "branch": value.branch,
+            **(
+                {
+                    "question": value.result.bench.question,
+                    "shared": value.result.bench.shared,
+                    "unit": value.result.bench.unit,
+                }
+                if value.result
+                else {}
+            ),
             "result": {
                 key: item
                 for key, item in _summary_fields(value.result).items()
@@ -71,6 +81,19 @@ def _summary_fields(value: object) -> dict[str, object]:
     raise TypeError(f"无法将 {type(value).__name__} 写入结果文件。")
 
 
+def _json(result: Result | StudyResult) -> str:
+    """保存和研究脚本共用同一份不含逐克隆数据的标准 JSON。"""
+    return json.dumps(
+        result, default=_summary_fields, ensure_ascii=False, allow_nan=False, indent=2
+    )
+
+
+def summarize(result: Result | StudyResult) -> dict[str, object]:
+    """在内存里取得可扩展的成绩单副本，不创建任何逐克隆文件。"""
+    data: dict[str, object] = json.loads(_json(result))
+    return data
+
+
 def save(
     rules: ScoreRules,
     result: Result | StudyResult,
@@ -79,9 +102,7 @@ def save(
     lang: Language = "zh",
 ) -> None:
     """每题各写一份明细。需要分享时将所有题写进同一份网页。"""
-    summary = json.dumps(
-        result, default=_summary_fields, ensure_ascii=False, allow_nan=False, indent=2
-    )
+    summary = _json(result)
     path = Path(folder)
     path.mkdir(parents=True, exist_ok=True)
     if isinstance(result, StudyResult):

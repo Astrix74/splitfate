@@ -17,6 +17,10 @@ class InputError(ValueError):
         return f"{self.zh}\n{self.en}"
 
 
+class ScaleError(InputError):
+    """数值题的量纲超出可靠范围。可选子集可以单独停止，保留主结果。"""
+
+
 class Location(NamedTuple):
     """保留实际读到的位置。构造中英文错误时都可以引用同一行、同一张表。"""
 

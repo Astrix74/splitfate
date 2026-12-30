@@ -233,3 +233,14 @@ def test_ties_and_odd_clones() -> None:
     check = inspect(Study("三细胞", cells, (_FATE,)))[0]
     assert check.status == "stop"
     assert check.values == {"pairs": 100, "probability": 0.5, "p": 1.0}
+
+
+def test_inspect_study() -> None:
+    """公共体检保留跨批次同名率和停止项，不依赖实际判卷。"""
+    from splitfate import Check, inspect_study
+
+    study = _study(0, 500, 1)
+    checks = inspect_study(study)
+    assert checks == inspect(study)
+    assert all(isinstance(c, Check) for c in checks)
+    assert checks[-1].status == "stop" and checks[-1].values["phi"] > 0.3

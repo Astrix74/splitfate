@@ -238,9 +238,11 @@ def test_sources_and_paired_walk_comparison(tmp_path: Path) -> None:
             "方法": forecasts["方法"],
         },
     )
-    result = run(
-        bench, predictions=forecasts, sources={"walk_fit": "walk", "方法": "fates"}, walk="walk_fit"
-    )
+    from splitfate.data.tables import read_exam
+    from splitfate.grading.analysis import grade_exam
+
+    exam, inputs = read_exam(bench, forecasts)
+    result = grade_exam(bench, exam, inputs, {}, True, {"walk_fit": "walk", "方法": "fates"})
     assert [e.source for e in result.entries.values()] == ["predictions", "walk", "fates"]
     assert result.entries["walk_fit"].versus_walk == Interval(0, 0, 0, 0)
     assert result.ceiling == base.ceiling
@@ -268,7 +270,7 @@ def test_sources_and_paired_walk_comparison(tmp_path: Path) -> None:
         == result.entries["方法"].versus_walk.estimate
     )
     with pytest.raises(InputError, match="walk_fit"):
-        run(bench, predictions={"普通": forecasts["普通"]}, walk="walk_fit")
+        grade_exam(bench, replace(exam, predictions={}), inputs, {}, False, {"walk_fit": "walk"})
 
 
 def test_shifted_environments_warn_without_changing_scores() -> None:
@@ -291,3 +293,19 @@ def test_shifted_environments_warn_without_changing_scores() -> None:
     assert point.shuffled.mean < -0.1
     entry = point.entries["各半"]
     assert entry.missed.estimate == pytest.approx(point.ceiling.estimate - entry.score.estimate)
+
+
+def test_public_sources() -> None:
+    """不能用来源参数把外部预测伪装成内置模型的满分答卷。"""
+    table = {"clone": ["a", "b"], "0": [1, 0], "1": [0, 1]}
+    with pytest.raises(TypeError, match="sources"):
+        run(
+            two_clones(),
+            predictions={"logistic": table},
+            sources={"logistic": "walk"},
+            learning_curve=False,
+        )
+    with pytest.raises(TypeError, match="walk"):
+        run(two_clones(), predictions={"x": table}, walk="x")
+    with pytest.raises(InputError, match="重名"):
+        run(two_clones(), models={"mine": Mock()}, predictions={"mine": table})

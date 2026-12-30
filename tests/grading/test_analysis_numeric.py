@@ -11,7 +11,7 @@ import pytest
 from sklearn.linear_model import Ridge
 
 from splitfate import Array, InputError, Interval, load_bench, run, save
-from splitfate.models.baselines import fold_numbers
+from splitfate.models.folds import fold_numbers
 from splitfate.types import Result
 from tests.data.paths import HAND
 from tests.grading.examples import two_clones

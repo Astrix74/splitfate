@@ -5,15 +5,17 @@ from dataclasses import replace
 
 import numpy as np
 
-from ..data.bench import make_bench, read_fates, start_cells
+from ..data.bench import align_fates, assemble_bench, study_masks
 from ..data.tables import read_exam
 from ..errors import InputError
-from ..models.baselines import CLASSIFIERS, cross_fit
+from ..models.baselines import CLASSIFIERS
+from ..models.fitting import cross_fit
 from ..models.walk import fate_probabilities
 from ..types import (
     Array,
     Bench,
     Cells,
+    Check,
     Exam,
     InputFile,
     ModelFactory,
@@ -25,7 +27,7 @@ from ..types import (
     StudyResult,
     Table,
 )
-from .analysis import check_names, run, settings, software
+from .analysis import check_names, grade_exam, settings, software
 from .checks import inspect
 from .comparisons import compare_conditions, score_strata, score_variants
 from .forecasts import fresh_models, training_folds
@@ -49,7 +51,7 @@ def _walk(cells: Cells, question: Question, classes: tuple[str, ...]) -> Array |
 
 def _calibrate(
     exam: Exam, clones: Array, probabilities: Array, folds: Array, seed: int
-) -> tuple[Table, Table]:
+) -> tuple[Array, Array]:
     """对齐有结局的克隆，分别交出克隆平均和按原折号校准的预测。单分支克隆也参与校准训练。"""
     # 命运表沿用谱系表行序，试卷按克隆排序且不含只有观测的克隆。克隆内再按概率排序，固定求和顺序。
     used = np.isin(clones, exam.clones)
@@ -66,14 +68,9 @@ def _calibrate(
         replace(exam, features=np.log(p + 1e-6)), CLASSIFIERS["logistic"], folds, seed
     )
 
-    def table(values: Array) -> Table:
-        """只交评估克隆，列名和列序取自整张结局表。"""
-        return {
-            "clone": np.asarray(exam.clones)[graded],
-            **dict(zip(exam.classes, values.T, strict=True)),
-        }
-
-    return table(means), table(calibrated[graded])
+    raw = np.full_like(totals, np.nan)
+    raw[graded] = means
+    return raw, calibrated
 
 
 def warn_coordinates(study: Study, question: Question) -> bool:
@@ -90,14 +87,16 @@ def _fate_answers(
     walk: bool,
     learning_curve: bool,
     inputs: list[InputFile],
-) -> tuple[dict[str, Table], dict[str, Source], bool]:
+    selected: Array,
+) -> tuple[dict[str, Array], dict[str, Source], bool]:
     """把游走和逐细胞答卷按相同折号校准，返回两套预测、来源及游走是否缺少数据。"""
     sources: dict[str, Source] = {}
-    answers: dict[str, Table] = {}
+    answers: dict[str, Array] = {}
     unavailable = False
     if fates or (walk and question.start_days and exam.classes):
         folds = training_folds(bench, exam, learning_curve)[: bench.repeats]
-        clones = study.cells.clone[start_cells(study, question)]
+        assert isinstance(bench.observations, dict)
+        clones = bench.observations["clone"]
 
         def submit(name: str, probabilities: Array, source: Source) -> None:
             """原始与校准答卷并列，并保留二者共同的来源。"""
@@ -114,7 +113,7 @@ def _fate_answers(
             else:
                 submit("walk", probabilities, "walk")
         for name, table in fates.items():
-            submit(name, read_fates(table, study, question, inputs), "fates")
+            submit(name, align_fates(table, study, question, inputs, selected), "fates")
 
     return answers, sources, unavailable
 
@@ -123,6 +122,7 @@ def _score(
     study: Study,
     question: Question,
     bench: Bench,
+    selected: Array,
     models: Mapping[str, ModelFactory],
     predictions: Mapping[str, Table],
     fates: Mapping[str, Table],
@@ -130,19 +130,17 @@ def _score(
     learning_curve: bool,
 ) -> QuestionResult:
     """把游走和逐细胞命运转成普通预测表，连同其他答卷交给同一道题判分。"""
-    exam, _ = read_exam(bench, {})
+    exam, files = read_exam(bench, predictions)
     inputs = list(study.inputs)
     answers, sources, unavailable = _fate_answers(
-        study, question, exam, bench, fates, walk, learning_curve, inputs
+        study, question, exam, bench, fates, walk, learning_curve, inputs, selected
     )
-    result = run(
-        bench,
-        models=models,
-        predictions={**answers, **predictions},
-        learning_curve=learning_curve,
-        sources=sources,
-        walk="walk_fit" if "walk_fit" in answers else None,
+    exam = replace(
+        exam,
+        predictions={**answers, **exam.predictions},
+        ignored_predictions={**dict.fromkeys(answers, 0), **exam.ignored_predictions},
     )
+    result = grade_exam(bench, exam, files, models, learning_curve, sources)
     warnings = list(result.warnings)
     if warn_coordinates(study, question):
         warnings.append("coordinate_leakage")
@@ -212,6 +210,12 @@ def _study_info(study: Study) -> StudyInfo:
     )
 
 
+def inspect_study(study: Study) -> tuple[Check, ...]:
+    """只校验和体检，供研究脚本在任何模型拟合前检查原始诊断量。"""
+    study_masks(study)
+    return inspect(study)
+
+
 def run_study(
     study: Study,
     questions: Sequence[str] | None = None,
@@ -226,7 +230,7 @@ def run_study(
     models, predictions, fates = models or {}, predictions or {}, fates or {}
     selected = _select_questions(study, questions, models, predictions, fates)
     # 直接构造的 Study 也先核对列名、日期和放行理由，再把所选题目交给体检。
-    benches = [make_bench(study, q) for q in selected]
+    masks = study_masks(study)
     checks = inspect(replace(study, questions=selected))
     info = _study_info(study)
     results = []
@@ -234,7 +238,8 @@ def run_study(
     if not any(c.status == "stop" and c.code not in study.accepted for c in checks):
         # 不同题的克隆名单可能不同。即使种子相同，上一题的训练克隆也可能在下一题被留出。
         models = fresh_models(models)
-        for index, (q, bench) in enumerate(zip(selected, benches, strict=True), 1):
+        for index, q in enumerate(selected, 1):
+            bench = assemble_bench(study, q, masks[q.key])
             if progress:
                 progress(index, len(selected), q.name)
             if q.repeat:
@@ -246,6 +251,7 @@ def run_study(
                     study,
                     q,
                     bench,
+                    masks[q.key],
                     models if q.start_days else {},
                     predictions,
                     fates,
@@ -258,7 +264,7 @@ def run_study(
     return StudyResult(
         info,
         software(),
-        {**settings(study, learning_curve), "walk": walk},
+        {**settings(study, learning_curve), "walk": walk, "coordinates": study.coordinates},
         tuple(dict.fromkeys(inputs)),
         checks,
         study.accepted,

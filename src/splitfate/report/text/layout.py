@@ -11,7 +11,7 @@ from threading import Event, Lock, Thread
 from time import monotonic
 from unicodedata import category, east_asian_width
 
-from ..types import Interval, Language
+from ...types import Interval, Language
 
 # 先清除成串的颜色、光标和窗口标题指令，余下的单个控制字符再按 Unicode 类别过滤。
 _ESCAPE = re.compile(

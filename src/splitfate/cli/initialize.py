@@ -20,7 +20,7 @@ from ..data.starter import (
     write_config,
 )
 from ..errors import InputError, Location
-from ..report.layout import Page, display_width, pad, take_columns
+from ..report.text.layout import Page, display_width, pad, take_columns
 from ..types import day_label
 from .check import check_task
 from .paths import printable

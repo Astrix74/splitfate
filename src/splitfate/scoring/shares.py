@@ -182,6 +182,25 @@ def _check_share_values(values: Array, name: str) -> None:
             raise ValueError(f"{name}中每行的概率之和与 1 相差不能超过 1e-6。")
 
 
+def check_scale(
+    branches: Sequence[Array],
+    forecasts: Sequence[Array],
+    spreads: Sequence[Array] | None,
+    *,
+    statistics: _Clones | None = None,
+) -> None:
+    """用当前样本的分支均值及分支内方差核对量纲。子集不能沿用全样本较宽的范围。"""
+    clones = statistics if statistics is not None else clone_statistics(branches, spreads)
+    deviation = clones.deviation() * clones.scale
+    if deviation < 1e-46:
+        raise ValueError("数值变异过小，请给结局和预测换个单位。")
+    if any(
+        np.any(np.abs(np.asarray(x, dtype=float)) > 1e9 * deviation)
+        for x in (*branches, *forecasts)
+    ):
+        raise ValueError("数值绝对值超过变化幅度的 10 亿倍，请从结局和预测中减去同一个数。")
+
+
 def split_shares(
     branches: Sequence[Array], f: Array, spreads: Sequence[Array] | None = None
 ) -> tuple[float, float, float]:
@@ -196,6 +215,8 @@ def split_shares(
     try:
         with np.errstate(over="raise", invalid="raise", divide="raise"):
             clones = clone_statistics(branches, spreads)
+            if values.ndim == 1:
+                check_scale(branches, [f], spreads, statistics=clones)
             _, (undecided, relative_loss) = score_ratios(clones, [clones.loss(f)])
             score = 1 - relative_loss[0]
             parts = float(score), float(1 - undecided[0] - score), float(undecided[0])
