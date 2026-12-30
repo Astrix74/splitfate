@@ -25,6 +25,7 @@
 | [`test_celltag.py`](../../tests/benches/test_celltag.py) | 离线模拟九个 10x 文库和作者注释，核对 CellTag-multi 制表、筛选与信息隔离。 |
 | [`test_celltag_run.py`](../../tests/benches/test_celltag_run.py) | 用已提交的汇总核对 CellTag-multi 的体检、两种筛法、与 LARRY 的对照及双语首页。 |
 | [`test_cohort.py`](../../tests/benches/test_cohort.py) | 核验按克隆保留早期观测、分孔计数和两种坐标对齐的规则。 |
+| [`test_dose.py`](../../tests/benches/test_dose.py) | 用已知信号与独立噪声核对姐妹抽样、留出预测、深度和汇总边界。 |
 | [`test_exchange.py`](../../tests/benches/test_exchange.py) | 独立逐项枚举固定日边际与孔样本量的所有分配，核验分解和超几何抽样。 |
 | [`test_fatemap.py`](../../tests/benches/test_fatemap.py) | 用虚构的条码和稀疏表达矩阵，离线核对 FateMap 的配对、质控、分类和汇总。 |
 | [`test_fatemap_diagnostics.py`](../../tests/benches/test_fatemap_diagnostics.py) | 用不等大的成对克隆手算培养差异，核对位置对照、分类比例和不同种子的上限。 |

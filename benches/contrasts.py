@@ -23,7 +23,12 @@ from benches.reliability import (
 
 
 def clone_fit(
-    train: np.ndarray, y: np.ndarray, test: np.ndarray, weights: np.ndarray | None = None
+    train: np.ndarray,
+    y: np.ndarray,
+    test: np.ndarray,
+    weights: np.ndarray | None = None,
+    *,
+    alpha: float = 100,
 ) -> np.ndarray:
     """只在训练克隆上标准化，按软标签展开非零质量，各克隆总权重由抽样次数决定。"""
     if (
@@ -64,7 +69,7 @@ def clone_fit(
         return out
     with warnings.catch_warnings():
         warnings.simplefilter("error", ConvergenceWarning)
-        fit = LogisticRegression(alpha=100, max_iter=1000).fit(
+        fit = LogisticRegression(alpha=alpha, max_iter=1000).fit(
             x[i], j, sample_weight=y[i, j] * weights[i]
         )
     out[:, fit.classes_] = fit.predict_proba(scaler.transform(test))

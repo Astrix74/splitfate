@@ -12,6 +12,7 @@
 | ↳ `Cohort` | 按克隆对齐训练与评估材料，单支辅助任务没有可估计的分孔重复性。 |
 | [`contrasts.py`](../../benches/contrasts.py) | 以单支训练、双支留出检验分差，并直接分解同孔配对和按记录加权的影响。 |
 | [`coordinates.py`](../../benches/coordinates.py) | 在原评估克隆上更换坐标，复用原种子与同一套配对计分。 |
+| [`dose.py`](../../benches/dose.py) | 在同一批留出克隆上，比较不同早期姐妹细胞数和测序深度的预测损失。 |
 | [`downloads.py`](../../benches/downloads.py) | 真实数据共用的下载和指纹检查。只有完整且指纹一致的文件才能替换已有文件。 |
 | [`exchange.py`](../../benches/exchange.py) | 在克隆和采样日固定边际下分解异孔不一致率，并用条件随机分配检验额外差异。 |
 | [`expression.py`](../../benches/expression.py) | 为各培养实验分别从表达量建立主成分坐标，拟合只使用指定的无条码细胞。 |
